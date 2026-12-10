@@ -24,6 +24,14 @@ export const staffField: FieldAccess = ({ req: { user } }) => hasRole(user, STAF
 /** Чтение поля: доступно только владельцу проекта. */
 export const ownerField: FieldAccess = ({ req: { user } }) => hasRole(user, OWNERS)
 
+/**
+ * Доступ в саму админ-панель.
+ * Возвращает строго boolean — тип Access здесь не подходит,
+ * потому что допускает ещё и объект-условие Where.
+ */
+export const isAdminPanel = ({ req: { user } }: { req: { user?: unknown } }): boolean =>
+  hasRole(user, OWNERS)
+
 const PUBLISHED_AND_PUBLIC = {
   and: [
     { _status: { equals: 'published' } },

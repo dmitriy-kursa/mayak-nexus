@@ -1,5 +1,5 @@
 import type { CollectionConfig } from 'payload'
-import { isAdmin, isOwner } from '../access'
+import { isAdmin, isAdminPanel, ownerField } from '../access'
 
 export const Users: CollectionConfig = {
   slug: 'users',
@@ -22,8 +22,8 @@ export const Users: CollectionConfig = {
       return user.id === id
     },
     delete: isAdmin,
-    // Роль меняет только владелец — иначе любой сделает себя админом.
-    admin: isOwner,
+    // Кто вообще может войти в админку — только владелец.
+    admin: isAdminPanel,
   },
   fields: [
     {
@@ -46,8 +46,9 @@ export const Users: CollectionConfig = {
       ],
       access: {
         // Назначать роль может только владелец проекта.
-        update: isOwner,
-        create: isOwner,
+        // ownerField — доступ на уровне поля, возвращает строго boolean.
+        update: ownerField,
+        create: ownerField,
       },
     },
     {
