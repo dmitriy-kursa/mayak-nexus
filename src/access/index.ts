@@ -1,4 +1,4 @@
-import type { Access, FieldAccess } from 'payload'
+import type { Access, FieldAccess, Where } from 'payload'
 
 export type Role = 'player' | 'gm' | 'lorekeeper' | 'admin'
 
@@ -8,7 +8,7 @@ const STAFF: Role[] = ['gm', 'lorekeeper', 'admin']
 const OWNERS: Role[] = ['lorekeeper', 'admin']
 
 const hasRole = (user: any, roles: Role[]): boolean =>
-  Boolean(user && roles.includes(user.role as Role))
+  Boolean(user && roles.includes(user?.role as Role))
 
 export const isLoggedIn: Access = ({ req: { user } }) => Boolean(user)
 
@@ -24,18 +24,20 @@ export const staffField: FieldAccess = ({ req: { user } }) => hasRole(user, STAF
 /** Чтение поля: доступно только владельцу проекта. */
 export const ownerField: FieldAccess = ({ req: { user } }) => hasRole(user, OWNERS)
 
+const PUBLISHED_AND_PUBLIC = {
+  and: [
+    { _status: { equals: 'published' } },
+    { visibility: { equals: 'public' } },
+  ],
+} as Where
+
 /**
  * Чтение сущности.
  * Аноним видит только опубликованное и публичное.
- * Авторизованный — видит всё, а отдельные секретные поля
+ * Авторизованный видит всё, а отдельные секретные поля
  * отсекаются на уровне поля (secretGm / secretOwner).
  */
 export const readPublishedOrLoggedIn: Access = ({ req: { user } }) => {
   if (user) return true
-  return {
-    and: [
-      { _status: { equals: 'published' } },
-      { visibility: { equals: 'public' } },
-    ],
-  }
+  return PUBLISHED_AND_PUBLIC
 }
