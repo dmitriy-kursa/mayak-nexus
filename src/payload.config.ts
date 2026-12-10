@@ -12,6 +12,8 @@ import { Worlds } from './collections/Worlds'
 import { Entities } from './collections/Entities'
 import { Submissions } from './collections/Submissions'
 
+import { migrations } from './migrations'
+
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
@@ -38,14 +40,13 @@ export default buildConfig({
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
 
-  db: postgresAdapter({
-    pool: {
-      connectionString: process.env.DATABASE_URI || '',
-    },
-    // В разработке Payload сам применяет схему к базе.
-    // В продакшене миграции запускаются командой payload migrate.
-    push: process.env.NODE_ENV !== 'production',
-  }),
+db: postgresAdapter({
+  pool: {
+    connectionString: process.env.DATABASE_URI || '',
+  },
+  prodMigrations: migrations,
+  push: false,
+}),
 
   plugins: [
     s3Storage({
