@@ -3,9 +3,10 @@ import { isStaff, isOwner } from '../access'
 
 export const Media: CollectionConfig = {
   slug: 'media',
-  upload: {
-    mimeTypes: ['image/*', 'application/pdf'],
-  },
+upload: {
+  staticDir: 'media',
+  mimeTypes: ['image/*', 'application/pdf'],
+},
   access: {
     read: () => true,
     create: isStaff,
