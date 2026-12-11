@@ -17,8 +17,19 @@ import { migrations } from './migrations'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
+const serverURL = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3001'
+
+// S3 включается только если заданы все четыре переменные.
+// Иначе локально файлы идут на диск, а не падают на "Region is missing".
+const s3Ready = Boolean(
+  process.env.S3_BUCKET &&
+    process.env.S3_REGION &&
+    process.env.S3_ACCESS_KEY_ID &&
+    process.env.S3_SECRET_ACCESS_KEY,
+)
+
 export default buildConfig({
-  serverURL: process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3001',
+  serverURL,
 
   admin: {
     user: Users.slug,
@@ -40,29 +51,46 @@ export default buildConfig({
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
 
-db: postgresAdapter({
-  pool: {
-    connectionString: process.env.DATABASE_URI || '',
-  },
-  prodMigrations: migrations,
-  push: false,
-}),
+  db: postgresAdapter({
+    pool: {
+      connectionString: process.env.DATABASE_URI || '',
+    },
+    prodMigrations: migrations,
+    push: false,
+  }),
 
   plugins: [
-    s3Storage({
-      collections: { media: true },
-      bucket: process.env.S3_BUCKET || '',
-      config: {
-        endpoint: process.env.S3_ENDPOINT,
-        region: process.env.S3_REGION,
-        forcePathStyle: true,
-        credentials: {
-          accessKeyId: process.env.S3_ACCESS_KEY_ID || '',
-          secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || '',
-        },
-      },
-    }),
+    ...(s3Ready
+      ? [
+          s3Storage({
+            collections: { media: true },
+            bucket: process.env.S3_BUCKET as string,
+            config: {
+              endpoint: process.env.S3_ENDPOINT,
+              region: process.env.S3_REGION as string,
+              // Для R2, MinIO и Supabase — true. Для чистого AWS S3 — убрать строку.
+              forcePathStyle: Boolean(process.env.S3_ENDPOINT),
+              credentials: {
+                accessKeyId: process.env.S3_ACCESS_KEY_ID as string,
+                secretAccessKey: process.env.S3_SECRET_ACCESS_KEY as string,
+              },
+            },
+          }),
+        ]
+      : []),
   ],
 
-  cors: [process.env.NEXT_PUBLIC_SERVER_URL || ''],
+  cors: [
+    serverURL,
+    'http://localhost:3001',
+    'https://mayak-nexus-gules.vercel.app',
+    'https://mayak-nexus-five.vercel.app',
+  ],
+
+  csrf: [
+    serverURL,
+    'http://localhost:3001',
+    'https://mayak-nexus-gules.vercel.app',
+    'https://mayak-nexus-five.vercel.app',
+  ],
 })
