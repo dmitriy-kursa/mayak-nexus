@@ -9,21 +9,15 @@ export async function GET() {
       DATABASE_URI: Boolean(process.env.DATABASE_URI),
       PAYLOAD_SECRET: Boolean(process.env.PAYLOAD_SECRET),
       NEXT_PUBLIC_SERVER_URL: process.env.NEXT_PUBLIC_SERVER_URL || null,
-      S3_ENDPOINT: Boolean(process.env.S3_ENDPOINT),
+      S3_ENDPOINT: process.env.S3_ENDPOINT || null,
+      S3_REGION: process.env.S3_REGION || null,
+      S3_BUCKET: process.env.S3_BUCKET || null,
+      S3_ACCESS_KEY_ID: Boolean(process.env.S3_ACCESS_KEY_ID),
+      S3_SECRET_ACCESS_KEY: Boolean(process.env.S3_SECRET_ACCESS_KEY),
     },
     db: null,
     payload: null,
-  }
-
-  if (process.env.DATABASE_URI) {
-    try {
-      const u = new URL(process.env.DATABASE_URI)
-      report.env.db_host = u.hostname
-      report.env.db_port = u.port
-      report.env.db_user = u.username
-    } catch (e: any) {
-      report.env.db_parse_error = String(e?.message || e)
-    }
+    s3: null,
   }
 
   try {
@@ -33,7 +27,7 @@ export async function GET() {
     const r = await client.query(
       "select table_name from information_schema.tables where table_schema = 'public' order by table_name",
     )
-    report.db = { ok: true, tables: r.rows.map((x: any) => x.table_name) }
+    report.db = { ok: true, count: r.rows.length }
     await client.end()
   } catch (e: any) {
     report.db = { ok: false, error: String(e?.message || e), code: e?.code || null }
@@ -47,6 +41,29 @@ export async function GET() {
     report.payload = { ok: true, users: r.totalDocs }
   } catch (e: any) {
     report.payload = { ok: false, error: String(e?.message || e), code: e?.code || null }
+  }
+
+  // Проверка бакета напрямую
+  try {
+    const { S3Client, HeadBucketCommand } = await import('@aws-sdk/client-s3')
+    const client = new S3Client({
+      region: process.env.S3_REGION,
+      endpoint: process.env.S3_ENDPOINT || undefined,
+      forcePathStyle: Boolean(process.env.S3_ENDPOINT),
+      credentials: {
+        accessKeyId: process.env.S3_ACCESS_KEY_ID || '',
+        secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || '',
+      },
+    })
+    await client.send(new HeadBucketCommand({ Bucket: process.env.S3_BUCKET }))
+    report.s3 = { ok: true, bucket: process.env.S3_BUCKET }
+  } catch (e: any) {
+    report.s3 = {
+      ok: false,
+      error: String(e?.message || e),
+      name: e?.name || null,
+      code: e?.$metadata?.httpStatusCode || null,
+    }
   }
 
   return NextResponse.json(report)
