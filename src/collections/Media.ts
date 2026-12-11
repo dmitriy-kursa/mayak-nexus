@@ -17,13 +17,9 @@ function sanitizeFilename(name: string): string {
 
   let out = ''
   for (const ch of base.toLowerCase()) {
-    if (TRANSLIT[ch] !== undefined) {
-      out += TRANSLIT[ch]
-    } else if (/[a-z0-9]/.test(ch)) {
-      out += ch
-    } else {
-      out += '-'
-    }
+    if (TRANSLIT[ch] !== undefined) out += TRANSLIT[ch]
+    else if (/[a-z0-9]/.test(ch)) out += ch
+    else out += '-'
   }
 
   out = out.replace(/-+/g, '-').replace(/^-|-$/g, '')
@@ -54,7 +50,5 @@ export const Media: CollectionConfig = {
       },
     ],
   },
-  fields: [
-    { name: 'alt', type: 'text', label: 'Подпись' },
-  ],
+  fields: [{ name: 'alt', type: 'text', label: 'Подпись' }],
 }

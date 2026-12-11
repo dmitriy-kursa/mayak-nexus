@@ -10,7 +10,6 @@ import { Users } from './collections/Users'
 import { Media } from './collections/Media'
 import { Worlds } from './collections/Worlds'
 import { Entities } from './collections/Entities'
-import { Submissions } from './collections/Submissions'
 
 import { migrations } from './migrations'
 
@@ -20,7 +19,7 @@ const dirname = path.dirname(filename)
 const serverURL = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3001'
 
 // S3 включается только если заданы все четыре переменные.
-// Иначе локально файлы идут на диск, а не падают на "Region is missing".
+// Иначе локально файлы идут на диск.
 const s3Ready = Boolean(
   process.env.S3_BUCKET &&
     process.env.S3_REGION &&
@@ -41,7 +40,7 @@ export default buildConfig({
     },
   },
 
-  collections: [Users, Media, Worlds, Entities, Submissions],
+  collections: [Users, Media, Worlds, Entities],
 
   editor: lexicalEditor(),
 
@@ -84,13 +83,11 @@ export default buildConfig({
     serverURL,
     'http://localhost:3001',
     'https://mayak-nexus-gules.vercel.app',
-    'https://mayak-nexus-five.vercel.app',
   ],
 
   csrf: [
     serverURL,
     'http://localhost:3001',
     'https://mayak-nexus-gules.vercel.app',
-    'https://mayak-nexus-five.vercel.app',
   ],
 })

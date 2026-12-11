@@ -1,21 +1,86 @@
 import type { CollectionConfig } from 'payload'
-import { isStaff, isOwner, readPublishedOrLoggedIn, staffField, ownerField } from '../access'
+import { APIError } from 'payload'
+import {
+  atLeast,
+  isStaff,
+  isOwner,
+  readStaged,
+  canEditStaged,
+  curatedWorldIds,
+  worldIdOf,
+  gmField,
+  curatorField,
+  ownerField,
+} from '../access'
+import { slugify } from '../lib/slug'
 
 export const Entities: CollectionConfig = {
   slug: 'entities',
   admin: {
     useAsTitle: 'name',
-    defaultColumns: ['name', 'type', 'world', 'visibility', '_status'],
+    defaultColumns: ['name', 'type', 'world', 'stage', 'visibility'],
     description: 'Персонажи, локации, события, артефакты, фракции',
   },
-  versions: {
-    drafts: true,
-  },
+  versions: { drafts: true },
   access: {
-    read: readPublishedOrLoggedIn,
+    read: readStaged,
     create: isStaff,
-    update: isStaff,
+    update: canEditStaged,
     delete: isOwner,
+  },
+  hooks: {
+    beforeChange: [
+      async ({ req, data, originalDoc, operation }) => {
+        const user = req.user as any
+
+        if (operation === 'create') {
+          data.author = user?.id
+          // Админ и Хранитель пишут сразу в канон, остальные — заявку.
+          data.stage = atLeast(user, 'admin') ? 'canon' : 'draft'
+          if (!data.slug && data.name) data.slug = slugify(data.name)
+          return data
+        }
+
+        const from = (originalDoc as any)?.stage as string | undefined
+        const to = (data.stage ?? from) as string | undefined
+        if (!to || to === from) return data
+
+        const worldId = worldIdOf({ world: data.world ?? (originalDoc as any)?.world })
+
+        if (to === 'approved') {
+          if (atLeast(user, 'admin')) return data
+          if (!atLeast(user, 'curator')) {
+            throw new APIError('Одобрить заявку может только куратор мира.', 403)
+          }
+          const mine = await curatedWorldIds(req, user.id)
+          if (!mine.some((x) => String(x) === String(worldId))) {
+            throw new APIError('Этот мир вам не поручён.', 403)
+          }
+          return data
+        }
+
+        if (to === 'canon') {
+          if (!atLeast(user, 'admin')) {
+            throw new APIError('В канон переводит администратор или Хранитель.', 403)
+          }
+          return data
+        }
+
+        if (to === 'draft') {
+          if (atLeast(user, 'admin')) return data
+          if (atLeast(user, 'curator')) {
+            const mine = await curatedWorldIds(req, user.id)
+            if (mine.some((x) => String(x) === String(worldId))) return data
+          }
+          const author = (originalDoc as any)?.author
+          const authorId = typeof author === 'object' ? author?.id : author
+          if (String(authorId) === String(user?.id)) return data
+          throw new APIError('Недостаточно прав, чтобы вернуть запись в черновик.', 403)
+        }
+
+        throw new APIError('Неизвестная стадия.', 400)
+      },
+    ],
   },
   fields: [
     { name: 'name', type: 'text', label: 'Название', required: true },
@@ -24,6 +89,16 @@ export const Entities: CollectionConfig = {
       type: 'text',
       label: 'Адрес (латиницей)',
       unique: true,
+      index: true,
+      admin: { position: 'sidebar', description: 'Пусто — сгенерируется из названия.' },
+    },
+    {
+      name: 'world',
+      type: 'relationship',
+      relationTo: 'worlds',
+      label: 'Мир',
+      required: true,
+      index: true,
       admin: { position: 'sidebar' },
     },
     {
@@ -41,27 +116,55 @@ export const Entities: CollectionConfig = {
       admin: { position: 'sidebar' },
     },
     {
-      name: 'world',
-      type: 'relationship',
-      relationTo: 'worlds',
-      label: 'Мир',
+      name: 'stage',
+      type: 'select',
+      label: 'Стадия',
       required: true,
-      admin: { position: 'sidebar' },
+      defaultValue: 'draft',
+      index: true,
+      options: [
+        { label: 'Заявка', value: 'draft' },
+        { label: 'Одобрено', value: 'approved' },
+        { label: 'Канон', value: 'canon' },
+      ],
+      admin: {
+        position: 'sidebar',
+        description: 'Заявка → Одобрено (куратор мира) → Канон (админ).',
+      },
     },
     {
       name: 'visibility',
       type: 'select',
-      label: 'Видимость',
+      label: 'Доступ',
       required: true,
       defaultValue: 'public',
+      index: true,
       options: [
-        { label: 'Публичный', value: 'public' },
-        { label: 'Только для мастеров', value: 'gm' },
+        { label: 'Открытая', value: 'public' },
+        { label: 'Закрытая', value: 'closed' },
+        { label: 'Мастерская', value: 'gm' },
+        { label: 'Секретная', value: 'secret' },
+        { label: 'Тайна', value: 'owner' },
       ],
-      admin: { position: 'sidebar' },
+      admin: {
+        position: 'sidebar',
+        description: 'Закрытая — по допуску мира; секретная — куратору этого мира.',
+      },
+    },
+    {
+      name: 'author',
+      type: 'relationship',
+      relationTo: 'users',
+      label: 'Автор',
+      admin: { position: 'sidebar', readOnly: true },
+    },
+    {
+      name: 'code',
+      type: 'text',
+      label: 'Код записи',
+      admin: { position: 'sidebar', description: 'Например SP-014.' },
     },
 
-    // ---------------- Открытый слой ----------------
     { name: 'summary', type: 'textarea', label: 'Краткое описание' },
     { name: 'body', type: 'richText', label: 'Основной текст' },
     { name: 'image', type: 'upload', relationTo: 'media', label: 'Изображение' },
@@ -73,25 +176,40 @@ export const Entities: CollectionConfig = {
     },
     {
       name: 'related',
-      type: 'relationship',
-      relationTo: 'entities',
-      hasMany: true,
-      label: 'Связанные сущности',
+      type: 'array',
+      label: 'Связанные записи',
+      fields: [
+        {
+          name: 'entity',
+          type: 'relationship',
+          relationTo: 'entities',
+          required: true,
+        },
+        {
+          name: 'label',
+          type: 'text',
+          label: 'Подпись связи',
+          admin: { description: 'Место службы, брат, соперник…' },
+        },
+      ],
     },
 
-    // ---------------- Слой мастера ----------------
     {
-      name: 'secretGm',
+      name: 'gmNotes',
       type: 'richText',
-      label: 'Скрытое для мастеров',
-      access: { read: staffField, update: staffField },
+      label: 'Мастерская',
+      access: { read: gmField, update: gmField },
     },
-
-    // ---------------- Слой владельца ----------------
     {
-      name: 'secretOwner',
+      name: 'curatorNotes',
       type: 'richText',
-      label: 'Скрытое для владельца',
+      label: 'Секретная',
+      access: { read: curatorField, update: curatorField },
+    },
+    {
+      name: 'ownerNotes',
+      type: 'richText',
+      label: 'Тайна',
       access: { read: ownerField, update: ownerField },
     },
   ],

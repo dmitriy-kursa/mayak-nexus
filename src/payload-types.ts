@@ -71,19 +71,21 @@ export interface Config {
     media: Media;
     worlds: World;
     entities: Entity;
-    submissions: Submission;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
     'payload-migrations': PayloadMigration;
   };
-  collectionsJoins: {};
+  collectionsJoins: {
+    users: {
+      curatedWorlds: 'worlds';
+    };
+  };
   collectionsSelect: {
     users: UsersSelect<false> | UsersSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     worlds: WorldsSelect<false> | WorldsSelect<true>;
     entities: EntitiesSelect<false> | EntitiesSelect<true>;
-    submissions: SubmissionsSelect<false> | SubmissionsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -130,7 +132,13 @@ export interface UserAuthOperations {
 export interface User {
   id: number;
   displayName: string;
-  role: 'player' | 'gm' | 'lorekeeper' | 'admin';
+  role: 'initiate' | 'gm' | 'curator' | 'admin' | 'lorekeeper';
+  curatedWorlds?: {
+    docs?: (number | World)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  bio?: string | null;
   vkId?: string | null;
   telegramId?: string | null;
   updatedAt: string;
@@ -155,33 +163,27 @@ export interface User {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "media".
- */
-export interface Media {
-  id: number;
-  alt?: string | null;
-  _objectKey?: string | null;
-  updatedAt: string;
-  createdAt: string;
-  url?: string | null;
-  thumbnailURL?: string | null;
-  filename?: string | null;
-  mimeType?: string | null;
-  filesize?: number | null;
-  width?: number | null;
-  height?: number | null;
-  focalX?: number | null;
-  focalY?: number | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "worlds".
  */
 export interface World {
   id: number;
   name: string;
   slug: string;
-  visibility: 'public' | 'gm';
+  /**
+   * Тёмное фэнтези, киберпанк…
+   */
+  genre?: string | null;
+  system?: string | null;
+  worldStatus: 'active' | 'development';
+  /**
+   * Кто ведёт этот мир.
+   */
+  curators?: (number | User)[] | null;
+  /**
+   * Посвящённые, которым виден закрытый слой именно этого мира. Другие миры это не открывает.
+   */
+  closedAccess?: (number | User)[] | null;
+  featured?: boolean | null;
   summary?: string | null;
   description?: {
     root: {
@@ -200,9 +202,9 @@ export interface World {
   } | null;
   cover?: (number | null) | Media;
   /**
-   * Видно только мастерам и выше.
+   * Видно всем мастерам и выше, независимо от мира.
    */
-  secretGm?: {
+  gmNotes?: {
     root: {
       type: string;
       children: {
@@ -218,9 +220,27 @@ export interface World {
     [k: string]: unknown;
   } | null;
   /**
-   * Видно только хранителю лора.
+   * Видно куратору этого мира, админам и Хранителю.
    */
-  secretOwner?: {
+  curatorNotes?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  /**
+   * Видно только Хранителю.
+   */
+  ownerNotes?: {
     root: {
       type: string;
       children: {
@@ -240,6 +260,26 @@ export interface World {
   _status?: ('draft' | 'published') | null;
 }
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "media".
+ */
+export interface Media {
+  id: number;
+  alt?: string | null;
+  _objectKey?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
+}
+/**
  * Персонажи, локации, события, артефакты, фракции
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -248,10 +288,25 @@ export interface World {
 export interface Entity {
   id: number;
   name: string;
+  /**
+   * Пусто — сгенерируется из названия.
+   */
   slug?: string | null;
-  type: 'character' | 'location' | 'event' | 'artifact' | 'faction';
   world: number | World;
-  visibility: 'public' | 'gm';
+  type: 'character' | 'location' | 'event' | 'artifact' | 'faction';
+  /**
+   * Заявка → Одобрено (куратор мира) → Канон (админ).
+   */
+  stage: 'draft' | 'approved' | 'canon';
+  /**
+   * Закрытая — по допуску мира; секретная — куратору этого мира.
+   */
+  visibility: 'public' | 'closed' | 'gm' | 'secret' | 'owner';
+  author?: (number | null) | User;
+  /**
+   * Например SP-014.
+   */
+  code?: string | null;
   summary?: string | null;
   body?: {
     root: {
@@ -275,8 +330,17 @@ export interface Entity {
         id?: string | null;
       }[]
     | null;
-  related?: (number | Entity)[] | null;
-  secretGm?: {
+  related?:
+    | {
+        entity: number | Entity;
+        /**
+         * Место службы, брат, соперник…
+         */
+        label?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  gmNotes?: {
     root: {
       type: string;
       children: {
@@ -291,7 +355,22 @@ export interface Entity {
     };
     [k: string]: unknown;
   } | null;
-  secretOwner?: {
+  curatorNotes?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  ownerNotes?: {
     root: {
       type: string;
       children: {
@@ -309,35 +388,6 @@ export interface Entity {
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "submissions".
- */
-export interface Submission {
-  id: number;
-  title: string;
-  author?: (number | null) | User;
-  world?: (number | null) | World;
-  status: 'pending' | 'approved' | 'rejected';
-  body?: {
-    root: {
-      type: string;
-      children: {
-        type: any;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  } | null;
-  reviewNotes?: string | null;
-  updatedAt: string;
-  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -378,10 +428,6 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'entities';
         value: number | Entity;
-      } | null)
-    | ({
-        relationTo: 'submissions';
-        value: number | Submission;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -432,6 +478,8 @@ export interface PayloadMigration {
 export interface UsersSelect<T extends boolean = true> {
   displayName?: T;
   role?: T;
+  curatedWorlds?: T;
+  bio?: T;
   vkId?: T;
   telegramId?: T;
   updatedAt?: T;
@@ -478,12 +526,18 @@ export interface MediaSelect<T extends boolean = true> {
 export interface WorldsSelect<T extends boolean = true> {
   name?: T;
   slug?: T;
-  visibility?: T;
+  genre?: T;
+  system?: T;
+  worldStatus?: T;
+  curators?: T;
+  closedAccess?: T;
+  featured?: T;
   summary?: T;
   description?: T;
   cover?: T;
-  secretGm?: T;
-  secretOwner?: T;
+  gmNotes?: T;
+  curatorNotes?: T;
+  ownerNotes?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -495,9 +549,12 @@ export interface WorldsSelect<T extends boolean = true> {
 export interface EntitiesSelect<T extends boolean = true> {
   name?: T;
   slug?: T;
-  type?: T;
   world?: T;
+  type?: T;
+  stage?: T;
   visibility?: T;
+  author?: T;
+  code?: T;
   summary?: T;
   body?: T;
   image?: T;
@@ -507,26 +564,19 @@ export interface EntitiesSelect<T extends boolean = true> {
         tag?: T;
         id?: T;
       };
-  related?: T;
-  secretGm?: T;
-  secretOwner?: T;
+  related?:
+    | T
+    | {
+        entity?: T;
+        label?: T;
+        id?: T;
+      };
+  gmNotes?: T;
+  curatorNotes?: T;
+  ownerNotes?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "submissions_select".
- */
-export interface SubmissionsSelect<T extends boolean = true> {
-  title?: T;
-  author?: T;
-  world?: T;
-  status?: T;
-  body?: T;
-  reviewNotes?: T;
-  updatedAt?: T;
-  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
