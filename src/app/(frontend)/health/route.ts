@@ -18,6 +18,7 @@ export async function GET() {
     db: null,
     payload: null,
     s3: null,
+    s3write: null,
   }
 
   try {
@@ -43,10 +44,11 @@ export async function GET() {
     report.payload = { ok: false, error: String(e?.message || e), code: e?.code || null }
   }
 
-  // Проверка бакета напрямую
+  let s3Client: any = null
+
   try {
     const { S3Client, HeadBucketCommand } = await import('@aws-sdk/client-s3')
-    const client = new S3Client({
+    s3Client = new S3Client({
       region: process.env.S3_REGION,
       endpoint: process.env.S3_ENDPOINT || undefined,
       forcePathStyle: Boolean(process.env.S3_ENDPOINT),
@@ -55,7 +57,7 @@ export async function GET() {
         secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || '',
       },
     })
-    await client.send(new HeadBucketCommand({ Bucket: process.env.S3_BUCKET }))
+    await s3Client.send(new HeadBucketCommand({ Bucket: process.env.S3_BUCKET }))
     report.s3 = { ok: true, bucket: process.env.S3_BUCKET }
   } catch (e: any) {
     report.s3 = {
@@ -63,6 +65,33 @@ export async function GET() {
       error: String(e?.message || e),
       name: e?.name || null,
       code: e?.$metadata?.httpStatusCode || null,
+    }
+  }
+
+  if (s3Client) {
+    try {
+      const { PutObjectCommand, DeleteObjectCommand } = await import('@aws-sdk/client-s3')
+      const key = `health/ping-${Date.now()}.txt`
+
+      await s3Client.send(
+        new PutObjectCommand({
+          Bucket: process.env.S3_BUCKET,
+          Key: key,
+          Body: Buffer.from('ping'),
+          ContentType: 'text/plain',
+        }),
+      )
+      await s3Client.send(
+        new DeleteObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key }),
+      )
+      report.s3write = { ok: true, key }
+    } catch (e: any) {
+      report.s3write = {
+        ok: false,
+        error: String(e?.message || e),
+        name: e?.name || null,
+        code: e?.$metadata?.httpStatusCode || null,
+      }
     }
   }
 
