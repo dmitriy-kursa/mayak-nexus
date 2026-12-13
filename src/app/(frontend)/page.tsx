@@ -1,54 +1,55 @@
-import config from '@payload-config'
-import { getPayload } from 'payload'
+import { existsSync } from "node:fs";
+import config from "@payload-config";
+import { getPayload } from "payload";
+import { headers } from "next/headers";
+import { Archive } from "./Archive";
 
-export const dynamic = 'force-dynamic'
+export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const payload = await getPayload({ config })
-
-  const worlds = await payload.find({
-    collection: 'worlds',
-    limit: 50,
-    sort: 'name',
-  })
-
+  const payload = await getPayload({ config });
+  const { user } = await payload.auth({ headers: await headers() });
+  const { docs } = await payload.find({
+    collection: "worlds",
+    user,
+    overrideAccess: false,
+    draft: false,
+    where: { _status: { equals: "published" } },
+    depth: 1,
+    pagination: false,
+    sort: "name",
+    select: {
+      updatedAt: true,
+      name: true,
+      summary: true,
+      cover: true,
+      genre: true,
+      system: true,
+      worldStatus: true,
+      featured: true,
+    },
+  });
+  const worlds = docs
+    .map((w) => ({
+      date: w.updatedAt,
+      id: String(w.id),
+      name: w.name || "Без названия",
+      summary: w.summary || "",
+      cover: typeof w.cover === "object" ? w.cover?.url || "" : "",
+      genre: w.genre || "",
+      system: w.system || "",
+      active: w.worldStatus === "active",
+      featured: Boolean(w.featured),
+    }))
+    .sort((a, b) => Number(b.featured) - Number(a.featured));
+  const hero = existsSync("public/images/backgrounds/hero.webp")
+    ? "/images/backgrounds/hero.webp"
+    : "/mayak-ui/sky.webp";
   return (
-    <main style={{ maxWidth: 900, margin: '0 auto', padding: '64px 24px' }}>
-      <h1 style={{ fontSize: 40, marginBottom: 8 }}>Маяк Междумирья</h1>
-      <p style={{ opacity: 0.7, marginBottom: 48 }}>
-        Единая мультивселенная. Каркас запущен.
-      </p>
-
-      <h2 style={{ fontSize: 20, marginBottom: 16 }}>
-        Миры ({worlds.docs.length})
-      </h2>
-
-      {worlds.docs.length === 0 ? (
-        <p style={{ opacity: 0.6 }}>
-          Пока пусто. Зайди в <a href="/admin" style={{ color: '#58a6ff' }}>/admin</a>,
-          создай аккаунт и добавь первый мир.
-        </p>
-      ) : (
-        <ul style={{ listStyle: 'none', padding: 0 }}>
-          {worlds.docs.map((w: any) => (
-            <li
-              key={w.id}
-              style={{
-                padding: '16px 20px',
-                marginBottom: 12,
-                border: '1px solid #30363d',
-                borderRadius: 10,
-                background: '#161b22',
-              }}
-            >
-              <strong>{w.name}</strong>
-              {w.summary ? (
-                <div style={{ opacity: 0.7, marginTop: 6, fontSize: 14 }}>{w.summary}</div>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      )}
-    </main>
-  )
+    <Archive
+      hero={hero}
+      worlds={worlds}
+      viewer={user ? { name: user.displayName, role: user.role } : null}
+    />
+  );
 }
