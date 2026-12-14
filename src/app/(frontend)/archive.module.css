@@ -27,7 +27,7 @@
 .root {
   --g: #e8b775;
   --b: #343a41;
-  --pad: max(5.56vw, calc(50% - 640px));
+  --pad: max(5.56vw, calc(50% - 860px));
   color: #f2e8d9;
   background: #0c0f11;
   font:
@@ -364,3 +364,32 @@
     font-size: 10px;
   }
 }
+
+/* Mayak 0.2.1c */
+.root .hero {
+    --art: url('/images/backgrounds/hero.webp');
+    background-image: linear-gradient(0deg,#0c0f11,transparent 18%),
+      linear-gradient(90deg,#070b10a8 0%,#070b1066 38%,transparent 63%),var(--art);
+    background-position: 54% 9%;
+    min-height: min(38vw, 1030px);
+    display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+  }
+  @media (min-width: 1800px) {
+    .root h1 { font-size: min(6.5vw,140px); }
+    .root .brand img { width:44px; height:44px; }
+  }
+  @media (max-width: 1920px) and (max-resolution: 1.25dppx), (max-width: 1200px) {
+    .root .hero { --art: url('/images/backgrounds/hero-medium.webp'); }
+  }
+  @media (max-width: 950px) {
+    .root .hero { background-position: 59% 8%; }
+  }
+  @media (max-width: 700px) {
+    .root .hero {
+      background: linear-gradient(0deg,#0c0f11 0%,#0c0f11de 40%,#0c0f1166 68%,transparent 90%),
+        url('/images/backgrounds/hero-mobile.webp') 50% top / 100% auto no-repeat #0c0f11;
+      padding-top: clamp(155px,46vw,290px);
+    }
+    .root .hero p { max-width: 100%; }
+    .root .hero h1 { font-size: min(13.3vw,75px); }
+  }
