@@ -1,0 +1,169 @@
+import { atLeast } from '@/access'
+import { notFound } from 'next/navigation'
+import { RichText } from '@payloadcms/richtext-lexical/react'
+import type { World } from '@/payload-types'
+import { entityTypes } from '@/lib/entities'
+import { session } from '../../session'
+import { WorldDescription } from '../WorldDescription'
+import { Encyclopedia } from './Encyclopedia'
+import styles from '../worlds.module.css'
+
+export const metadata = { title: 'Мир архива · Маяк Междумирья' }
+export const dynamic = 'force-dynamic'
+
+function Section({
+  title,
+  data,
+  closed,
+}: {
+  title: string
+  data: World['description']
+  closed?: { source?: string | null }
+}) {
+  if (
+    !data?.root?.children?.some(
+      (node) =>
+        node.type !== 'paragraph' ||
+        (Array.isArray(node.children) && node.children.length > 0),
+    )
+  )
+    return null
+  return (
+    <section className={styles.panel}>
+      <h2>{title}</h2>
+      {closed ? (
+        <WorldDescription data={data} source={closed.source} />
+      ) : (
+        <RichText data={data} />
+      )}
+    </section>
+  )
+}
+
+export default async function WorldPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>
+  searchParams: Promise<{ tab?: string; type?: string; q?: string; page?: string }>
+}) {
+  const { slug } = await params
+  const query = await searchParams
+  const { payload, user } = await session()
+  const {
+    docs: [world],
+  } = await payload.find({
+    collection: 'worlds',
+    user,
+    overrideAccess: false,
+    draft: false,
+    where: {
+      and: [{ slug: { equals: slug } }, { _status: { equals: 'published' } }],
+    },
+    depth: 1,
+    limit: 1,
+    select: {
+      name: true,
+      summary: true,
+      genre: true,
+      system: true,
+      cover: true,
+      worldStatus: true,
+      description: true,
+      gmNotes: true,
+      curatorNotes: true,
+      ownerNotes: true,
+      closedFragments: true,
+    },
+  })
+  if (!world) notFound()
+
+  const tab = query.tab === 'encyclopedia' ? 'encyclopedia' : 'overview'
+  const type = entityTypes.some((item) => item.value === query.type) ? query.type! : ''
+  const q = typeof query.q === 'string' ? query.q.trim().slice(0, 100) : ''
+  const page =
+    typeof query.page === 'string' && /^[1-9]\d{0,3}$/.test(query.page) ? Number(query.page) : 1
+
+  const staff = atLeast(user, 'admin')
+  const cover = typeof world.cover === 'object' ? world.cover?.url : undefined
+  const base = `/worlds/${encodeURIComponent(slug)}`
+
+  return (
+    <main className={styles.main}>
+      <div className={styles.crumb}>
+        <a href="/">Главная</a> / <a href="/worlds">Миры</a> / {world.name}
+      </div>
+      <section className={styles.worldHero}>
+        <div>
+          <small>{[world.genre, world.system].filter(Boolean).join(' · ')}</small>
+          <h1>{world.name}</h1>
+          <span className={styles.status}>
+            {world.worldStatus === 'active' ? 'Активен' : 'В разработке'}
+          </span>
+          {world.summary && <p>{world.summary}</p>}
+          {staff && (
+            <p>
+              <a href={'/admin/collections/worlds/' + world.id}>Редактировать мир ↗</a>
+            </p>
+          )}
+        </div>
+        {cover && <img src={cover} alt="" />}
+      </section>
+
+      <nav className={styles.tabs} aria-label="Разделы мира">
+        <a href={base} aria-current={tab === 'overview' ? 'page' : undefined}>
+          Обзор
+        </a>
+        <a
+          href={base + '?tab=encyclopedia'}
+          aria-current={tab === 'encyclopedia' && !type ? 'page' : undefined}
+        >
+          Энциклопедия
+        </a>
+        {entityTypes.map((item) => (
+          <a
+            key={item.value}
+            href={`${base}?tab=encyclopedia&type=${item.value}`}
+            aria-current={type === item.value ? 'page' : undefined}
+          >
+            {item.label}
+          </a>
+        ))}
+      </nav>
+
+      {tab === 'overview' ? (
+        <div className={styles.sections}>
+          <Section
+            title="Описание мира"
+            data={world.description}
+            closed={{ source: world.closedFragments }}
+          />
+          {atLeast(user, 'gm') && <Section title="Мастерская" data={world.gmNotes} />}
+          {atLeast(user, 'curator') && (
+            <Section title="Секретная информация" data={world.curatorNotes} />
+          )}
+          {atLeast(user, 'lorekeeper') && <Section title="Тайна" data={world.ownerNotes} />}
+          <section className={styles.cta}>
+            <small>Энциклопедия мира</small>
+            <h2>Записи, из которых собран этот мир</h2>
+            <p>
+              Персонажи, локации, события, артефакты и фракции. Доступ к каждой записи
+              определяется её стадией и уровнем доступа.
+            </p>
+            <a className={styles.apply} href={base + '?tab=encyclopedia'}>
+              Открыть энциклопедию ↗
+            </a>
+          </section>
+        </div>
+      ) : (
+        <Encyclopedia
+          payload={payload}
+          user={user}
+          worldId={world.id}
+          worldSlug={slug}
+          query={{ type, q, page }}
+        />
+      )}
+    </main>
+  )
+}

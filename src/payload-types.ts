@@ -185,6 +185,9 @@ export interface World {
   closedAccess?: (number | User)[] | null;
   featured?: boolean | null;
   summary?: string | null;
+  /**
+   * Вводите [closed]скрытый текст[/closed] одним стилем в одном абзаце без ссылок. После сохранения здесь останется метка, а текст можно изменить ниже.
+   */
   description?: {
     root: {
       type: string;
@@ -200,6 +203,10 @@ export interface World {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * Запишите каждый фрагмент как [closed:archive]Текст фрагмента[/closed]. Используйте уникальные ключи из строчных латинских букв, цифр, дефиса и подчёркивания.
+   */
+  closedFragments?: string | null;
   cover?: (number | null) | Media;
   /**
    * Видно всем мастерам и выше, независимо от мира.
@@ -534,6 +541,7 @@ export interface WorldsSelect<T extends boolean = true> {
   featured?: T;
   summary?: T;
   description?: T;
+  closedFragments?: T;
   cover?: T;
   gmNotes?: T;
   curatorNotes?: T;

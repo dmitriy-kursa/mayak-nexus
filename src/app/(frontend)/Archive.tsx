@@ -1,5 +1,5 @@
 "use client";
-import { useState, useRef, type CSSProperties } from "react";
+import { type CSSProperties } from "react";
 import styles from "./archive.module.css";
 
 const titles = {
@@ -12,6 +12,7 @@ const titles = {
 type World = {
   date: string;
   id: string;
+  slug: string;
   name: string;
   genre: string;
   system: string;
@@ -27,28 +28,9 @@ type Props = {
 };
 
 export function Archive({ hero, worlds, viewer }: Props) {
-  const [q, setQ] = useState(""),
-    [active, setActive] = useState(false),
-    [all, setAll] = useState(false);
-  const [panel, show] = useState<World | null>(null);
-  const modal = useRef<HTMLDialogElement>(null);
   const staff = viewer && ["admin", "lorekeeper"].includes(viewer.role);
-  const open = (item: NonNullable<typeof panel>) => {
-    show(item);
-    modal.current?.showModal();
-  };
-  const hits = worlds.filter(
-    (w) =>
-      (!active || w.active) &&
-      [w.name, w.genre, w.system, w.summary]
-        .join(" ")
-        .toLowerCase()
-        .includes(q.trim().toLowerCase()),
-  );
   const featured = worlds.filter((w) => w.featured);
-  const visible = all
-    ? hits
-    : (featured.length ? featured : worlds).slice(0, 3);
+  const visible = (featured.length ? featured : worlds).slice(0, 3);
   const latest = [...worlds]
     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
     .slice(0, 3);
@@ -76,7 +58,7 @@ export function Archive({ hero, worlds, viewer }: Props) {
             добавляйте свои истории в общий лор.
           </p>
           <div className={styles.row}>
-            <a className={styles.gold} href="#worlds">
+            <a className={styles.gold} href="/worlds">
               Исследовать миры　↗
             </a>
             {!viewer ? (
@@ -104,32 +86,10 @@ export function Archive({ hero, worlds, viewer }: Props) {
           <div className={styles.row}>
             <div>
               <small>01　/　Картография</small>
-              <h2>
-                {all
-                  ? "Каталог миров"
-                  : featured.length || !worlds.length
-                    ? "Избранные миры"
-                    : "Миры архива"}
-              </h2>
+              <h2>{featured.length ? "Избранные миры" : "Миры архива"}</h2>
             </div>
-            <button className={styles.outline} onClick={() => setAll(!all)}>
-              {all ? "К подборке ←" : "Весь каталог　↗"}
-            </button>
+            <a className={styles.outline} href="/worlds">Весь каталог ↗</a>
           </div>
-          {all && (
-            <div className={styles.row}>
-              <input
-                type="search"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                aria-label="Поиск по мирам"
-                placeholder="Название, жанр или система…"
-              />
-              <button aria-pressed={active} onClick={() => setActive(!active)}>
-                Только активные {active ? "✓" : ""}
-              </button>
-            </div>
-          )}
           <div className={styles.grid}>
             {visible.map((w, i) => (
               <article key={w.id}>
@@ -152,7 +112,7 @@ export function Archive({ hero, worlds, viewer }: Props) {
                     {w.genre || w.system || "Мир"}
                   </small>
                   <h3>
-                    <button onClick={() => open(w)}>{w.name}</button>
+                    <a href={"/worlds/" + encodeURIComponent(w.slug)}>{w.name}</a>
                   </h3>
                   <p>{w.summary}</p>
                   <div className={styles.row}>
@@ -180,7 +140,7 @@ export function Archive({ hero, worlds, viewer }: Props) {
           <small>02　/　Хроники архива</small>
           <h2>Последние обновления</h2>
           {latest.map((w) => (
-            <button className={styles.news} key={w.id} onClick={() => open(w)}>
+            <a className={styles.news} key={w.id} href={"/worlds/" + encodeURIComponent(w.slug)}>
               <time>
                 {new Date(w.date).toLocaleDateString("ru-RU", {
                   timeZone: "UTC",
@@ -188,7 +148,7 @@ export function Archive({ hero, worlds, viewer }: Props) {
               </time>
               {w.name}
               <small>Мир</small>
-            </button>
+            </a>
           ))}
           {!latest.length && (
             <p>Здесь появятся изменения опубликованных миров.</p>
@@ -213,40 +173,13 @@ export function Archive({ hero, worlds, viewer }: Props) {
                 Создать запись　↗
               </a>
             ) : (
-              <a className={styles.gold} href="#worlds">
-                К мирам ↑
+              <a className={styles.gold} href="/worlds">
+                К мирам ↗
               </a>
             )}
           </section>
         </section>
       </main>
-      <dialog
-        aria-label="Маяк Междумирья"
-        ref={modal}
-        onClose={() => show(null)}
-      >
-        <button
-          className={styles.close}
-          aria-label="Закрыть"
-          onClick={() => modal.current?.close()}
-        >
-          ×
-        </button>
-        {panel &&
-            <>
-              <small>
-                {panel.genre}　{panel.system}
-              </small>
-              <h2>{panel.name}</h2>
-              <p>{panel.summary}</p>
-              {staff && (
-                <a href={"/admin/collections/worlds/" + panel.id}>
-                  Редактировать →
-                </a>
-              )}
-            </>
-          }
-      </dialog>
     </div>
   );
 }

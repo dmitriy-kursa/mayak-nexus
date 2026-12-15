@@ -1,0 +1,215 @@
+import { atLeast } from "@/access";
+import { notFound } from "next/navigation";
+import { RichText } from "@payloadcms/richtext-lexical/react";
+import type { Entity } from "@/payload-types";
+import { entityType, stageLabels, visibilityLabels } from "@/lib/entities";
+import { session } from "../../../session";
+import styles from "../../worlds.module.css";
+
+export const metadata = { title: "Запись архива · Маяк Междумирья" };
+export const dynamic = "force-dynamic";
+
+function Section({ title, data }: { title: string; data: Entity["body"] }) {
+  if (
+    !data?.root?.children?.some(
+      (node) =>
+        node.type !== "paragraph" ||
+        (Array.isArray(node.children) && node.children.length > 0),
+    )
+  )
+    return null;
+  return (
+    <section className={styles.panel}>
+      <h2>{title}</h2>
+      <RichText data={data} />
+    </section>
+  );
+}
+
+export default async function EntityPage({
+  params,
+}: {
+  params: Promise<{ slug: string; entitySlug: string }>;
+}) {
+  const { slug, entitySlug } = await params;
+  const { payload, user } = await session();
+  const {
+    docs: [world],
+  } = await payload.find({
+    collection: "worlds",
+    user,
+    overrideAccess: false,
+    draft: false,
+    where: {
+      and: [{ slug: { equals: slug } }, { _status: { equals: "published" } }],
+    },
+    depth: 0,
+    limit: 1,
+    select: { name: true, slug: true },
+  });
+  if (!world) notFound();
+
+  const {
+    docs: [entity],
+  } = await payload.find({
+    collection: "entities",
+    user,
+    overrideAccess: false,
+    draft: false,
+    depth: 1,
+    limit: 1,
+    where: {
+      and: [
+        { world: { equals: world.id } },
+        { slug: { equals: entitySlug } },
+        { _status: { equals: "published" } },
+      ],
+    },
+  });
+  if (!entity) notFound();
+
+  const relatedIds = (entity.related ?? [])
+    .map((item) =>
+      typeof item.entity === "number" ? item.entity : item.entity?.id,
+    )
+    .filter((id): id is number => typeof id === "number");
+  const readable = relatedIds.length
+    ? (
+        await payload.find({
+          collection: "entities",
+          user,
+          overrideAccess: false,
+          draft: false,
+          depth: 0,
+          limit: 50,
+          where: {
+            and: [
+              { id: { in: relatedIds } },
+              { _status: { equals: "published" } },
+            ],
+          },
+          select: { name: true, slug: true, type: true },
+        })
+      ).docs
+    : [];
+  const byId = new Map(readable.map((item) => [item.id, item]));
+
+  const typeInfo = entityType(entity.type);
+  const image =
+    typeof entity.image === "object" && entity.image
+      ? entity.image.url
+      : undefined;
+  const author =
+    typeof entity.author === "object" &&
+    entity.author &&
+    "displayName" in entity.author
+      ? entity.author.displayName
+      : undefined;
+  const base = `/worlds/${encodeURIComponent(slug)}`;
+  const staff = atLeast(user, "curator");
+
+  return (
+    <main className={styles.main}>
+      <div className={styles.crumb}>
+        <a href="/">Главная</a> / <a href="/worlds">Миры</a> /{" "}
+        <a href={base}>{world.name}</a> / {entity.name}
+      </div>
+      <section className={styles.entityHero}>
+        <div>
+          <div className={styles.entityMeta}>
+            <span aria-hidden="true">{typeInfo?.glyph}</span>
+            {typeInfo?.singular ?? "Запись"}
+            {entity.code && <span className={styles.code}>{entity.code}</span>}
+          </div>
+          <h1>{entity.name}</h1>
+          <div className={styles.badges}>
+            <span className={styles.stage} data-stage={entity.stage}>
+              {stageLabels[entity.stage]}
+            </span>
+            {entity.visibility !== "public" && (
+              <span className={styles.stage}>
+                {visibilityLabels[entity.visibility]}
+              </span>
+            )}
+          </div>
+          {entity.summary && <p>{entity.summary}</p>}
+          {entity.tags?.length ? (
+            <div className={styles.tags}>
+              {entity.tags.map((tag) => (
+                <span className={styles.tag} key={tag.id ?? tag.tag}>
+                  {tag.tag}
+                </span>
+              ))}
+            </div>
+          ) : null}
+          {author && <p className={styles.byline}>Автор записи: {author}</p>}
+          {staff && (
+            <p>
+              <a href={"/admin/collections/entities/" + entity.id}>
+                Редактировать запись ↗
+              </a>
+            </p>
+          )}
+        </div>
+        {image && <img src={image} alt="" />}
+      </section>
+
+      <div className={styles.sections}>
+        <Section title="Описание" data={entity.body} />
+        {atLeast(user, "gm") && (
+          <Section title="Мастерская" data={entity.gmNotes} />
+        )}
+        {atLeast(user, "curator") && (
+          <Section title="Секретная" data={entity.curatorNotes} />
+        )}
+        {atLeast(user, "lorekeeper") && (
+          <Section title="Тайна" data={entity.ownerNotes} />
+        )}
+
+        {readable.length > 0 && (
+          <section className={styles.panel}>
+            <h2>Связанные записи</h2>
+            <div className={styles.related}>
+              {readable.map((item) => {
+                const linked = byId.get(item.id)!;
+                const label = (entity.related ?? []).find(
+                  (row) =>
+                    (typeof row.entity === "number"
+                      ? row.entity
+                      : row.entity?.id) === item.id,
+                )?.label;
+                const info = entityType(linked.type);
+                const inner = (
+                  <>
+                    <span aria-hidden="true">{info?.glyph}</span>
+                    <span>
+                      {linked.name}
+                      {label && <small>{label}</small>}
+                    </span>
+                    <span aria-hidden="true">{linked.slug ? "↗" : ""}</span>
+                  </>
+                );
+                return linked.slug ? (
+                  <a
+                    key={item.id}
+                    href={`${base}/${encodeURIComponent(linked.slug)}`}
+                  >
+                    {inner}
+                  </a>
+                ) : (
+                  <span key={item.id} className={styles.relatedRow}>
+                    {inner}
+                  </span>
+                );
+              })}
+            </div>
+          </section>
+        )}
+      </div>
+
+      <p className={styles.note}>
+        <a href={base + "?tab=encyclopedia"}>← Энциклопедия мира</a>
+      </p>
+    </main>
+  );
+}

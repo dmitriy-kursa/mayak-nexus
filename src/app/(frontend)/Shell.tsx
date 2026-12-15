@@ -35,7 +35,7 @@ export function Shell({
   );
   const links = (
     <>
-      <a href="/#worlds">Миры</a>
+      <a href="/worlds" aria-current={path === "/worlds" ? "page" : undefined}>Миры</a>
       <a href="/#updates">Хроники</a>
       <a href="/#about">О проекте</a>
     </>

@@ -45,6 +45,9 @@ export default buildConfig({
 
   admin: {
     user: Users.slug,
+    components: {
+      afterNavLinks: ['/components/AdminExitLink'],
+    },
     importMap: {
       baseDir: path.resolve(dirname),
     },

@@ -1,5 +1,9 @@
+import { storeClosed } from '../lib/storeClosed'
 import type { CollectionConfig } from 'payload'
+import { parseClosedFragments } from '../lib/closedFragments'
 import {
+  atLeast,
+  grantedWorldIds,
   isCurator,
   isOwner,
   canEditWorld,
@@ -16,12 +20,14 @@ export const Worlds: CollectionConfig = {
     defaultColumns: ['name', 'slug', 'worldStatus', '_status'],
   },
   versions: { drafts: true },
+  hooks: { beforeValidate: [storeClosed] },
   access: {
     // Опубликованный мир читают все, черновик — только куратор и выше.
     read: ({ req: { user } }) => {
       if (user && ['curator', 'admin', 'lorekeeper'].includes((user as any).role)) return true
       return { _status: { equals: 'published' } }
     },
+    readVersions: ({ req }) => atLeast(req.user, 'admin'),
     create: isCurator,
     update: canEditWorld,
     delete: isOwner,
@@ -93,7 +99,25 @@ export const Worlds: CollectionConfig = {
     },
 
     { name: 'summary', type: 'textarea', label: 'Краткое описание (для списков)' },
-    { name: 'description', type: 'richText', label: 'Описание мира' },
+    {
+      name: 'description', type: 'richText', label: 'Описание мира',
+      admin: { description: 'Вводите [closed]скрытый текст[/closed] одним стилем в одном абзаце без ссылок. После сохранения здесь останется метка, а текст можно изменить ниже.' },
+    },
+    {
+      name: 'closedFragments',
+      type: 'textarea',
+      label: 'Закрытые фрагменты',
+      admin: { description: 'Запишите каждый фрагмент как [closed:archive]Текст фрагмента[/closed]. Используйте уникальные ключи из строчных латинских букв, цифр, дефиса и подчёркивания.' },
+      validate: (value) => parseClosedFragments(value) !== null || 'У каждого закрытого фрагмента должен быть уникальный ключ, текст и закрывающий тег [/closed].',
+      access: {
+        read: async ({ req, doc }) => {
+          if (atLeast(req.user, 'gm')) return true
+          if (!req.user || doc?.id == null) return false
+          const granted = await grantedWorldIds(req, req.user.id)
+          return granted.some(id => String(id) === String(doc.id))
+        },
+      },
+    },
     { name: 'cover', type: 'upload', relationTo: 'media', label: 'Обложка' },
 
     {

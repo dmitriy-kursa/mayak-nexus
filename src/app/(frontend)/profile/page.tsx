@@ -146,7 +146,7 @@ export default async function Profile({
             ) : (
               <p>Персональных назначений пока нет.</p>
             )}
-            <a href="/#worlds">Миры архива ↗</a>
+            <a href="/worlds">Миры архива ↗</a>
           </section>
         </div>
       )}

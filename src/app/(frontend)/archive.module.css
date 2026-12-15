@@ -104,7 +104,7 @@
 }
 .root :is(h1, h2, h3) {
   font:
-    600 clamp(38px, 3.5vw, 52px)/1.1 Mayak,
+    600 clamp(26px, 2.4vw, 36px)/1.1 Mayak,
     serif;
   margin: 12px 0 0;
   color: #f2e8d9;
@@ -113,8 +113,8 @@
   padding: clamp(50px, 5.15vw, 88px) var(--pad);
   background: var(--hero) center/cover no-repeat;
 }
-.root h1 {
-  font-size: min(7.65vw, 112px);
+.root .hero h1 {
+  font-size: clamp(42px, 5.4vw, 82px);
   line-height: 1.06;
   margin: 26px 0;
   color: #f2e8d9;
@@ -204,11 +204,11 @@
   font-size: 26px;
   margin-top: 8px;
 }
-.grid h3 button {
+.grid h3 :is(button, a) {
   color: inherit;
   text-align: left;
 }
-.grid h3 button:after {
+.grid h3 :is(button, a):after {
   content: "";
   position: absolute;
   inset: 0;
@@ -266,7 +266,7 @@
   border-radius: 6px;
 }
 .cta h2 {
-  font-size: clamp(32px, 3vw, 44px);
+  font-size: clamp(26px, 2.4vw, 36px);
 }
 .root dialog {
   padding: 36px 28px;
@@ -340,8 +340,8 @@
     max-width: 100%;
     font-size: 15px;
   }
-  .root h1 {
-    font-size: 13.3vw;
+  .root .hero h1 {
+    font-size: clamp(38px, 10vw, 64px);
   }
   .grid {
     grid-template-columns: 1fr;
@@ -375,7 +375,7 @@
     display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
   }
   @media (min-width: 1800px) {
-    .root h1 { font-size: min(6.5vw,140px); }
+    .root .hero h1 { font-size: 82px; }
     .root .brand img { width:44px; height:44px; }
   }
   @media (max-width: 1920px) and (max-resolution: 1.25dppx), (max-width: 1200px) {
@@ -391,7 +391,7 @@
       padding-top: clamp(155px,46vw,290px);
     }
     .root .hero p { max-width: 100%; }
-    .root .hero h1 { font-size: min(13.3vw,75px); }
+    .root .hero h1 { font-size: clamp(38px, 10vw, 64px); }
   }
 /* Account pages */
 .root .top,.root footer{padding-inline:max(3vw,calc(50% - 860px));min-height:72px}
@@ -404,14 +404,14 @@
 .inner>p{font-size:13px;margin:0 0 34px}
 .split{display:grid;grid-template-columns:44.3% 55.7%;background:#151a20;min-height:570px}
 .split>section{padding:32px clamp(24px,3vw,40px);min-width:0;border:1px solid #363d46}
-.split h1,.split h2{font-size:clamp(35px,3.6vw,48px);line-height:1.1;margin:16px 0 18px}
+.split h1,.split h2{font-size:clamp(32px,3vw,44px);line-height:1.1;margin:16px 0 18px}
 .split p{margin-bottom:20px}.art{background:center/cover no-repeat}
 .form{display:grid;gap:15px;font-size:14px;font-weight:600;grid-template-columns:minmax(0,1fr)}
 .form input,.form textarea{margin-top:6px;max-width:none;padding:11px 14px;border-radius:5px;min-height:44px;background:#10171e;border:1px solid #3a424a;font:inherit;color:inherit;width:100%;resize:vertical}
 .form button[type=button],.form .outline{justify-self:start}.form button:disabled{opacity:.65;cursor:wait}
 .root :focus-visible{outline:2px solid var(--g);outline-offset:3px}.root .gold:active{background:#c89252}
 .permit{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:18px 0;border-bottom:1px solid var(--b);margin-bottom:14px}
-@media(min-width:701px){.grid:has(>article:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}.grid article:only-child{grid-column:1/-1;display:grid;grid-template-columns:45% 1fr}.grid article:only-child>div{aspect-ratio:auto}.grid article:only-child img{height:100%}.grid article:only-child section{padding:clamp(22px,3vw,52px)}.grid article:only-child h3{font-size:clamp(28px,3vw,46px)}}
+@media(min-width:701px){.grid:has(>article:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}.grid article:only-child{grid-column:1/-1;display:grid;grid-template-columns:45% 1fr}.grid article:only-child>div{aspect-ratio:auto}.grid article:only-child img{height:100%}.grid article:only-child section{padding:clamp(22px,3vw,52px)}.grid article:only-child h3{font-size:clamp(26px,2.4vw,36px)}}
 @media(max-width:840px){.root .top nav,.root footer nav,.root .desktop{display:none}.root .mobile{display:block;font-size:21px;color:var(--g)}.drop .mobile{font-size:15px}.root .top,.root footer{padding:8px 5vw;min-height:60px}.root .brand{font-size:18px;gap:6px}.brand img{width:28px;height:28px}.split{grid-template-columns:100%;min-height:0}.art{grid-row:1;height:clamp(120px,42vw,255px);background-position:center 42%}.split>section{padding:22px}.inner{width:min(92%,580px);padding-top:16px}.inner>p{margin-bottom:16px}.form input,.form textarea{font-size:16px}.account>button{width:44px}}
 
 .root.root{--pad:max(5vw,calc(50% - 720px))}.root .top,.root footer{padding-inline:var(--pad)}
@@ -432,7 +432,7 @@
     url("/images/backgrounds/cabinet.webp") 65% center / cover no-repeat;
 }
 .root .cabinetBanner h1 {
-  font-size: clamp(34px, 5vw, 70px);
+  font-size: clamp(32px, 3.5vw, 50px);
   margin: 8px 0 12px;
 }
 .cabinetBanner p {

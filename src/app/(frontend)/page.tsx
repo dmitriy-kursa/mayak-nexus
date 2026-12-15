@@ -18,6 +18,7 @@ export default async function HomePage() {
     select: {
       updatedAt: true,
       name: true,
+      slug: true,
       summary: true,
       cover: true,
       genre: true,
@@ -30,6 +31,7 @@ export default async function HomePage() {
     .map((w) => ({
       date: w.updatedAt,
       id: String(w.id),
+      slug: w.slug,
       name: w.name || "Без названия",
       summary: w.summary || "",
       cover: typeof w.cover === "object" ? w.cover?.url || "" : "",
