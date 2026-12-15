@@ -1,0 +1,139 @@
+.main {
+  width: min(90%, 1180px);
+  margin: auto;
+  min-height: 80svh;
+  padding: 24px 0 54px;
+  overflow-wrap: anywhere;
+}
+.crumb,
+.main p,
+.panel label span {
+  color: #abb6c4;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.hero {
+  margin: 18px 0 26px;
+  background:
+    linear-gradient(90deg, #0b1017f5, #0b1017aa 42%, transparent),
+    url("/images/backgrounds/cabinet.webp") center 45% / cover;
+  border: 1px solid var(--b);
+  padding: clamp(24px, 4vw, 46px);
+}
+.main .hero h1 {
+  font-size: clamp(35px, 4vw, 48px);
+  margin: 8px 0;
+}
+.hero p {
+  max-width: 42ch;
+  margin: 0;
+  color: #e2e6ec;
+}
+.grid {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+.grid aside,
+.panel {
+  padding: 22px;
+  background: #151a20;
+  border: 1px solid var(--b);
+  border-radius: 6px;
+}
+.grid aside {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+}
+.grid aside small {
+  padding: 8px;
+}
+.grid aside a {
+  display: flex;
+  justify-content: space-between;
+  padding: 11px 9px;
+  font-size: 14px;
+  color: #d6dce4;
+}
+.grid aside a[aria-current] {
+  color: var(--g);
+  background: #30291f;
+  border-left: 2px solid var(--g);
+}
+.panel {
+  margin-bottom: 14px;
+  scroll-margin: 20px;
+}
+.main .panel h2 {
+  font-size: clamp(24px, 2.3vw, 32px);
+  margin: 8px 0;
+}
+.panel h2 a {
+  color: inherit;
+  font: inherit;
+}
+.panel p {
+  margin: 6px 0 16px;
+}
+.links {
+  border-top: 1px solid var(--b);
+  padding-top: 14px;
+  display: flex;
+  gap: 14px 24px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.panel label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--b);
+  cursor: pointer;
+}
+.panel label span {
+  margin-left: auto;
+}
+.main .panel input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--g);
+  margin: 0;
+}
+.main .panel button {
+  padding: 12px 18px;
+  background: var(--g);
+  color: #151a20;
+  margin: 14px 12px 0 0;
+  border-radius: 4px;
+  font-weight: 600;
+}
+.panel p[role="alert"] {
+  color: #ffb396;
+}
+.panel p[role="status"] {
+  color: #9ee6c9;
+}
+@media (max-width: 760px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .grid aside {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px;
+  }
+  .grid aside small {
+    display: none;
+  }
+  .grid aside a {
+    gap: 6px;
+  }
+  .panel {
+    padding: 16px;
+  }
+}

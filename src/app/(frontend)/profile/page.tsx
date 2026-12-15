@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { atLeast } from "@/access";
 import { session } from "../session";
 import { Form } from "../Forms";
 import { Avatar, PasswordForm } from "./Account";
@@ -10,11 +11,11 @@ export const metadata = {
 };
 
 const roleLabels = {
-  initiate: 'Посвящённый',
-  gm: 'Мастер',
-  curator: 'Куратор',
-  admin: 'Администратор',
-  lorekeeper: 'Хранитель',
+  initiate: "Посвящённый",
+  gm: "Мастер",
+  curator: "Куратор",
+  admin: "Администратор",
+  lorekeeper: "Хранитель",
 } as const;
 
 const sections = [
@@ -40,18 +41,24 @@ export default async function Profile({
     active === "overview"
       ? await payload.find({
           collection: "worlds",
+          overrideAccess: true,
           depth: 0,
-          overrideAccess: false,
-          user,
           pagination: false,
+          limit: 0,
           sort: "name",
-          select: { name: true, curators: true, closedAccess: true },
+          select: {
+            name: true,
+            masters: true,
+            curators: true,
+            closedAccess: true,
+          },
           where: {
             and: [
               { _status: { equals: "published" } },
               {
                 or: [
                   { closedAccess: { in: [id] } },
+                  { masters: { in: [id] } },
                   { curators: { in: [id] } },
                 ],
               },
@@ -59,6 +66,30 @@ export default async function Profile({
           },
         })
       : { docs: [] };
+  const mine = docs.filter((w) => w.curators?.includes(id)).map((w) => w.id);
+  const pending =
+    active === "overview" &&
+    atLeast(user, "curator") &&
+    (atLeast(user, "admin") || mine.length)
+      ? (
+          await payload.find({
+            collection: "entities",
+            user,
+            overrideAccess: false,
+            draft: false,
+            where: {
+              and: [
+                { _status: { equals: "published" } },
+                { stage: { in: ["draft", "approved"] } },
+                ...(atLeast(user, "admin") ? [] : [{ world: { in: mine } }]),
+              ],
+            },
+            limit: 1,
+            depth: 0,
+            select: { stage: true },
+          })
+        ).totalDocs
+      : 0;
   const initials =
     displayName
       .trim()
@@ -80,7 +111,7 @@ export default async function Profile({
           <small>Личный кабинет</small>
           <h1>{displayName}</h1>
           <span className={s.roleBadge} data-role={role}>
-            {roleLabels[role] ?? 'Роль не определена'}
+            {roleLabels[role] ?? "Роль не определена"}
           </span>
           <p>
             В архиве с{" "}
@@ -114,7 +145,7 @@ export default async function Profile({
           <section>
             <h2>Права доступа</h2>
             <span className={s.roleBadge} data-role={role}>
-              {roleLabels[role] ?? 'Роль не определена'}
+              {roleLabels[role] ?? "Роль не определена"}
             </span>
             {role === "lorekeeper" && (
               <p>Полномочия Хранителя действуют во всех мирах.</p>
@@ -122,6 +153,13 @@ export default async function Profile({
             {role === "admin" && (
               <p>
                 <a href="/admin">Открыть панель управления ↗</a>
+              </p>
+            )}
+            {atLeast(user, "curator") && (
+              <p>
+                <a href="/review">
+                  Очередь заявок{pending ? ` · ${pending}` : ""} ↗
+                </a>
               </p>
             )}
             <h3>Персональные назначения</h3>
@@ -134,7 +172,12 @@ export default async function Profile({
                     <strong>{world.name}</strong>
                     <small>
                       {[
-                        world.curators?.some(belongs) && "Куратор",
+                        role === "curator" &&
+                          world.curators?.some(belongs) &&
+                          "Куратор",
+                        atLeast(user, "gm") &&
+                          world.masters?.some(belongs) &&
+                          "Мастер",
                         world.closedAccess?.some(belongs) && "Закрытый слой",
                       ]
                         .filter(Boolean)
@@ -146,7 +189,7 @@ export default async function Profile({
             ) : (
               <p>Персональных назначений пока нет.</p>
             )}
-            <a href="/worlds">Миры архива ↗</a>
+            <a href="/workspace">Мои миры ↗</a>
           </section>
         </div>
       )}

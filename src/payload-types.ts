@@ -175,6 +175,11 @@ export interface World {
   genre?: string | null;
   system?: string | null;
   worldStatus: 'active' | 'development';
+  creators?: (number | User)[] | null;
+  /**
+   * Назначение действует после публикации мира.
+   */
+  masters?: (number | User)[] | null;
   /**
    * Кто ведёт этот мир.
    */
@@ -209,7 +214,7 @@ export interface World {
   closedFragments?: string | null;
   cover?: (number | null) | Media;
   /**
-   * Видно всем мастерам и выше, независимо от мира.
+   * Видно команде этого мира, Администратору и Хранителю.
    */
   gmNotes?: {
     root: {
@@ -302,7 +307,7 @@ export interface Entity {
   world: number | World;
   type: 'character' | 'location' | 'event' | 'artifact' | 'faction';
   /**
-   * Заявка → Одобрено (куратор мира) → Канон (админ).
+   * Заявку внутри мира канонизирует Куратор, Администратор или Хранитель.
    */
   stage: 'draft' | 'approved' | 'canon';
   /**
@@ -536,6 +541,8 @@ export interface WorldsSelect<T extends boolean = true> {
   genre?: T;
   system?: T;
   worldStatus?: T;
+  creators?: T;
+  masters?: T;
   curators?: T;
   closedAccess?: T;
   featured?: T;

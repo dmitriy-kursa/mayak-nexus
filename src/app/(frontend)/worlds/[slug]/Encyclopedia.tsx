@@ -19,7 +19,7 @@ export async function Encyclopedia({
   query: Query
 }) {
   const { type, q, page } = query
-  const conditions = [{ world: { equals: worldId } }, { _status: { equals: 'published' } }] as any[]
+  const conditions = [{stage:{equals:'canon'}},{ world: { equals: worldId } }, { _status: { equals: 'published' } }] as any[]
   if (type) conditions.push({ type: { equals: type } })
   if (q) conditions.push({ or: [{ name: { contains: q } }, { summary: { contains: q } }] })
 

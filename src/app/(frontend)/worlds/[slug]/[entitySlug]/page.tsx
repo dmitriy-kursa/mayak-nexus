@@ -60,7 +60,7 @@ export default async function EntityPage({
     limit: 1,
     where: {
       and: [
-        { world: { equals: world.id } },
+        { world: { equals: world.id } },{stage:{equals:"canon"}},
         { slug: { equals: entitySlug } },
         { _status: { equals: "published" } },
       ],
@@ -84,7 +84,7 @@ export default async function EntityPage({
           limit: 50,
           where: {
             and: [
-              { id: { in: relatedIds } },
+              { id: { in: relatedIds } },{stage:{equals:"canon"}},{world:{equals:world.id}},
               { _status: { equals: "published" } },
             ],
           },
@@ -106,7 +106,7 @@ export default async function EntityPage({
       ? entity.author.displayName
       : undefined;
   const base = `/worlds/${encodeURIComponent(slug)}`;
-  const staff = atLeast(user, "curator");
+  const staff = atLeast(user, "admin");
 
   return (
     <main className={styles.main}>

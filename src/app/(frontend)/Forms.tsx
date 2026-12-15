@@ -66,7 +66,7 @@ export function Form({
       const next = new URLSearchParams(location.search).get("next");
       location.replace(
         next &&
-          ["/", "/#worlds", "/#updates", "/#about", "/profile"].includes(next)
+          ["/", "/#worlds", "/#updates", "/#about", "/profile", "/workspace", "/review"].includes(next)
           ? next
           : "/profile",
       );

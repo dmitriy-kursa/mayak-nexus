@@ -82,6 +82,15 @@ export function Shell({
                   >
                     Мой кабинет
                   </a>
+                  <a href="/workspace" aria-current={path==="/workspace"?"page":undefined}>Мои миры</a>
+                  {["curator", "admin", "lorekeeper"].includes(viewer.role) && (
+                    <a
+                      aria-current={path === "/review" ? "page" : undefined}
+                      href="/review"
+                    >
+                      Очередь заявок
+                    </a>
+                  )}
                   {["admin", "lorekeeper"].includes(viewer.role) && (
                     <a href="/admin">Управление ↗</a>
                   )}

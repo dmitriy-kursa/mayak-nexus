@@ -1,0 +1,174 @@
+import { redirect } from "next/navigation";
+import { session } from "../session";
+import { atLeast } from "@/access";
+import { duty, includesUser } from "./team";
+import { saveTeam } from "./actions";
+import s from "./workspace.module.css";
+export const metadata = {
+  title: "Мои миры · Маяк Междумирья",
+  robots: { index: false },
+};
+export default async function Workspace({
+  searchParams,
+}: {
+  searchParams: Promise<{ team?: string; result?: string }>;
+}) {
+  const { payload, user } = await session();
+  if (!user) redirect("/login?next=/workspace");
+  const { team, result } = await searchParams;
+  const admin = atLeast(user, "admin");
+  // Read only assignment IDs on the server. Never return the roster to a player.
+  const { docs } = await payload.find({
+    collection: "worlds",
+    depth: 0,
+    overrideAccess: true,
+    draft: false,
+    pagination: false,
+    limit: 0,
+    sort: "name",
+    where: { _status: { equals: "published" } },
+    select: {
+      name: true,
+      slug: true,
+      genre: true,
+      system: true,
+      curators: true,
+      masters: true,
+      closedAccess: true,
+      updatedAt: true,
+    },
+  });
+  const worlds = docs
+    .map((w) => ({ ...w, job: duty(user, w) }))
+    .filter((w) => w.job || includesUser(w.closedAccess, user.id));
+  const active = worlds.find(
+    (w) => String(w.id) === team && (admin || w.job === "Куратор"),
+  );
+  const people = active
+    ? (
+        await payload.find({
+          collection: "users",
+          overrideAccess: true,
+          depth: 0,
+          pagination: false,
+          limit: 0,
+          sort: "displayName",
+          where: { role: { in: ["gm", "curator"] } },
+          select: { displayName: true, role: true },
+        })
+      ).docs
+    : [];
+  return (
+    <main className={s.main}>
+      <div className={s.crumb}>
+        <a href="/profile">Мой кабинет</a>　/　Рабочее пространство
+      </div>
+      <header className={s.hero}>
+        <small>Архив Междумирья</small>
+        <h1>Мои миры</h1>
+        <p>
+          {admin
+            ? "Все опубликованные миры и их команды."
+            : "Здесь собраны миры, в которых вы ведёте игры или получили допуск."}
+        </p>
+      </header>
+      <div className={s.grid}>
+        <aside>
+          <small>Разделы</small>
+          <a href="/workspace" aria-current="page">
+            Мои миры <span>{worlds.length}</span>
+          </a>
+          {atLeast(user, "curator") && <a href="/review">Очередь заявок ↗</a>}
+          <a href="/worlds">Каталог миров ↗</a>
+          {admin && <a href="/admin">Управление ↗</a>}
+        </aside>
+        <div>
+          {active && (
+            <section className={s.panel} id="team">
+              <small>Команда мира</small>
+              <h2>{active.name}</h2>
+              <p>
+                Отметьте ведущих этого мира. Кураторы мира уже имеют доступ к
+                Мастерской.
+              </p>
+              {result === "saved" && (
+                <p role="status">Состав команды сохранён.</p>
+              )}
+              {result === "failed" && (
+                <p role="alert">
+                  Изменения не сохранены. Проверьте, нет ли черновика или
+                  блокировки мира в Payload, затем обновите страницу.
+                </p>
+              )}
+              <form action={saveTeam}>
+                <input type="hidden" name="world" value={active.id} />
+                <input type="hidden" name="stamp" value={active.updatedAt} />
+                {people.map((person) => {
+                  const lead =
+                    person.role === "curator" &&
+                    includesUser(active.curators, person.id);
+                  return (
+                    <label key={person.id}>
+                      <input
+                        type="checkbox"
+                        name="member"
+                        disabled={lead}
+                        value={person.id}
+                        defaultChecked={
+                          lead || includesUser(active.masters, person.id)
+                        }
+                      />
+                      {person.displayName}{" "}
+                      <span>{lead ? "Куратор мира" : "№ " + person.id}</span>
+                    </label>
+                  );
+                })}
+                {people.length ? (
+                  <button>Сохранить команду</button>
+                ) : (
+                  <p>Пока нет Мастеров. Роли назначаются в Payload.</p>
+                )}{" "}
+                <a href="/workspace">Закрыть</a>
+              </form>
+            </section>
+          )}
+          {!worlds.length && (
+            <section className={s.panel}>
+              <h2>Здесь появятся ваши миры</h2>
+              <p>
+                Чтобы вести игру, обратитесь к Куратору мира. Открытые статьи
+                можно читать в каталоге.
+              </p>
+              <a href="/worlds">Выбрать мир →</a>
+            </section>
+          )}
+          {worlds.map((w) => {
+            const base = "/worlds/" + encodeURIComponent(w.slug);
+            return (
+              <article key={w.id} className={s.panel}>
+                <small>{w.job ?? "Игрок · закрытый слой"}</small>
+                <h2>
+                  <a href={base}>{w.name}</a>
+                </h2>
+                <p>{[w.genre, w.system].filter(Boolean).join(" · ")}</p>
+                <div className={s.links}>
+                  <a href={base + "?tab=encyclopedia"}>Энциклопедия ↗</a>
+                  {(admin || w.job === "Куратор") && (
+                    <>
+                      <a href={"/workspace?team=" + w.id + "#team"}>
+                        Команда мира
+                      </a>
+                      <a href={"/review?world=" + encodeURIComponent(w.slug)}>
+                        Заявки
+                      </a>
+                    </>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </div>
+    </main>
+  );
+}
