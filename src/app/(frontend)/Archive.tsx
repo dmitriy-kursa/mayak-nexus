@@ -1,5 +1,5 @@
 "use client";
-import { useState, useRef, type CSSProperties, type FormEvent } from "react";
+import { useState, useRef, type CSSProperties } from "react";
 import styles from "./archive.module.css";
 
 const titles = {
@@ -26,118 +26,11 @@ type Props = {
   viewer: { name: string; role: keyof typeof titles } | null;
 };
 
-function Account({ register }: { register: boolean }) {
-  const [signup, setSignup] = useState(register);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (busy) return;
-    const form = new FormData(e.currentTarget);
-    const email = String(form.get("email")).trim();
-    const password = String(form.get("password"));
-    const displayName = String(form.get("displayName") || "").trim();
-    const post = (path: string, data: object) =>
-      fetch("/api/users" + path, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-        credentials: "same-origin",
-      });
-    setBusy(true);
-    setError("");
-    let created = false;
-    try {
-      if (signup) {
-        if (!displayName) return setError("Укажи имя в архиве.");
-        const res = await post("", { email, password, displayName });
-        if (!res.ok)
-          return setError(
-            "Не удалось зарегистрироваться. Проверь данные или попробуй войти.",
-          );
-        created = true;
-        setSignup(false);
-      }
-      const login = await post("/login", { email, password });
-      if (login.ok) window.location.reload();
-      else
-        setError(
-          created
-            ? "Аккаунт создан. Теперь войди."
-            : "Не удалось войти. Проверь почту и пароль.",
-        );
-    } catch {
-      setError(
-        created
-          ? "Аккаунт создан. Попробуй войти."
-          : "Нет связи с сервером. Попробуй ещё раз.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <section id="account" className={styles.panel}>
-      <div>
-        <small>02 / УЧЁТНАЯ ЗАПИСЬ</small>
-        <h2>{signup ? "Регистрация" : "Вход в архив"}</h2>
-        <p>
-          {signup
-            ? "После регистрации ты станешь Посвящённым. Доступ к закрытым материалам выдаётся отдельно для каждого мира."
-            : "Войди с почтой и паролем от своей учётной записи Маяка."}
-        </p>
-        <button
-          disabled={busy}
-          onClick={() => {
-            setSignup(!signup);
-            setError("");
-          }}
-        >
-          {signup ? "Уже есть аккаунт? Войти" : "Зарегистрироваться →"}
-        </button>
-      </div>
-      <form onSubmit={submit}>
-        {signup && (
-          <label>
-            Имя в архиве
-            <input
-              name="displayName"
-              required
-              maxLength={80}
-              autoComplete="nickname"
-            />
-          </label>
-        )}
-        <label>
-          Электронная почта
-          <input name="email" type="email" autoComplete="email" required />
-        </label>
-        <label>
-          Пароль
-          <input
-            name="password"
-            type="password"
-            minLength={signup ? 10 : undefined}
-            autoComplete={signup ? "new-password" : "current-password"}
-            required
-          />
-        </label>
-        {signup && <span>Не менее 10 символов</span>}
-        {error && <p role="alert">{error}</p>}
-        <button className={styles.gold} disabled={busy}>
-          {busy ? "Подожди…" : signup ? "Создать аккаунт" : "Войти"}
-        </button>
-      </form>
-    </section>
-  );
-}
-
 export function Archive({ hero, worlds, viewer }: Props) {
   const [q, setQ] = useState(""),
     [active, setActive] = useState(false),
-    [all, setAll] = useState(false),
-    [logo, setLogo] = useState(true);
-  const [panel, show] = useState<World | "login" | "register" | null>(null);
+    [all, setAll] = useState(false);
+  const [panel, show] = useState<World | null>(null);
   const modal = useRef<HTMLDialogElement>(null);
   const staff = viewer && ["admin", "lorekeeper"].includes(viewer.role);
   const open = (item: NonNullable<typeof panel>) => {
@@ -159,52 +52,12 @@ export function Archive({ hero, worlds, viewer }: Props) {
   const latest = [...worlds]
     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
     .slice(0, 3);
-  const brand = (
-    <a className={styles.brand} href="#top">
-      {logo ? (
-        <img
-          src="/images/branding/logo.png"
-          alt=""
-          onError={() => setLogo(false)}
-        />
-      ) : (
-        <b>✷</b>
-      )}
-      Маяк Междумирья
-    </a>
-  );
-  async function logout() {
-    try {
-      if ((await fetch("/api/users/logout", { method: "POST" })).ok)
-        return location.reload();
-    } catch {}
-    alert("Не удалось выйти. Попробуй снова.");
-  }
   return (
     <div
       id="top"
       style={{ "--hero": `url(${hero})` } as CSSProperties}
       className={styles.root}
     >
-      <header>
-        {brand}
-        <nav>
-          <a href="#worlds">Миры</a>
-          <a href="#updates">Хроники</a>
-          <a href="#about">О проекте</a>
-          {staff && <a href="/admin">Управление</a>}
-        </nav>
-        {viewer ? (
-          <div>
-            <span>
-              {viewer.name} · {titles[viewer.role]}　
-            </span>
-            <button onClick={logout}>Выйти</button>
-          </div>
-        ) : (
-          <button onClick={() => open("login")}>Войти　↗</button>
-        )}
-      </header>
       <main>
         <section className={styles.hero}>
           <small>✦　 Живой архив настольных ролевых игр</small>
@@ -229,7 +82,7 @@ export function Archive({ hero, worlds, viewer }: Props) {
             {!viewer ? (
               <button
                 className={styles.outline}
-                onClick={() => open("register")}
+                onClick={() => location.assign("/register")}
               >
                 Регистрация
               </button>
@@ -349,7 +202,7 @@ export function Archive({ hero, worlds, viewer }: Props) {
               решают, что войдёт в летопись мира.
             </p>
             {!viewer ? (
-              <button className={styles.gold} onClick={() => open("register")}>
+              <button className={styles.gold} onClick={() => location.assign("/register")}>
                 Зарегистрироваться　↗
               </button>
             ) : staff ? (
@@ -367,15 +220,6 @@ export function Archive({ hero, worlds, viewer }: Props) {
           </section>
         </section>
       </main>
-      <footer>
-        {brand}
-        <nav>
-          <a href="#worlds">Миры</a>
-          <a href="#updates">Хроники</a>
-          <a href="#about">О проекте</a>
-        </nav>
-        © 2026
-      </footer>
       <dialog
         aria-label="Маяк Междумирья"
         ref={modal}
@@ -389,9 +233,6 @@ export function Archive({ hero, worlds, viewer }: Props) {
           ×
         </button>
         {panel &&
-          (typeof panel === "string" ? (
-            <Account register={panel === "register"} />
-          ) : (
             <>
               <small>
                 {panel.genre}　{panel.system}
@@ -404,7 +245,7 @@ export function Archive({ hero, worlds, viewer }: Props) {
                 </a>
               )}
             </>
-          ))}
+          }
       </dialog>
     </div>
   );

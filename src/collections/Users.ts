@@ -1,8 +1,10 @@
-import type { CollectionConfig } from 'payload'
+import {APIError} from 'payload'
+import type { CollectionConfig, Where } from 'payload'
 import { atLeast, isOwner, isAdminPanel } from '../access'
 
 export const Users: CollectionConfig = {
   slug: 'users',
+  labels: {singular:'Пользователь',plural:'Пользователи'},
   auth: true,
   admin: {
     useAsTitle: 'displayName',
@@ -11,22 +13,32 @@ export const Users: CollectionConfig = {
   access: {
     // Регистрация открыта: роль при этом всегда initiate.
     create: () => true,
-    // Имена авторов и кураторов видны на сайте, поэтому чтение открыто.
-    // Опасные поля закрыты на уровне полей.
-    read: () => true,
-    update: ({ req: { user }, id }) => {
+    read: ({req:{user}}) => {
       if (!user) return false
-      if (atLeast(user, 'admin')) return true
-      return String(user.id) === String(id)
+      if (atLeast(user,'admin')) return true
+      return {id:{equals:user.id}}
+    },
+    update: ({req:{user}}): boolean | Where => {
+      if (!user) return false
+      if (atLeast(user,'lorekeeper')) return true
+      if (atLeast(user,'admin')) return {or:[{id:{equals:user.id}},{role:{in:['initiate','gm','curator']}}]}
+      return {id:{equals:user.id}}
     },
     delete: isOwner,
     admin: isAdminPanel,
   },
   hooks: {
     beforeValidate: [
+      ({operation, data, req, originalDoc, context})=>{
+        if(operation==='update' && req.user && req.user.id===originalDoc?.id){
+          if(data?.password && !context?.verifiedNexusChange) throw new APIError('Измените свой пароль в разделе «Безопасность» личного кабинета.',403)
+        }
+        if(data?.password && (typeof data.password!=='string'||data.password.length<10||data.password.length>128)) throw new APIError('Пароль должен содержать от 10 до 128 символов.',400)
+        return data
+      },
       ({ data, req, operation }) => {
         // Роль при самостоятельной регистрации не задаётся.
-        if (operation === 'create' && !atLeast(req.user, 'gm')) {
+        if (operation === 'create' && !atLeast(req.user, 'admin')) {
           if (data) data.role = 'initiate'
         }
         return data
@@ -41,7 +53,7 @@ export const Users: CollectionConfig = {
       required: true,
     },
     {
-      name: 'email',
+      name: 'email', label: 'Электронная почта',
       type: 'email',
       access: {
         read: ({ req: { user }, doc }) => {
@@ -100,12 +112,12 @@ export const Users: CollectionConfig = {
     {
       name: 'bio',
       type: 'textarea',
-      label: 'О ведущем',
+      label: 'О себе',
     },
     {
       name: 'vkId',
       type: 'text',
-      label: 'VK ID',
+      label: 'Идентификатор ВКонтакте',
       index: true,
       access: { read: ({ req: { user } }) => atLeast(user, 'gm') },
       admin: { position: 'sidebar' },
@@ -113,7 +125,7 @@ export const Users: CollectionConfig = {
     {
       name: 'telegramId',
       type: 'text',
-      label: 'Telegram ID',
+      label: 'Идентификатор Telegram',
       index: true,
       access: { read: ({ req: { user } }) => atLeast(user, 'gm') },
       admin: { position: 'sidebar' },

@@ -1,9 +1,32 @@
-node_modules
-.next
+# Dependencies
+node_modules/
+
+# Next.js
+.next/
+out/
+
+# Environment variables and secrets
 .env
-.env.local
-media
-.DS_Store
-*.log
-tsconfig.tsbuildinfo
+.env.*
+
+# Vercel
+.vercel/
+
+# Local media storage
 media/
+
+# Private certificates and keys
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Logs
+*.log
+
+# TypeScript
+tsconfig.tsbuildinfo
+
+# Operating system
+.DS_Store
+Thumbs.db

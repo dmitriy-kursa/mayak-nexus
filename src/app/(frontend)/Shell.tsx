@@ -1,0 +1,108 @@
+"use client";
+import { useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import s from "./archive.module.css";
+import type { User } from "@/payload-types";
+export const roles = {
+  initiate: "Посвящённый",
+  gm: "Мастер",
+  curator: "Куратор",
+  admin: "Администратор",
+  lorekeeper: "Хранитель",
+};
+export function Shell({
+  viewer,
+  children,
+}: {
+  viewer: { name: string; role: User["role"] } | null;
+  children: ReactNode;
+}) {
+  const [menu, toggle] = useState(false),
+    [error, setError] = useState(false);
+  const path = usePathname();
+  async function logout() {
+    try {
+      if ((await fetch("/api/users/logout", { method: "POST" })).ok)
+        return location.replace("/");
+    } catch {}
+    setError(true);
+  }
+  const brand = (
+    <a href="/" className={s.brand}>
+      <img src="/images/branding/logo.png" alt="" />
+      Маяк Междумирья
+    </a>
+  );
+  const links = (
+    <>
+      <a href="/#worlds">Миры</a>
+      <a href="/#updates">Хроники</a>
+      <a href="/#about">О проекте</a>
+    </>
+  );
+  return (
+    <div
+      className={s.root}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") toggle(false);
+      }}
+    >
+      <header className={s.top}>
+        {brand}
+        <nav>{links}</nav>
+        <div
+          className={s.account}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) toggle(false);
+          }}
+        >
+          {!viewer && (
+            <a className={s.desktop} href="/login?next=/">
+              Войти　↗
+            </a>
+          )}
+          <button
+            className={!viewer ? s.mobile : undefined}
+            aria-expanded={menu}
+            aria-label="Меню"
+            onClick={() => toggle(!menu)}
+          >
+            <span className={s.mobile}>{menu ? "✕" : "☰"}</span>
+            {viewer && <b className={s.desktop}>{viewer.name} ﹀</b>}
+          </button>
+          {menu && (
+            <div className={s.drop} onClick={() => toggle(false)}>
+              <div className={s.mobile}>{links}</div>
+              {viewer ? (
+                <>
+                  <small>{roles[viewer.role]}</small>
+                  <a
+                    aria-current={path === "/profile" ? "page" : undefined}
+                    href="/profile"
+                  >
+                    Мой кабинет
+                  </a>
+                  {["admin", "lorekeeper"].includes(viewer.role) && (
+                    <a href="/admin">Управление ↗</a>
+                  )}
+                  <button onClick={logout}>Выйти</button>
+                </>
+              ) : (
+                <>
+                  <a href="/login?next=/">Войти</a>
+                  <a href="/register">Регистрация</a>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      </header>
+      {error && <p role="alert">Не удалось выйти. Попробуйте ещё раз.</p>}
+      {children}
+      <footer>
+        {brand}
+        <nav>{links}</nav>© 2026
+      </footer>
+    </div>
+  );
+}

@@ -31,6 +31,7 @@ function sanitizeFilename(name: string): string {
 
 export const Media: CollectionConfig = {
   slug: 'media',
+  labels: {singular:'Медиафайл',plural:'Медиатека'},
   upload: {
     staticDir: 'media',
     mimeTypes: ['image/*', 'application/pdf'],

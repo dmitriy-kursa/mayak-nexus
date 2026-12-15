@@ -1,3 +1,4 @@
+import {ru} from '@payloadcms/translations/languages/ru'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
@@ -28,6 +29,18 @@ const s3Ready = Boolean(
 )
 
 export default buildConfig({
+  i18n: {
+    supportedLanguages: { ru },
+    fallbackLanguage: 'ru',
+    translations: {
+      ru: {
+        general: {
+          createNewLabel: 'Создать — {{label}}',
+          creatingNewLabel: 'Создание записи — {{label}}',
+        },
+      },
+    },
+  },
   serverURL,
 
   admin: {
@@ -79,15 +92,6 @@ export default buildConfig({
       : []),
   ],
 
-  cors: [
-    serverURL,
-    'http://localhost:3001',
-    'https://mayak-nexus-gules.vercel.app',
-  ],
-
-  csrf: [
-    serverURL,
-    'http://localhost:3001',
-    'https://mayak-nexus-gules.vercel.app',
-  ],
+  cors: [serverURL],
+  csrf: [serverURL],
 })

@@ -1,14 +1,11 @@
 import { existsSync } from "node:fs";
-import config from "@payload-config";
-import { getPayload } from "payload";
-import { headers } from "next/headers";
+import {session} from './session'
 import { Archive } from "./Archive";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const payload = await getPayload({ config });
-  const { user } = await payload.auth({ headers: await headers() });
+  const {user,payload}=await session()
   const { docs } = await payload.find({
     collection: "worlds",
     user,

@@ -10,6 +10,7 @@ import {
 
 export const Worlds: CollectionConfig = {
   slug: 'worlds',
+  labels: {singular:'Мир',plural:'Миры'},
   admin: {
     useAsTitle: 'name',
     defaultColumns: ['name', 'slug', 'worldStatus', '_status'],

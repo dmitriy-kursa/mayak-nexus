@@ -16,6 +16,7 @@ import { slugify } from '../lib/slug'
 
 export const Entities: CollectionConfig = {
   slug: 'entities',
+  labels: { singular: 'Сущность', plural: 'Сущности' },
   admin: {
     useAsTitle: 'name',
     defaultColumns: ['name', 'type', 'world', 'stage', 'visibility'],
@@ -172,15 +173,17 @@ export const Entities: CollectionConfig = {
       name: 'tags',
       type: 'array',
       label: 'Метки',
-      fields: [{ name: 'tag', type: 'text', required: true }],
+      labels: { singular: 'метку', plural: 'метки' },
+      fields: [{ name: 'tag', label:'Метка', type: 'text', required: true }],
     },
     {
       name: 'related',
       type: 'array',
       label: 'Связанные записи',
+      labels: { singular: 'связанную запись', plural: 'связанные записи' },
       fields: [
         {
-          name: 'entity',
+          name: 'entity', label:'Сущность',
           type: 'relationship',
           relationTo: 'entities',
           required: true,
