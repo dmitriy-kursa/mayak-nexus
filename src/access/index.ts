@@ -187,6 +187,29 @@ export const canEditStaged: Access = async ({ req }) => {
   if (lead.length) rules.push({ and: [published, { world: { in: lead } }] });
   return { and: [notOwner, { or: rules }] };
 };
+/**
+ * Удалить запись может Хранитель, а также автор — но только свой черновик
+ * или заявку, возвращённую на доработку. Опубликованное не трогаем:
+ * его сначала должен снять с очереди Куратор.
+ */
+export const canDeleteStaged: Access = ({ req }) => {
+  const u = req.user;
+  if (!u || !atLeast(u, "gm")) return false;
+  if (atLeast(u, "lorekeeper")) return true;
+  const rule: Where = {
+    and: [
+      { author: { equals: u.id } },
+      {
+        or: [
+          { _status: { equals: "draft" } },
+          { needsChanges: { equals: true } },
+        ],
+      },
+    ],
+  };
+  return rule;
+};
+
 export const readWorld: Access = ({ req: { user } }) => {
   if (atLeast(user, "lorekeeper")) return true;
   if (user && atLeast(user, "admin"))

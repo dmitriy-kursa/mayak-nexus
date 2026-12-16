@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { entityTypes, visibilityLabels } from "@/lib/entities";
 import { uploadPicture, write, type Picture, type Values } from "./actions";
+import { DeleteButton } from "./DeleteButton";
 import { path } from "./model";
 import s from "./desk.module.css";
 
@@ -304,6 +305,7 @@ export function Editor({
           {auto ? "Опубликовать в каноне" : "Отправить на рассмотрение"}
         </button>
       </div>
+      {initial?.id ? <DeleteButton id={initial.id} where="form" /> : null}
     </form>
   );
 }

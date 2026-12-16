@@ -7,6 +7,7 @@ import { entityType, visibilityLabels } from "@/lib/entities";
 import { slugify } from "@/lib/slug";
 import { session } from "../../session";
 import { path, plain, rich, worldsFor } from "./model";
+import { dropPicture } from "./cleanup";
 
 export type Values = {
   name: string;
@@ -147,6 +148,49 @@ export async function send(id: number): Promise<{ error?: string }> {
   } catch {
     return { error: "Не удалось отправить. Возможно, материал уже изменился." };
   }
+
+  revalidatePath(path);
+  revalidatePath("/workspace");
+  revalidatePath("/review");
+  return {};
+}
+
+/** Удаление черновика или заявки на доработке — только автором. */
+export async function remove(id: number): Promise<{ error?: string }> {
+  const { user, payload } = await session();
+  if (!user || !atLeast(user, "gm"))
+    return { error: "Нужна учётная запись ведущего. Войдите заново." };
+
+  const opts = {
+    collection: "entities" as const,
+    user,
+    overrideAccess: false,
+    depth: 0,
+  };
+  const doc = await payload
+    .findByID({ ...opts, id: Number(id), draft: true })
+    .catch(() => null);
+
+  if (!doc) return { error: "Материал не найден." };
+  if (doc.author !== user.id)
+    return { error: "Этот материал принадлежит другому автору." };
+  if (!doc.needsChanges && doc._status !== "draft")
+    return {
+      error: "Удалить можно только черновик или заявку на доработке.",
+    };
+
+  const pictureRef = doc.image;
+  const pictureId =
+    typeof pictureRef === "object" && pictureRef ? pictureRef.id : pictureRef;
+
+  try {
+    await payload.delete({ ...opts, id: doc.id });
+  } catch {
+    return { error: "Не удалось удалить. Возможно, материал уже изменился." };
+  }
+
+  // Картинка, загруженная для этой записи, осталась бы сиротой в хранилище.
+  if (pictureId) await dropPicture(payload, Number(pictureId), doc.id);
 
   revalidatePath(path);
   revalidatePath("/workspace");

@@ -7,6 +7,7 @@ import { session } from "../../session";
 import { Editor } from "./Editor";
 import { History } from "./History";
 import { SendButton } from "./SendButton";
+import { DeleteButton } from "./DeleteButton";
 import { labels, state, worldsFor, plain, path } from "./model";
 import s from "./desk.module.css";
 export const dynamic = "force-dynamic";
@@ -24,6 +25,8 @@ export default async function Materials({
     tab?: string;
     saved?: string;
     page?: string;
+    world?: string;
+    q?: string;
   }>;
 }) {
   const { payload, user } = await session();
@@ -56,7 +59,44 @@ export default async function Materials({
     },
   });
   const tab = q.tab && Object.hasOwn(labels, q.tab) ? q.tab : "all";
-  const list = docs.filter((e) => tab === "all" || state(e) === tab);
+  const worldId = worlds.find((w) => String(w.id) === q.world)?.id ?? 0;
+  const query = String(q.q ?? "")
+    .trim()
+    .slice(0, 80);
+  const needle = query.toLocaleLowerCase("ru");
+  // Связь «мир» в выборке приходит и числом, и документом — приводим к id.
+  const worldOf = (e: { world: unknown }) =>
+    typeof e.world === "object" && e.world
+      ? (e.world as { id: number }).id
+      : Number(e.world);
+  const scoped = docs.filter(
+    (e) =>
+      (!worldId || worldOf(e) === worldId) &&
+      (!needle ||
+        `${e.name} ${e.summary ?? ""}`
+          .toLocaleLowerCase("ru")
+          .includes(needle)),
+  );
+  const list = scoped.filter((e) => tab === "all" || state(e) === tab);
+  // Ссылки внутри раздела сохраняют выбранные мир, поиск и вкладку.
+  const keep = (
+    over: { tab?: string; world?: number | ""; q?: string; page?: number } = {},
+  ) => {
+    const params = new URLSearchParams();
+    const nextTab = over.tab ?? tab;
+    if (nextTab && nextTab !== "all") params.set("tab", nextTab);
+    const nextWorld = over.world === undefined ? worldId : over.world;
+    if (nextWorld) params.set("world", String(nextWorld));
+    const nextQuery = over.q === undefined ? query : over.q;
+    if (nextQuery) params.set("q", nextQuery);
+    if (over.page && over.page > 1) params.set("page", String(over.page));
+    const search = params.toString();
+    return search ? `${path}?${search}` : path;
+  };
+  const cardHref = (id: number) => {
+    const base = keep();
+    return `${base}${base.includes("?") ? "&" : "?"}id=${id}`;
+  };
   const page = Math.max(
     1,
     Math.min(Math.ceil(list.length / 12), Math.floor(Number(q.page)) || 1),
@@ -101,10 +141,10 @@ export default async function Materials({
   );
   if (q.new && q.new !== "choose" && !world) notFound();
   const edit = world && (!item || ["draft", "revision"].includes(state(item)));
-  const notice = docs.filter((e) => state(e) === "revision").length;
+  const notice = scoped.filter((e) => state(e) === "revision").length;
   return (
     <main className={s.main}>
-      <a href="/workspace">Мои миры</a>　/　<a href={path}>Мои материалы</a>
+      <a href="/workspace">Мои миры</a>　/　<a href={keep()}>Мои материалы</a>
       <div className={s.banner}>
         <div>
           <small>Рабочее пространство</small>
@@ -130,17 +170,34 @@ export default async function Materials({
           {Object.entries({ all: "Все материалы", ...labels }).map(([k, v]) => (
             <a
               key={k}
-              href={`${path}?tab=${k}`}
+              href={keep({ tab: k, page: 0 })}
               aria-current={!item && !q.new && tab === k ? "page" : undefined}
             >
               {v}
               <span>
                 {k === "all"
-                  ? docs.length
-                  : docs.filter((e) => state(e) === k).length}
+                  ? scoped.length
+                  : scoped.filter((e) => state(e) === k).length}
               </span>
             </a>
           ))}
+          {worlds.length > 1 && (
+            <>
+              <small className={s.filterTitle}>Миры</small>
+              {worlds.map((w) => (
+                <a
+                  key={w.id}
+                  href={keep({ world: w.id, page: 0 })}
+                  aria-current={worldId === w.id ? "page" : undefined}
+                >
+                  {w.name}
+                  <span>
+                    {docs.filter((e) => worldOf(e) === w.id).length}
+                  </span>
+                </a>
+              ))}
+            </>
+          )}
           <a href="/workspace">← Мои миры</a>
           {atLeast(user, "curator") && <a href="/review">Очередь заявок ↗</a>}
         </aside>
@@ -228,9 +285,39 @@ export default async function Materials({
             </section>
           ) : (
             <>
+              <form
+                className={s.search}
+                method="get"
+                action={path}
+                role="search"
+              >
+                {tab !== "all" && (
+                  <input type="hidden" name="tab" value={tab} />
+                )}
+                {worldId ? (
+                  <input type="hidden" name="world" value={worldId} />
+                ) : null}
+                <input
+                  type="search"
+                  name="q"
+                  defaultValue={query}
+                  maxLength={80}
+                  placeholder="Поиск по названию и описанию"
+                  aria-label="Поиск по моим материалам"
+                />
+                <button type="submit">Найти</button>
+                {(query || worldId) && (
+                  <a
+                    className={s.reset}
+                    href={keep({ q: "", world: "", page: 0 })}
+                  >
+                    Сбросить
+                  </a>
+                )}
+              </form>
               {notice > 0 && tab === "all" && (
                 <p role="status">
-                  <a href={`${path}?tab=revision`}>
+                  <a href={keep({ tab: "revision", page: 0 })}>
                     На доработке: {notice} · Открыть замечания →
                   </a>
                 </p>
@@ -238,14 +325,18 @@ export default async function Materials({
               {!list.length && (
                 <section className={s.card}>
                   <h2>
-                    {tab === "all"
-                      ? "Здесь пока нет материалов"
-                      : "В этом разделе пока пусто"}
+                    {query || worldId
+                      ? "Ничего не найдено"
+                      : tab === "all"
+                        ? "Здесь пока нет материалов"
+                        : "В этом разделе пока пусто"}
                   </h2>
                   <p>
-                    {worlds.length
-                      ? "Создайте запись и сохраните её как личный черновик."
-                      : "Для новых записей нужно назначение в опубликованном мире."}
+                    {query || worldId
+                      ? "Измените запрос или выберите другой мир."
+                      : worlds.length
+                        ? "Создайте запись и сохраните её как личный черновик."
+                        : "Для новых записей нужно назначение в опубликованном мире."}
                   </p>
                 </section>
               )}
@@ -253,7 +344,7 @@ export default async function Materials({
                 <section className={s.card} data-state={state(e)} key={e.id}>
                   <small>
                     {status[state(e)]} ·{" "}
-                    {worlds.find((w) => w.id === e.world)?.name ?? "Архив"}
+                    {worlds.find((w) => w.id === worldOf(e))?.name ?? "Архив"}
                   </small>
                   {mediaUrl(e.image) && (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -271,7 +362,7 @@ export default async function Materials({
                     {new Date(e.updatedAt).toLocaleDateString("ru-RU")}
                   </p>
                   {e.summary && <p>{e.summary.slice(0, 210)}</p>}
-                  <a href={`${path}?id=${e.id}`}>
+                  <a href={cardHref(e.id)}>
                     {state(e) === "revision"
                       ? "Прочитать комментарий"
                       : state(e) === "draft"
@@ -280,15 +371,18 @@ export default async function Materials({
                     →
                   </a>
                   {(state(e) === "draft" || state(e) === "revision") && (
-                    <SendButton id={e.id} />
+                    <>
+                      <SendButton id={e.id} />
+                      <DeleteButton id={e.id} />
+                    </>
                   )}
                 </section>
               ))}
               {page > 1 && (
-                <a href={`${path}?tab=${tab}&page=${page - 1}`}>← Назад　</a>
+                <a href={keep({ page: page - 1 })}>← Назад　</a>
               )}
               {page * 12 < list.length && (
-                <a href={`${path}?tab=${tab}&page=${page + 1}`}>Далее →</a>
+                <a href={keep({ page: page + 1 })}>Далее →</a>
               )}
             </>
           )}

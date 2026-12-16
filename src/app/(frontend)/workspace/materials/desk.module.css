@@ -287,3 +287,115 @@
   font-size: 12.5px;
   max-width: 260px;
 }
+
+/* Удаление черновика: в карточке списка и в форме. */
+.dangerWrap {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-left: 10px;
+  vertical-align: top;
+}
+.dangerInForm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 14px;
+}
+.remove,
+.main .form button.remove {
+  background: transparent;
+  color: #d8a7a7;
+  border: 1px solid #5c3a3a;
+  border-radius: 4px;
+  padding: 8px 14px;
+  font: 600 13px system-ui;
+  cursor: pointer;
+}
+.remove:hover:not(:disabled),
+.main .form button.remove:hover:not(:disabled) {
+  background: #2a1a1a;
+  border-color: #a86060;
+  color: #ffb3a7;
+}
+.remove:disabled,
+.confirmYes:disabled,
+.confirmNo:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #cbd3dc;
+}
+.confirmYes,
+.main .form button.confirmYes {
+  background: #8f3b3b;
+  color: #fff;
+  border: 1px solid #a85050;
+  border-radius: 4px;
+  padding: 8px 12px;
+  font: 600 13px system-ui;
+  cursor: pointer;
+}
+.confirmNo,
+.main .form button.confirmNo {
+  background: transparent;
+  color: #cbd3dc;
+  border: 1px solid #39434f;
+  border-radius: 4px;
+  padding: 8px 12px;
+  font: 600 13px system-ui;
+  cursor: pointer;
+}
+
+/* Поиск и фильтр по миру в списке материалов. */
+.filterTitle {
+  padding: 12px 8px 2px;
+  color: #8b96a4;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+.search input[type="search"] {
+  flex: 1 1 240px;
+  min-width: 0;
+  box-sizing: border-box;
+  color: #e6edf3;
+  background: #0d1218;
+  border: 1px solid #394350;
+  border-radius: 4px;
+  padding: 11px 12px;
+  font: 14px system-ui;
+  color-scheme: dark;
+}
+.search input[type="search"]:focus-visible {
+  outline: 2px solid var(--g);
+}
+.search button {
+  background: transparent;
+  color: var(--g);
+  border: 1px solid #71583a;
+  border-radius: 4px;
+  padding: 11px 16px;
+  font: 600 13px system-ui;
+  cursor: pointer;
+}
+.search button:hover {
+  background: #221b13;
+}
+.reset {
+  color: #afbac9;
+  font-size: 13px;
+}

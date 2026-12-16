@@ -58,6 +58,39 @@ export default async function Workspace({
         })
       ).docs
     : [];
+  // Свои материалы: нужны только для счётчиков на карточках миров.
+  const mine = atLeast(user, "gm")
+    ? (
+        await payload.find({
+          collection: "entities",
+          user,
+          overrideAccess: false,
+          draft: true,
+          depth: 0,
+          pagination: false,
+          limit: 0,
+          where: { author: { equals: user.id } },
+          select: {
+            world: true,
+            stage: true,
+            _status: true,
+            needsChanges: true,
+          },
+        })
+      ).docs
+    : [];
+  const tally = (worldId: number) => {
+    let drafts = 0;
+    let revisions = 0;
+    for (const e of mine) {
+      const id =
+        typeof e.world === "object" && e.world ? e.world.id : Number(e.world);
+      if (id !== worldId) continue;
+      if (e.needsChanges) revisions += 1;
+      else if (e._status === "draft") drafts += 1;
+    }
+    return { drafts, revisions };
+  };
   return (
     <main className={s.main}>
       <div className={s.crumb}>
@@ -79,7 +112,10 @@ export default async function Workspace({
             Мои миры <span>{worlds.length}</span>
           </a>
           {atLeast(user, "gm") && (
-            <a href="/workspace/materials">Мои материалы</a>
+            <a href="/workspace/materials">
+              Мои материалы
+              {mine.length > 0 && <span>{mine.length}</span>}
+            </a>
           )}
           {atLeast(user, "curator") && <a href="/review">Очередь заявок ↗</a>}
           <a href="/worlds">Каталог миров ↗</a>
@@ -149,6 +185,7 @@ export default async function Workspace({
             .filter((w) => w.id !== active?.id)
             .map((w) => {
               const base = "/worlds/" + encodeURIComponent(w.slug);
+              const counts = tally(w.id);
               return (
                 <article key={w.id} className={s.panel}>
                   <small>{w.job ?? "Игрок · закрытый слой"}</small>
@@ -160,6 +197,18 @@ export default async function Workspace({
                     {w.job && (
                       <a href={`/workspace/materials?new=${w.id}`}>
                         ＋ Создать запись
+                      </a>
+                    )}
+                    {w.job && counts.drafts > 0 && (
+                      <a href={`/workspace/materials?tab=draft&world=${w.id}`}>
+                        Черновики: {counts.drafts}
+                      </a>
+                    )}
+                    {w.job && counts.revisions > 0 && (
+                      <a
+                        href={`/workspace/materials?tab=revision&world=${w.id}`}
+                      >
+                        На доработке: {counts.revisions}
                       </a>
                     )}
                     <a href={base + "?tab=encyclopedia"}>Энциклопедия ↗</a>

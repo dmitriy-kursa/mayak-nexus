@@ -6,6 +6,7 @@ import {
   isOwner,
   readStaged,
   canEditStaged,
+  canDeleteStaged,
   assignments,
   hasID,
   worldIdOf,
@@ -29,7 +30,7 @@ export const Entities: CollectionConfig = {
     readVersions: isOwner,
     create: isStaff,
     update: canEditStaged,
-    delete: isOwner,
+    delete: canDeleteStaged,
   },
   hooks: {
     afterChange: [
