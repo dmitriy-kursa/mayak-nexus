@@ -260,6 +260,29 @@ export const Entities: CollectionConfig = {
       label: "Код записи",
       admin: { position: "sidebar", description: "Например SP-014." },
     },
+    {
+      name: "gameDate",
+      type: "date",
+      label: "Дата игры",
+      index: true,
+      admin: {
+        position: "sidebar",
+        description:
+          "Когда партия состоялась за столом. Не путать с датой событий внутри мира.",
+        date: { pickerAppearance: "dayOnly", displayFormat: "dd.MM.yyyy" },
+      },
+    },
+    {
+      name: "affectsWorlds",
+      type: "checkbox",
+      label: "Затрагивает другие миры",
+      defaultValue: false,
+      admin: {
+        position: "sidebar",
+        description:
+          "Отметьте, если последствия выходят за пределы этого мира и требуют согласования с другими Кураторами.",
+      },
+    },
 
     { name: "summary", type: "textarea", label: "Краткое описание" },
     { name: "body", type: "richText", label: "Основной текст" },

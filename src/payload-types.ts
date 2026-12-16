@@ -343,6 +343,14 @@ export interface Entity {
    * Например SP-014.
    */
   code?: string | null;
+  /**
+   * Когда партия состоялась за столом. Не путать с датой событий внутри мира.
+   */
+  gameDate?: string | null;
+  /**
+   * Отметьте, если последствия выходят за пределы этого мира и требуют согласования с другими Кураторами.
+   */
+  affectsWorlds?: boolean | null;
   summary?: string | null;
   body?: {
     root: {
@@ -601,6 +609,8 @@ export interface EntitiesSelect<T extends boolean = true> {
   visibility?: T;
   author?: T;
   code?: T;
+  gameDate?: T;
+  affectsWorlds?: T;
   summary?: T;
   body?: T;
   image?: T;

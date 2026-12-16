@@ -55,6 +55,8 @@ export default async function Materials({
       type: true,
       summary: true,
       image: true,
+      gameDate: true,
+      affectsWorlds: true,
       updatedAt: true,
     },
   });
@@ -157,12 +159,19 @@ export default async function Materials({
           </h1>
         </div>
         {!q.new && worlds.length > 0 && (
-          <a
-            className={s.cta}
-            href={`${path}?new=${worlds.length === 1 ? worlds[0].id : "choose"}`}
-          >
-            ＋ Создать запись
-          </a>
+          <div className={s.actions}>
+            <a
+              href={`/workspace/quick${worlds.length === 1 ? `?world=${worlds[0].id}` : ""}`}
+            >
+              ⚡ Быстрая заявка
+            </a>
+            <a
+              className={s.cta}
+              href={`${path}?new=${worlds.length === 1 ? worlds[0].id : "choose"}`}
+            >
+              ＋ Создать запись
+            </a>
+          </div>
         )}
       </div>
       <div className={s.grid}>
@@ -198,6 +207,7 @@ export default async function Materials({
               ))}
             </>
           )}
+          <a href="/workspace/quick">⚡ Быстрая заявка</a>
           <a href="/workspace">← Мои миры</a>
           {atLeast(user, "curator") && <a href="/review">Очередь заявок ↗</a>}
         </aside>
@@ -360,7 +370,13 @@ export default async function Materials({
                     {entityType(e.type)?.singular} ·{" "}
                     {visibilityLabels[e.visibility]} ·{" "}
                     {new Date(e.updatedAt).toLocaleDateString("ru-RU")}
+                    {e.gameDate
+                      ? ` · игра ${new Date(e.gameDate).toLocaleDateString("ru-RU")}`
+                      : ""}
                   </p>
+                  {e.affectsWorlds && (
+                    <p className={s.flag}>Затрагивает другие миры</p>
+                  )}
                   {e.summary && <p>{e.summary.slice(0, 210)}</p>}
                   <a href={cardHref(e.id)}>
                     {state(e) === "revision"

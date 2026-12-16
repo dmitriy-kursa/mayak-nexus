@@ -95,6 +95,8 @@ export default async function Review({
       summary: true,
       image: true,
       body: true,
+      gameDate: true,
+      affectsWorlds: true,
       reviewLog: true,
       tags: true,
       world: true,
@@ -235,7 +237,13 @@ export default async function Review({
                 {entity.visibility !== "public"
                   ? visibilityLabels[entity.visibility]
                   : "Открытая"}
+                {entity.gameDate
+                  ? ` · игра ${new Date(entity.gameDate).toLocaleDateString("ru-RU")}`
+                  : ""}
               </span>
+              {entity.affectsWorlds && (
+                <span className={s.flag}>Затрагивает другие миры</span>
+              )}
               <span className={s.stage} data-stage={entity.stage}>
                 {stageLabels[entity.stage]}
               </span>

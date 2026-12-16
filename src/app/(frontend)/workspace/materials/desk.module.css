@@ -399,3 +399,46 @@
   color: #afbac9;
   font-size: 13px;
 }
+
+/* Кнопки в шапке раздела: быстрая заявка и создание записи. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+.actions a:not(.cta) {
+  color: var(--g);
+  font-size: 14px;
+}
+.flag {
+  color: #e0b26a;
+  font-size: 13px;
+}
+
+/* Флажок «затрагивает другие миры» в форме быстрой заявки. */
+.form .check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+.form .check input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  padding: 0;
+  accent-color: var(--g);
+}
+.form .check span {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.form .check small {
+  color: #8b96a4;
+  font-size: 12.5px;
+  line-height: 1.45;
+}

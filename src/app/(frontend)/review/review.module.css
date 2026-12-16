@@ -253,3 +253,13 @@
   border-radius: 4px;
   margin: 12px 0;
 }
+
+/* Пометка быстрой заявки: последствия выходят за пределы мира. */
+.flag {
+  color: #e0b26a;
+  border: 1px solid #5c4a2e;
+  border-radius: 3px;
+  padding: 2px 7px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}

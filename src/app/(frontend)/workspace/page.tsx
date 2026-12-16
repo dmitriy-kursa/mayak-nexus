@@ -117,6 +117,9 @@ export default async function Workspace({
               {mine.length > 0 && <span>{mine.length}</span>}
             </a>
           )}
+          {atLeast(user, "gm") && (
+            <a href="/workspace/quick">⚡ Быстрая заявка</a>
+          )}
           {atLeast(user, "curator") && <a href="/review">Очередь заявок ↗</a>}
           <a href="/worlds">Каталог миров ↗</a>
           {admin && <a href="/admin">Управление ↗</a>}
@@ -194,6 +197,11 @@ export default async function Workspace({
                   </h2>
                   <p>{[w.genre, w.system].filter(Boolean).join(" · ")}</p>
                   <div className={s.links}>
+                    {w.job && (
+                      <a href={`/workspace/quick?world=${w.id}`}>
+                        ⚡ Быстрая заявка
+                      </a>
+                    )}
                     {w.job && (
                       <a href={`/workspace/materials?new=${w.id}`}>
                         ＋ Создать запись
