@@ -104,6 +104,35 @@ export default async function Review({
     },
   });
 
+  // При выборочных полях связанный автор приходит без имени. Дочитываем
+  // имена отдельным запросом — иначе в очереди стоит «Автор не указан».
+  const authorIds = [
+    ...new Set(
+      queue.docs
+        .map((row) =>
+          typeof row.author === "object" && row.author
+            ? row.author.id
+            : row.author,
+        )
+        .filter((value): value is number => typeof value === "number"),
+    ),
+  ];
+  const authorNames = new Map<number, string>(
+    authorIds.length
+      ? (
+          await payload.find({
+            collection: "users",
+            overrideAccess: true,
+            depth: 0,
+            limit: 0,
+            pagination: false,
+            where: { id: { in: authorIds } },
+            select: { displayName: true },
+          })
+        ).docs.map((person) => [person.id, person.displayName])
+      : [],
+  );
+
   const back = (changes: Record<string, string | number> = {}) => {
     const params = new URLSearchParams();
     if (worldSlug) params.set("world", worldSlug);
@@ -176,12 +205,17 @@ export default async function Review({
         const info = entityType(entity.type);
         const entityWorld =
           typeof entity.world === "object" ? entity.world : null;
+        const authorId =
+          typeof entity.author === "object" && entity.author
+            ? entity.author.id
+            : entity.author;
         const author =
-          typeof entity.author === "object" &&
+          (typeof authorId === "number" ? authorNames.get(authorId) : null) ||
+          (typeof entity.author === "object" &&
           entity.author &&
           "displayName" in entity.author
             ? entity.author.displayName
-            : "Автор не указан";
+            : "Автор не указан");
         const created = new Date(entity.createdAt).toLocaleDateString("ru-RU", {
           timeZone: "UTC",
           day: "numeric",

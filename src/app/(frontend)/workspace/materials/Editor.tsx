@@ -42,6 +42,9 @@ export function Editor({
   const [preview, setPreview] = useState<Picture | null>(
     initial?.picture ?? null,
   );
+  // Отличаем «картинку не трогали» от «автор её убрал»: иначе сохранение
+  // черновика затирало бы изображение пустым значением.
+  const [touched, setTouched] = useState(false);
   const [meta, setMeta] = useState({
     id: initial?.id ?? 0,
     stamp: initial?.stamp ?? "",
@@ -83,6 +86,7 @@ export function Editor({
       return;
     }
     setPreview(result.picture);
+    setTouched(true);
     setValues((old) => ({
       ...old,
       image: result.picture!.id,
@@ -93,6 +97,7 @@ export function Editor({
   function drop() {
     if (locked) return;
     setPreview(null);
+    setTouched(true);
     setValues((old) => ({ ...old, image: null, alt: "" }));
     setDone("");
   }
@@ -107,7 +112,7 @@ export function Editor({
       world,
       stamp: meta.stamp,
       send,
-      values,
+      values: touched ? values : { ...values, image: undefined },
     });
     setBusy(false);
     if (result.error || !result.id || !result.stamp) {
@@ -220,7 +225,11 @@ export function Editor({
                 name="alt"
                 maxLength={300}
                 value={values.alt}
-                onChange={field("alt")}
+                onChange={(event) => {
+                  // Правка одной подписи тоже должна сохраняться.
+                  setTouched(true);
+                  field("alt")(event);
+                }}
                 placeholder="Что изображено"
               />
             </label>
@@ -265,7 +274,9 @@ export function Editor({
           ref={picker}
           type="file"
           accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
-          hidden
+          tabIndex={-1}
+          aria-hidden="true"
+          className={s.picker}
           onChange={pick}
         />
       </div>

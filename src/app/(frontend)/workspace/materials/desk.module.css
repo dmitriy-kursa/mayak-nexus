@@ -253,3 +253,37 @@
   margin-bottom: 10px;
   display: block;
 }
+
+/* Технический выбор файла: кнопку нажимает автор, сам input не показываем.
+   Атрибута hidden мало — его перебивает правило оформления полей выше. */
+.picker {
+  display: none;
+}
+.sendWrap {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-left: 14px;
+  vertical-align: top;
+}
+.send {
+  background: transparent;
+  color: var(--g);
+  border: 1px solid #71583a;
+  border-radius: 4px;
+  padding: 8px 14px;
+  font: 600 13px system-ui;
+  cursor: pointer;
+}
+.send:hover:not(:disabled) {
+  background: #221b13;
+}
+.send:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.sendError {
+  color: #ffb396;
+  font-size: 12.5px;
+  max-width: 260px;
+}

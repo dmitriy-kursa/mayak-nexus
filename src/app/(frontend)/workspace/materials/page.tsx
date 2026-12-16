@@ -2,10 +2,11 @@ import { notFound, redirect } from "next/navigation";
 import { RichText } from "@payloadcms/richtext-lexical/react";
 import { atLeast } from "@/access";
 import { entityType, visibilityLabels } from "@/lib/entities";
-import { mediaAlt, mediaDoc, mediaUrl } from "@/lib/media";
+import { mediaAlt, mediaUrl } from "@/lib/media";
 import { session } from "../../session";
 import { Editor } from "./Editor";
 import { History } from "./History";
+import { SendButton } from "./SendButton";
 import { labels, state, worldsFor, plain, path } from "./model";
 import s from "./desk.module.css";
 export const dynamic = "force-dynamic";
@@ -73,6 +74,28 @@ export default async function Materials({
       })
     : null;
   if (item && item.author !== user.id) notFound();
+
+  // Запись запрошена без глубины, поэтому в item.image лежит идентификатор,
+  // а не документ. Дочитываем файл: нужны имя для ссылки и подпись.
+  const pictureRef = item?.image;
+  const pictureId =
+    typeof pictureRef === "object" && pictureRef
+      ? pictureRef.id
+      : typeof pictureRef === "number"
+        ? pictureRef
+        : null;
+  const picture = pictureId
+    ? await payload
+        .findByID({
+          collection: "media",
+          id: pictureId,
+          depth: 0,
+          user,
+          overrideAccess: false,
+          disableErrors: true,
+        })
+        .catch(() => null)
+    : null;
   const world = worlds.find((w) =>
     item ? w.id === item.world : String(w.id) === q.new,
   );
@@ -164,14 +187,13 @@ export default async function Materials({
                           visibility: item.visibility,
                           summary: item.summary ?? "",
                           text: plain(item.body),
-                          picture:
-                            item.image && mediaDoc(item.image)
-                              ? {
-                                  id: mediaDoc(item.image)!.id,
-                                  url: mediaUrl(item.image) ?? "",
-                                  alt: mediaAlt(item.image),
-                                }
-                              : null,
+                          picture: picture
+                            ? {
+                                id: picture.id,
+                                url: mediaUrl(picture) ?? "",
+                                alt: picture.alt ?? "",
+                              }
+                            : null,
                         }
                       : undefined
                   }
@@ -257,6 +279,9 @@ export default async function Materials({
                         : "Открыть материал"}{" "}
                     →
                   </a>
+                  {(state(e) === "draft" || state(e) === "revision") && (
+                    <SendButton id={e.id} />
+                  )}
                 </section>
               ))}
               {page > 1 && (

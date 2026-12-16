@@ -14,7 +14,7 @@ export type Values = {
   visibility: string;
   summary: string;
   text: string;
-  image: number | null;
+  image?: number | null;
   alt: string;
 };
 export type Save = {
@@ -107,6 +107,53 @@ export async function uploadPicture(form: FormData): Promise<UpResult> {
   }
 }
 
+/** Отправка сохранённого черновика из списка: содержимое не трогаем. */
+export async function send(id: number): Promise<{ error?: string }> {
+  const { user, payload } = await session();
+  if (!user || !atLeast(user, "gm"))
+    return { error: "Нужна учётная запись ведущего. Войдите заново." };
+
+  const opts = {
+    collection: "entities" as const,
+    user,
+    overrideAccess: false,
+    depth: 0,
+  };
+  const doc = await payload
+    .findByID({ ...opts, id: Number(id), draft: true })
+    .catch(() => null);
+
+  if (!doc) return { error: "Материал не найден." };
+  if (doc.author !== user.id)
+    return { error: "Этот материал принадлежит другому автору." };
+  if (!doc.needsChanges && doc._status !== "draft")
+    return { error: "Материал уже на рассмотрении." };
+
+  const text = plain(doc.body);
+  if (text !== null && !text.trim())
+    return { error: "Добавьте основной текст перед отправкой." };
+
+  try {
+    // Тот же путь, что и в форме: writerStamp подтверждает, что запись
+    // не изменилась с момента открытия, keepRevision:false снимает «доработку».
+    await payload.update({
+      ...opts,
+      id: doc.id,
+      draft: false,
+      overrideLock: false,
+      context: { writerStamp: doc.updatedAt, keepRevision: false },
+      data: { _status: "published" },
+    });
+  } catch {
+    return { error: "Не удалось отправить. Возможно, материал уже изменился." };
+  }
+
+  revalidatePath(path);
+  revalidatePath("/workspace");
+  revalidatePath("/review");
+  return {};
+}
+
 export async function write(input: Save): Promise<Result> {
   const { user, payload } = await session();
   if (!user || !atLeast(user, "gm"))
@@ -163,8 +210,10 @@ export async function write(input: Save): Promise<Result> {
     };
 
   // Картинку принимаем только свою и только из этого мира.
-  let image: number | null = null;
-  if (input.values?.image) {
+  // undefined — картинку не трогали (оставляем прежнюю), null — автор её убрал.
+  let image: number | null | undefined;
+  if (input.values?.image === null) image = null;
+  else if (input.values?.image) {
     const id = Number(input.values.image);
     const picture = Number.isSafeInteger(id)
       ? await payload
@@ -199,7 +248,7 @@ export async function write(input: Save): Promise<Result> {
     visibility,
     summary,
     world: world.id,
-    image,
+    ...(image === undefined ? {} : { image }),
     ...(keep ? {} : { body: rich(text) }),
   };
   const context = { writerStamp: old?.updatedAt, keepRevision: !input.send };
