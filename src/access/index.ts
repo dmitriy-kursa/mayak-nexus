@@ -126,10 +126,19 @@ export const curatorSelfField: FieldAccess = async ({ req, doc }) =>
 export const ownerField: FieldAccess = ({ req }) =>
   atLeast(req.user, "lorekeeper");
 export const adminField: FieldAccess = ({ req }) => atLeast(req.user, "admin");
-const published: Where = { _status: { equals: "published" } };
+const live: Where = { _status: { equals: "published" } };
+const published: Where = { and: [live, { needsChanges: { equals: false } }] };
 const notOwner: Where = { visibility: { not_equals: "owner" } };
 const onlyDraft = (id: number): Where => ({
-  and: [{ _status: { equals: "draft" } }, { author: { equals: id } }],
+  and: [
+    {
+      or: [
+        { _status: { equals: "draft" } },
+        { needsChanges: { equals: true } },
+      ],
+    },
+    { author: { equals: id } },
+  ],
 });
 export const readStaged: Access = async ({ req }) => {
   const u = req.user;
@@ -181,11 +190,11 @@ export const canEditStaged: Access = async ({ req }) => {
 export const readWorld: Access = ({ req: { user } }) => {
   if (atLeast(user, "lorekeeper")) return true;
   if (user && atLeast(user, "admin"))
-    return { or: [published, { creators: { in: [user.id] } }] };
-  return published;
+    return { or: [live, { creators: { in: [user.id] } }] };
+  return live;
 };
 export const canEditWorld: Access = async ({ req }) => {
   if (atLeast(req.user, "admin")) return readWorld({ req });
   const { lead } = await assignments(req);
-  return lead.length ? { and: [published, { id: { in: lead } }] } : false;
+  return lead.length ? { and: [live, { id: { in: lead } }] } : false;
 };

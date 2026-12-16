@@ -15,8 +15,7 @@ export async function POST(req: Request) {
     typeof old !== "string" ||
     !old ||
     typeof password !== "string" ||
-    password.length < 10 ||
-    password.length > 128 ||
+    !password ||
     old === password
   )
     return new Response(null, { status: 400 });

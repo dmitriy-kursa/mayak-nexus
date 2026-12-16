@@ -230,3 +230,17 @@
     margin-left: 0;
   }
 }
+.feedback textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  background: #0d1218;
+  color: #edf2fa;
+  border: 1px solid var(--b);
+  margin: 10px 0;
+  font: inherit;
+}
+.feedback {
+  margin-top: 16px;
+}

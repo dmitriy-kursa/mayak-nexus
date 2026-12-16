@@ -78,6 +78,9 @@ export default async function Workspace({
           <a href="/workspace" aria-current="page">
             Мои миры <span>{worlds.length}</span>
           </a>
+          {atLeast(user, "gm") && (
+            <a href="/workspace/materials">Мои материалы</a>
+          )}
           {atLeast(user, "curator") && <a href="/review">Очередь заявок ↗</a>}
           <a href="/worlds">Каталог миров ↗</a>
           {admin && <a href="/admin">Управление ↗</a>}
@@ -142,31 +145,38 @@ export default async function Workspace({
               <a href="/worlds">Выбрать мир →</a>
             </section>
           )}
-          {worlds.map((w) => {
-            const base = "/worlds/" + encodeURIComponent(w.slug);
-            return (
-              <article key={w.id} className={s.panel}>
-                <small>{w.job ?? "Игрок · закрытый слой"}</small>
-                <h2>
-                  <a href={base}>{w.name}</a>
-                </h2>
-                <p>{[w.genre, w.system].filter(Boolean).join(" · ")}</p>
-                <div className={s.links}>
-                  <a href={base + "?tab=encyclopedia"}>Энциклопедия ↗</a>
-                  {(admin || w.job === "Куратор") && (
-                    <>
-                      <a href={"/workspace?team=" + w.id + "#team"}>
-                        Команда мира
+          {worlds
+            .filter((w) => w.id !== active?.id)
+            .map((w) => {
+              const base = "/worlds/" + encodeURIComponent(w.slug);
+              return (
+                <article key={w.id} className={s.panel}>
+                  <small>{w.job ?? "Игрок · закрытый слой"}</small>
+                  <h2>
+                    <a href={base}>{w.name}</a>
+                  </h2>
+                  <p>{[w.genre, w.system].filter(Boolean).join(" · ")}</p>
+                  <div className={s.links}>
+                    {w.job && (
+                      <a href={`/workspace/materials?new=${w.id}`}>
+                        ＋ Создать запись
                       </a>
-                      <a href={"/review?world=" + encodeURIComponent(w.slug)}>
-                        Заявки
-                      </a>
-                    </>
-                  )}
-                </div>
-              </article>
-            );
-          })}
+                    )}
+                    <a href={base + "?tab=encyclopedia"}>Энциклопедия ↗</a>
+                    {(admin || w.job === "Куратор") && (
+                      <>
+                        <a href={"/workspace?team=" + w.id + "#team"}>
+                          Команда мира
+                        </a>
+                        <a href={"/review?world=" + encodeURIComponent(w.slug)}>
+                          Заявки
+                        </a>
+                      </>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
         </div>
       </div>
     </main>

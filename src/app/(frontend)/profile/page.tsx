@@ -80,6 +80,7 @@ export default async function Profile({
             where: {
               and: [
                 { _status: { equals: "published" } },
+                { needsChanges: { equals: false } },
                 { stage: { in: ["draft", "approved"] } },
                 ...(atLeast(user, "admin") ? [] : [{ world: { in: mine } }]),
               ],

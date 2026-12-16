@@ -299,6 +299,16 @@ export interface Media {
  */
 export interface Entity {
   id: number;
+  needsChanges?: boolean | null;
+  reviewLog?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   name: string;
   /**
    * Пусто — сгенерируется из названия.
@@ -562,6 +572,8 @@ export interface WorldsSelect<T extends boolean = true> {
  * via the `definition` "entities_select".
  */
 export interface EntitiesSelect<T extends boolean = true> {
+  needsChanges?: T;
+  reviewLog?: T;
   name?: T;
   slug?: T;
   world?: T;

@@ -57,42 +57,91 @@ export const Entities: CollectionConfig = {
         )
           return deny();
         if (!editor && visibility === "secret") return deny();
-        if (
-          req.context.queueStamp &&
-          (originalDoc?._status !== "published" ||
-            originalDoc.updatedAt !== req.context.queueStamp ||
-            !["approved", "draft"].includes(originalDoc.stage) ||
-            !editor)
-        )
-          return deny();
         const fresh = operation === "create";
-        if (
-          !fresh &&
-          !owner &&
-          String(world) !== String(worldIdOf(originalDoc))
-        )
+        const old = originalDoc;
+        if (!fresh && !owner && String(world) !== String(worldIdOf(old)))
           return deny();
-        data.author = fresh ? u.id : originalDoc?.author;
+        data.author = fresh ? u.id : old?.author;
+        const mine = data.author === u.id;
+        const privateCopy =
+          old?._status === "draft" || old?.needsChanges === true;
         const personal = data._status === "draft";
-        if (
-          !owner &&
-          (personal || originalDoc?._status === "draft") &&
-          data.author !== u.id
-        )
-          return deny();
-        if (!fresh && !editor && originalDoc?._status !== "draft")
-          return deny();
-        if (!data.slug && !originalDoc?.slug && data.name)
+        const stamp = req.context.queueStamp || req.context.writerStamp;
+        if (stamp && old?.updatedAt !== stamp) return deny();
+        if (req.context.writerStamp && (!privateCopy || !mine)) return deny();
+        if (!owner && (privateCopy || personal) && !mine) return deny();
+        if (!fresh && !editor && !privateCopy) return deny();
+        if (!data.slug && !old?.slug && data.name)
           data.slug = slugify(data.name);
-        if (personal) data.stage = "draft";
-        else if (fresh || originalDoc?._status === "draft")
+        const history = Array.isArray(old?.reviewLog) ? [...old.reviewLog] : [];
+        const log = (action: string, note = "") =>
+          history.push({
+            action,
+            note,
+            by: u.displayName,
+            at: new Date().toISOString(),
+          });
+        data.needsChanges = !!old?.needsChanges;
+        if (req.context.queueStamp) {
+          if (
+            !editor ||
+            old?._status !== "published" ||
+            privateCopy ||
+            !["approved", "draft"].includes(old?.stage)
+          )
+            return deny();
+          if (req.context.revision === true) {
+            const text = String(req.context.reason ?? "").trim();
+            if (!text || text.length > 2000) return deny();
+            data.needsChanges = true;
+            data.stage = "draft";
+            log("Возврат на доработку", text);
+          } else {
+            data.stage = "canon";
+            log("Канонизировано");
+          }
+        } else if (
+          personal ||
+          (old?.needsChanges && req.context.keepRevision === true)
+        ) {
+          data.stage = "draft";
+        } else if (fresh || privateCopy) {
+          data.needsChanges = false;
           data.stage = editor ? "canon" : "draft";
-        else if (!editor) return deny();
+          log(editor ? "Канонизировано" : "Отправлено на рассмотрение");
+        } else if (!editor) return deny();
+        else if (data.stage === "canon" && old.stage !== "canon")
+          log("Канонизировано");
+        data.reviewLog = history;
         return data;
       },
     ],
   },
   fields: [
+    {
+      name: "needsChanges",
+      type: "checkbox",
+      label: "На доработке",
+      defaultValue: false,
+      admin: { readOnly: true, position: "sidebar" },
+    },
+    {
+      name: "reviewLog",
+      type: "json",
+      label: "История рассмотрения",
+      admin: { readOnly: true },
+      access: {
+        read: async ({ req, doc }) => {
+          const u = req.user;
+          if (!u) return false;
+          return (
+            atLeast(u, "admin") ||
+            u.id === (doc?.author?.id ?? doc?.author) ||
+            hasID((await assignments(req)).lead, worldIdOf(doc))
+          );
+        },
+      },
+    },
     { name: "name", type: "text", label: "Название", required: true },
     {
       name: "slug",

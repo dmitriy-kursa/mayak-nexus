@@ -66,7 +66,15 @@ export function Form({
       const next = new URLSearchParams(location.search).get("next");
       location.replace(
         next &&
-          ["/", "/#worlds", "/#updates", "/#about", "/profile", "/workspace", "/review"].includes(next)
+          [
+            "/",
+            "/#worlds",
+            "/#updates",
+            "/#about",
+            "/profile",
+            "/workspace",
+            "/review",
+          ].includes(next)
           ? next
           : "/profile",
       );
@@ -122,8 +130,7 @@ export function Form({
               required
               type={show ? "text" : "password"}
               autoComplete={signup ? "new-password" : "current-password"}
-              minLength={signup ? 10 : undefined}
-              placeholder={signup ? "Не менее 10 символов" : "Введите пароль"}
+              placeholder={signup ? "Придумайте пароль" : "Введите пароль"}
             />
           </label>
           {signup && (

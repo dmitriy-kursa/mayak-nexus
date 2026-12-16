@@ -1,3 +1,4 @@
+import { History } from "../workspace/materials/History";
 import { atLeast } from "@/access";
 import { notFound, redirect } from "next/navigation";
 import { RichText } from "@payloadcms/richtext-lexical/react";
@@ -14,6 +15,7 @@ export const metadata = {
 export const dynamic = "force-dynamic";
 
 const messages = {
+  returned: "Материал возвращён автору. Комментарий сохранён.",
   approved: "Заявка переведена в «Одобрено».",
   canon: "Запись переведена в «Канон».",
 } as const;
@@ -66,6 +68,7 @@ export default async function Review({
   if (worldSlug && !world) notFound();
   const conditions: Where[] = [
     { _status: { equals: "published" } },
+    { needsChanges: { equals: false } },
     { stage: { in: ["draft", "approved"] } },
     { world: { in: worlds.docs.length ? worlds.docs.map((w) => w.id) : [-1] } },
   ];
@@ -90,6 +93,7 @@ export default async function Review({
       code: true,
       summary: true,
       body: true,
+      reviewLog: true,
       tags: true,
       world: true,
       author: true,
@@ -226,6 +230,21 @@ export default async function Review({
               </div>
             ) : null}
 
+            <History value={entity.reviewLog} />
+            <details className={s.body}>
+              <summary>Вернуть на доработку</summary>
+              <form action={decide} className={s.feedback}>
+                <input type="hidden" name="id" value={entity.id} />
+                <input type="hidden" name="back" value={back()} />
+                <input type="hidden" name="stamp" value={entity.updatedAt} />
+                <input type="hidden" name="intent" value="return" />
+                <label>
+                  Что нужно исправить?
+                  <textarea name="reason" rows={4} required maxLength={2000} />
+                </label>
+                <button className={s.secondary}>Отправить автору</button>
+              </form>
+            </details>
             <div className={s.actions}>
               <form action={decide}>
                 <input type="hidden" name="id" value={entity.id} />

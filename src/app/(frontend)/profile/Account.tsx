@@ -167,8 +167,6 @@ export function PasswordForm() {
           name="password"
           type="password"
           autoComplete="new-password"
-          minLength={10}
-          maxLength={128}
           required
         />
       </label>
@@ -178,8 +176,6 @@ export function PasswordForm() {
           name="confirm"
           type="password"
           autoComplete="new-password"
-          minLength={10}
-          maxLength={128}
           required
         />
       </label>

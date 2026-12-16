@@ -5,8 +5,6 @@ import { redirect } from "next/navigation";
 import { atLeast } from "@/access";
 import { session } from "../session";
 
-
-
 function returnPath(value: FormDataEntryValue | null) {
   const path = typeof value === "string" ? value : "";
   return /^\/review(\?[^\s#]*)?$/.test(path) ? path : "/review";
@@ -23,6 +21,8 @@ function withParam(path: string, key: string, value: string) {
 
 export async function decide(formData: FormData) {
   const id = Number(formData.get("id"));
+  const revision = formData.get("intent") === "return";
+  const reason = String(formData.get("reason") ?? "").trim();
   const stage = "canon";
   const stamp = String(formData.get("stamp") ?? "");
   const back = returnPath(formData.get("back"));
@@ -30,7 +30,12 @@ export async function decide(formData: FormData) {
 
   if (!user) redirect("/login?next=/review");
   if (!atLeast(user, "curator")) redirect(withParam(back, "error", "rights"));
-  if (!Number.isSafeInteger(id) || id <= 0 || !stamp)
+  if (
+    !Number.isSafeInteger(id) ||
+    id <= 0 ||
+    !stamp ||
+    (revision && (!reason || reason.length > 2000))
+  )
     redirect(withParam(back, "error", "invalid"));
 
   let saved = true;
@@ -43,7 +48,7 @@ export async function decide(formData: FormData) {
       overrideAccess: false,
       draft: false,
       overrideLock: false,
-      context: { queueStamp: stamp },
+      context: { queueStamp: stamp, revision, reason },
       data: { stage },
     });
   } catch {
@@ -53,6 +58,8 @@ export async function decide(formData: FormData) {
   revalidatePath("/review");
   revalidatePath("/worlds");
   redirect(
-    saved ? withParam(back, "done", stage) : withParam(back, "error", "denied"),
+    saved
+      ? withParam(back, "done", revision ? "returned" : stage)
+      : withParam(back, "error", "denied"),
   );
 }
