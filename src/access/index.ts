@@ -198,3 +198,43 @@ export const canEditWorld: Access = async ({ req }) => {
   const { lead } = await assignments(req);
   return lead.length ? { and: [live, { id: { in: lead } }] } : false;
 };
+
+/* ---------- Медиафайлы ---------- */
+
+// Файл наследует ту же лестницу видимости, что и записи мира.
+export const readMedia: Access = async ({ req }) => {
+  const u = req.user;
+  if (atLeast(u, "lorekeeper")) return true;
+  if (atLeast(u, "admin")) return { visibility: { not_equals: "owner" } } as Where;
+  const { lead, team } = u ? await assignments(req) : { lead: [], team: [] };
+  const closed = u ? [...team, ...(await grantedWorldIds(req, u.id))] : [];
+  const rules: Where[] = [{ visibility: { equals: "public" } }];
+  if (closed.length)
+    rules.push({ and: [{ visibility: { equals: "closed" } }, { world: { in: closed } }] });
+  if (team.length)
+    rules.push({ and: [{ visibility: { equals: "gm" } }, { world: { in: team } }] });
+  if (lead.length)
+    rules.push({ and: [{ visibility: { equals: "secret" } }, { world: { in: lead } }] });
+  // Общие файлы без мира: видны команде архива, но не гостям.
+  if (u && atLeast(u, "gm"))
+    rules.push({ and: [{ world: { exists: false } }, { visibility: { not_equals: "owner" } }] });
+  return { or: rules };
+};
+
+export const canEditMedia: Access = async ({ req }) => {
+  const u = req.user;
+  if (!u || !atLeast(u, "gm")) return false;
+  if (atLeast(u, "lorekeeper")) return true;
+  if (atLeast(u, "admin")) return { visibility: { not_equals: "owner" } } as Where;
+  const { lead, team } = await assignments(req);
+  if (lead.length) return { world: { in: lead } };
+  return team.length ? { world: { in: team } } : false;
+};
+
+// Менять привязку к миру и уровень видимости может лишь распорядитель мира.
+export const mediaField: FieldAccess = async ({ req, doc }) => {
+  if (atLeast(req.user, "lorekeeper")) return true;
+  const world = worldIdOf(doc);
+  if (!world) return atLeast(req.user, "admin");
+  return atLeast(req.user, "admin") || hasID((await assignments(req)).lead, world);
+};

@@ -2,7 +2,8 @@ import { atLeast } from "@/access";
 import { notFound } from "next/navigation";
 import { RichText } from "@payloadcms/richtext-lexical/react";
 import type { Entity } from "@/payload-types";
-import { entityType, stageLabels, visibilityLabels } from "@/lib/entities";
+import { entityType, stageLabels, visibilityLabels } from "@/lib/entities"
+import { mediaAlt, mediaUrl } from "@/lib/media";
 import { session } from "../../../session";
 import styles from "../../worlds.module.css";
 
@@ -95,10 +96,7 @@ export default async function EntityPage({
   const byId = new Map(readable.map((item) => [item.id, item]));
 
   const typeInfo = entityType(entity.type);
-  const image =
-    typeof entity.image === "object" && entity.image
-      ? entity.image.url
-      : undefined;
+  const image = mediaUrl(entity.image);
   const author =
     typeof entity.author === "object" &&
     entity.author &&
@@ -151,7 +149,7 @@ export default async function EntityPage({
             </p>
           )}
         </div>
-        {image && <img src={image} alt="" />}
+        {image && <img src={image} alt={mediaAlt(entity.image)} />}
       </section>
 
       <div className={styles.sections}>

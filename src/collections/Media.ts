@@ -1,5 +1,5 @@
 import type { CollectionConfig } from 'payload'
-import { isStaff, isOwner } from '../access'
+import { isStaff, isOwner, readMedia, canEditMedia, mediaField, adminField } from '../access'
 
 // Supabase Storage не принимает не-ASCII символы в ключах.
 // Переводим имя файла в латиницу до того, как оно уйдёт в бакет.
@@ -34,15 +34,27 @@ export const Media: CollectionConfig = {
   labels: {singular:'Медиафайл',plural:'Медиатека'},
   upload: {
     staticDir: 'media',
-    mimeTypes: ['image/*', 'application/pdf'],
+    // SVG исключён намеренно: он исполняет скрипты в контексте нашего домена.
+    mimeTypes: ['image/jpeg','image/png','image/webp','image/avif','image/gif','application/pdf'],
+  },
+  admin: {
+    useAsTitle: 'filename',
+    defaultColumns: ['filename', 'visibility', 'world', 'filesize', 'updatedAt'],
   },
   access: {
-    read: () => true,
+    // Файл больше не публичен по умолчанию: сначала проверяются права.
+    read: readMedia,
     create: isStaff,
-    update: isStaff,
+    update: canEditMedia,
     delete: isOwner,
   },
   hooks: {
+    beforeChange: [
+      ({ req, data, operation }) => {
+        if (operation === 'create' && req.user) data.uploadedBy = req.user.id
+        return data
+      },
+    ],
     beforeOperation: [
       ({ req }) => {
         if (req.file?.name) {
@@ -51,5 +63,43 @@ export const Media: CollectionConfig = {
       },
     ],
   },
-  fields: [{ name: 'alt', type: 'text', label: 'Подпись' }],
+  fields: [
+    { name: 'alt', type: 'text', label: 'Подпись' },
+    {
+      name: 'world',
+      type: 'relationship',
+      relationTo: 'worlds',
+      label: 'Мир',
+      admin: { position: 'sidebar', description: 'Пусто — общий файл архива.' },
+      access: { update: mediaField },
+    },
+    {
+      name: 'visibility',
+      type: 'select',
+      label: 'Кому виден файл',
+      required: true,
+      defaultValue: 'gm',
+      index: true,
+      options: [
+        { label: 'Открытый — всем посетителям', value: 'public' },
+        { label: 'Закрытый — команде и допущенным игрокам', value: 'closed' },
+        { label: 'Мастерская — только ведущим мира', value: 'gm' },
+        { label: 'Секретный — Куратору мира', value: 'secret' },
+        { label: 'Тайна — только Хранителю', value: 'owner' },
+      ],
+      admin: {
+        position: 'sidebar',
+        description: 'Пока файл привязан к миру, его видно по этой шкале. Общий файл без мира видят лишь ведущие.',
+      },
+      access: { update: mediaField },
+    },
+    {
+      name: 'uploadedBy',
+      type: 'relationship',
+      relationTo: 'users',
+      label: 'Загрузил',
+      admin: { position: 'sidebar', readOnly: true },
+      access: { read: adminField },
+    },
+  ],
 }

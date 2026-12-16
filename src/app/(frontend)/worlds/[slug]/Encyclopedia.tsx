@@ -1,6 +1,7 @@
 import type { Payload } from 'payload'
 import type { User } from '@/payload-types'
 import { entityType, entityTypes, stageLabels } from '@/lib/entities'
+import { mediaAlt, mediaUrl } from '@/lib/media'
 import styles from '../worlds.module.css'
 
 type Query = { type: string; q: string; page: number }
@@ -87,12 +88,12 @@ export async function Encyclopedia({
       <div className={styles.cards}>
         {result.docs.map((entity) => {
           const typeInfo = entityType(entity.type)
-          const image = typeof entity.image === 'object' ? entity.image?.url : undefined
+          const image = mediaUrl(entity.image)
           const href = entity.slug ? `${base}/${encodeURIComponent(entity.slug)}` : null
           return (
             <article className={styles.card} key={entity.id}>
               <div className={styles.cover}>
-                {image ? <img src={image} alt="" loading="lazy" /> : <span className={styles.coverGlyph} aria-hidden="true">{typeInfo?.glyph}</span>}
+                {image ? <img src={image} alt={mediaAlt(entity.image)} loading="lazy" /> : <span className={styles.coverGlyph} aria-hidden="true">{typeInfo?.glyph}</span>}
               </div>
               <div className={styles.cardBody}>
                 <div className={styles.entityMeta}>

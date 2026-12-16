@@ -79,6 +79,8 @@ export default buildConfig({
       ? [
           s3Storage({
             collections: { media: true },
+            // Бакет остаётся приватным: файлы отдаёт только наш маршрут /m/…
+            acl: 'private',
             bucket: process.env.S3_BUCKET as string,
             config: {
               endpoint: process.env.S3_ENDPOINT,

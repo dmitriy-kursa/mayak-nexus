@@ -2,6 +2,7 @@ import { atLeast } from '@/access'
 import { notFound } from 'next/navigation'
 import { RichText } from '@payloadcms/richtext-lexical/react'
 import type { World } from '@/payload-types'
+import { mediaUrl } from "@/lib/media"
 import { entityTypes } from '@/lib/entities'
 import { session } from '../../session'
 import { WorldDescription } from '../WorldDescription'
@@ -85,7 +86,7 @@ export default async function WorldPage({
     typeof query.page === 'string' && /^[1-9]\d{0,3}$/.test(query.page) ? Number(query.page) : 1
 
   const staff = atLeast(user, 'admin')
-  const cover = typeof world.cover === 'object' ? world.cover?.url : undefined
+  const cover = mediaUrl(world.cover)
   const base = `/worlds/${encodeURIComponent(slug)}`
 
   return (

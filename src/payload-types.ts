@@ -278,6 +278,15 @@ export interface World {
 export interface Media {
   id: number;
   alt?: string | null;
+  /**
+   * Пусто — общий файл архива.
+   */
+  world?: (number | null) | World;
+  /**
+   * Пока файл привязан к миру, его видно по этой шкале. Общий файл без мира видят лишь ведущие.
+   */
+  visibility: 'public' | 'closed' | 'gm' | 'secret' | 'owner';
+  uploadedBy?: (number | null) | User;
   _objectKey?: string | null;
   updatedAt: string;
   createdAt: string;
@@ -528,6 +537,9 @@ export interface UsersSelect<T extends boolean = true> {
  */
 export interface MediaSelect<T extends boolean = true> {
   alt?: T;
+  world?: T;
+  visibility?: T;
+  uploadedBy?: T;
   _objectKey?: T;
   updatedAt?: T;
   createdAt?: T;
