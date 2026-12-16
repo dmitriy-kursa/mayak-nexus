@@ -5,6 +5,7 @@ import { RichText } from "@payloadcms/richtext-lexical/react";
 import type { Where } from "payload";
 import { entityType, stageLabels, visibilityLabels } from "@/lib/entities";
 import { session } from "../session";
+import { mediaAlt, mediaUrl } from "@/lib/media";
 import { decide } from "./actions";
 import s from "./review.module.css";
 
@@ -92,6 +93,7 @@ export default async function Review({
       visibility: true,
       code: true,
       summary: true,
+      image: true,
       body: true,
       reviewLog: true,
       tags: true,
@@ -211,6 +213,14 @@ export default async function Review({
             </p>
 
             {entity.summary && <p className={s.summary}>{entity.summary}</p>}
+            {mediaUrl(entity.image) && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                className={s.preview}
+                src={mediaUrl(entity.image)}
+                alt={mediaAlt(entity.image)}
+              />
+            )}
             {entity.body?.root?.children?.length ? (
               <details className={s.body}>
                 <summary>Показать текст заявки</summary>

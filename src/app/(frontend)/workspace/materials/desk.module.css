@@ -181,3 +181,75 @@
   color: #ffb396;
   margin: 12px 0 0;
 }
+.picture {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0;
+  padding: 16px;
+  border: 1px dashed #39434f;
+  border-radius: 4px;
+  background: #10161c;
+}
+.legend {
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8b96a4;
+}
+.thumb {
+  max-width: 100%;
+  max-height: 280px;
+  object-fit: contain;
+  border-radius: 4px;
+  border: 1px solid #2b333d;
+  background: #0b0f14;
+  justify-self: start;
+}
+.pictureBar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pictureBar .secondary {
+  background: transparent;
+  color: var(--g);
+  border: 1px solid #71583a;
+  border-radius: 4px;
+  padding: 9px 14px;
+  font: 600 13px system-ui;
+  cursor: pointer;
+}
+.pictureBar .secondary:hover {
+  background: #221b13;
+}
+.dropzone {
+  display: block;
+  width: 100%;
+  text-align: center;
+  padding: 22px 12px;
+  border-radius: 4px;
+  border: 1px solid #39434f;
+  background: #0d1218;
+  color: #cbd3dc;
+  font: 14px system-ui;
+  cursor: pointer;
+}
+.dropzone:hover {
+  border-color: #71583a;
+  color: var(--g);
+}
+.hint {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #8b96a4;
+}
+.mini {
+  width: 88px;
+  height: 88px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid #2b333d;
+  margin-bottom: 10px;
+  display: block;
+}

@@ -286,6 +286,11 @@ export interface Media {
    * Пока файл привязан к миру, его видно по этой шкале. Общий файл без мира видят лишь ведущие.
    */
   visibility: 'public' | 'closed' | 'gm' | 'secret' | 'owner';
+  entity?: (number | null) | Entity;
+  /**
+   * Пока включено, файл видят только автор, Куратор мира и Хранитель.
+   */
+  unpublished?: boolean | null;
   uploadedBy?: (number | null) | User;
   _objectKey?: string | null;
   updatedAt: string;
@@ -539,6 +544,8 @@ export interface MediaSelect<T extends boolean = true> {
   alt?: T;
   world?: T;
   visibility?: T;
+  entity?: T;
+  unpublished?: T;
   uploadedBy?: T;
   _objectKey?: T;
   updatedAt?: T;

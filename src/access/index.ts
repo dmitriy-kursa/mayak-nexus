@@ -205,19 +205,54 @@ export const canEditWorld: Access = async ({ req }) => {
 export const readMedia: Access = async ({ req }) => {
   const u = req.user;
   if (atLeast(u, "lorekeeper")) return true;
-  if (atLeast(u, "admin")) return { visibility: { not_equals: "owner" } } as Where;
+  if (atLeast(u, "admin"))
+    return { visibility: { not_equals: "owner" } } as Where;
   const { lead, team } = u ? await assignments(req) : { lead: [], team: [] };
   const closed = u ? [...team, ...(await grantedWorldIds(req, u.id))] : [];
-  const rules: Where[] = [{ visibility: { equals: "public" } }];
+  const rules: Where[] = [];
+  const shown = { unpublished: { equals: false } } as const;
+  rules.push({ and: [{ visibility: { equals: "public" } }, shown] });
   if (closed.length)
-    rules.push({ and: [{ visibility: { equals: "closed" } }, { world: { in: closed } }] });
+    rules.push({
+      and: [
+        { visibility: { equals: "closed" } },
+        { world: { in: closed } },
+        shown,
+      ],
+    });
   if (team.length)
-    rules.push({ and: [{ visibility: { equals: "gm" } }, { world: { in: team } }] });
-  if (lead.length)
-    rules.push({ and: [{ visibility: { equals: "secret" } }, { world: { in: lead } }] });
+    rules.push({
+      and: [{ visibility: { equals: "gm" } }, { world: { in: team } }, shown],
+    });
+  if (lead.length) {
+    rules.push({
+      and: [
+        { visibility: { equals: "secret" } },
+        { world: { in: lead } },
+        shown,
+      ],
+    });
+    // Файл ещё не канонизированного материала: Куратор видит его раньше.
+    rules.push({
+      and: [{ unpublished: { equals: true } }, { world: { in: lead } }],
+    });
+  }
+  if (u)
+    rules.push({
+      and: [
+        { unpublished: { equals: true } },
+        { uploadedBy: { equals: u.id } },
+      ],
+    });
   // Общие файлы без мира: видны команде архива, но не гостям.
   if (u && atLeast(u, "gm"))
-    rules.push({ and: [{ world: { exists: false } }, { visibility: { not_equals: "owner" } }] });
+    rules.push({
+      and: [
+        { world: { exists: false } },
+        { visibility: { not_equals: "owner" } },
+        shown,
+      ],
+    });
   return { or: rules };
 };
 
@@ -225,7 +260,8 @@ export const canEditMedia: Access = async ({ req }) => {
   const u = req.user;
   if (!u || !atLeast(u, "gm")) return false;
   if (atLeast(u, "lorekeeper")) return true;
-  if (atLeast(u, "admin")) return { visibility: { not_equals: "owner" } } as Where;
+  if (atLeast(u, "admin"))
+    return { visibility: { not_equals: "owner" } } as Where;
   const { lead, team } = await assignments(req);
   if (lead.length) return { world: { in: lead } };
   return team.length ? { world: { in: team } } : false;
@@ -236,5 +272,7 @@ export const mediaField: FieldAccess = async ({ req, doc }) => {
   if (atLeast(req.user, "lorekeeper")) return true;
   const world = worldIdOf(doc);
   if (!world) return atLeast(req.user, "admin");
-  return atLeast(req.user, "admin") || hasID((await assignments(req)).lead, world);
+  return (
+    atLeast(req.user, "admin") || hasID((await assignments(req)).lead, world)
+  );
 };

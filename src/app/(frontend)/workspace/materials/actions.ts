@@ -14,6 +14,8 @@ export type Values = {
   visibility: string;
   summary: string;
   text: string;
+  image: number | null;
+  alt: string;
 };
 export type Save = {
   id: number;
@@ -23,6 +25,87 @@ export type Save = {
   values: Values;
 };
 export type Result = { error?: string; id?: number; stamp?: string };
+export type Picture = { id: number; url: string; alt: string };
+export type UpResult = { error?: string; picture?: Picture };
+
+// Что можно загружать из редактора. SVG сознательно не входит: он исполняет скрипты.
+const PICTURE_TYPES = new Map([
+  ["image/jpeg", ".jpg"],
+  ["image/png", ".png"],
+  ["image/webp", ".webp"],
+  ["image/avif", ".avif"],
+  ["image/gif", ".gif"],
+]);
+const PICTURE_LIMIT = 8_000_000;
+
+const pictureUrl = (id: number, filename: string | null | undefined) =>
+  `/m/${id}${filename ? `/${encodeURIComponent(filename)}` : ""}`;
+
+/** Загрузка картинки из карточки материала: мир и видимость берутся у записи. */
+export async function uploadPicture(form: FormData): Promise<UpResult> {
+  const { user, payload } = await session();
+  if (!user || !atLeast(user, "gm"))
+    return { error: "Нужна учётная запись ведущего. Войдите заново." };
+
+  const file = form.get("file");
+  if (!(file instanceof File) || !file.size)
+    return { error: "Файл не выбран." };
+  if (file.size > PICTURE_LIMIT)
+    return { error: "Файл больше 8 МБ. Уменьшите изображение и повторите." };
+  if (!PICTURE_TYPES.has(file.type))
+    return { error: "Подойдут JPEG, PNG, WebP, AVIF или GIF." };
+
+  const world = (await worldsFor(payload, user)).find(
+    (item) => item.id === Number(form.get("world")),
+  );
+  if (!world) return { error: "Мир больше не входит в ваши назначения." };
+
+  const visibility = String(
+    form.get("visibility") ?? "gm",
+  ) as Entity["visibility"];
+  if (!Object.hasOwn(visibilityLabels, visibility))
+    return { error: "Выберите уровень видимости." };
+  if (visibility === "owner" && user.role !== "lorekeeper")
+    return { error: "Тайну ведёт только Хранитель." };
+  if (visibility === "secret" && world.job === "Мастер")
+    return { error: "Секретную информацию ведёт Куратор мира." };
+
+  const alt = String(form.get("alt") ?? "")
+    .trim()
+    .slice(0, 300);
+  const buffer = Buffer.from(await file.arrayBuffer());
+
+  try {
+    const doc = await payload.create({
+      collection: "media",
+      user,
+      overrideAccess: false,
+      depth: 0,
+      data: {
+        alt,
+        world: world.id,
+        visibility,
+        // До первой публикации материала файл закрыт даже при открытой видимости.
+        unpublished: true,
+      },
+      file: {
+        data: buffer,
+        mimetype: file.type,
+        name: file.name || `picture${PICTURE_TYPES.get(file.type) ?? ""}`,
+        size: buffer.length,
+      },
+    });
+    return {
+      picture: {
+        id: doc.id,
+        url: pictureUrl(doc.id, doc.filename),
+        alt: doc.alt ?? "",
+      },
+    };
+  } catch {
+    return { error: "Не удалось загрузить файл. Проверьте формат и размер." };
+  }
+}
 
 export async function write(input: Save): Promise<Result> {
   const { user, payload } = await session();
@@ -79,6 +162,33 @@ export async function write(input: Save): Promise<Result> {
         "Материал изменён в другой вкладке. Скопируйте текст и обновите страницу.",
     };
 
+  // Картинку принимаем только свою и только из этого мира.
+  let image: number | null = null;
+  if (input.values?.image) {
+    const id = Number(input.values.image);
+    const picture = Number.isSafeInteger(id)
+      ? await payload
+          .findByID({
+            collection: "media",
+            id,
+            depth: 0,
+            user,
+            overrideAccess: false,
+            disableErrors: true,
+          })
+          .catch(() => null)
+      : null;
+    if (!picture)
+      return { error: "Изображение недоступно. Загрузите его заново." };
+    const owner =
+      typeof picture.world === "object" && picture.world
+        ? picture.world.id
+        : picture.world;
+    if (owner && Number(owner) !== world.id)
+      return { error: "Изображение принадлежит другому миру." };
+    image = picture.id;
+  }
+
   const keep = Boolean(old && plain(old.body) === null);
   if (input.send && !keep && !text.trim())
     return { error: "Перед отправкой добавьте основной текст." };
@@ -89,6 +199,7 @@ export async function write(input: Save): Promise<Result> {
     visibility,
     summary,
     world: world.id,
+    image,
     ...(keep ? {} : { body: rich(text) }),
   };
   const context = { writerStamp: old?.updatedAt, keepRevision: !input.send };
@@ -129,6 +240,21 @@ export async function write(input: Save): Promise<Result> {
         context,
         data: { ...data, _status: "published" },
       });
+    }
+    if (image) {
+      const alt = String(input.values?.alt ?? "")
+        .trim()
+        .slice(0, 300);
+      await payload
+        .update({
+          collection: "media",
+          id: image,
+          user,
+          overrideAccess: false,
+          depth: 0,
+          data: { alt },
+        })
+        .catch(() => null);
     }
     revalidatePath(path);
     revalidatePath(`/workspace`);

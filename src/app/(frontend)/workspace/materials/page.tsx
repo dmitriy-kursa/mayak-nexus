@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { RichText } from "@payloadcms/richtext-lexical/react";
 import { atLeast } from "@/access";
 import { entityType, visibilityLabels } from "@/lib/entities";
+import { mediaAlt, mediaDoc, mediaUrl } from "@/lib/media";
 import { session } from "../../session";
 import { Editor } from "./Editor";
 import { History } from "./History";
@@ -34,7 +35,7 @@ export default async function Materials({
     user,
     overrideAccess: false,
     draft: true,
-    depth: 0,
+    depth: 1,
     pagination: false,
     limit: 0,
     sort: "-updatedAt",
@@ -49,6 +50,7 @@ export default async function Materials({
       needsChanges: true,
       type: true,
       summary: true,
+      image: true,
       updatedAt: true,
     },
   });
@@ -162,6 +164,14 @@ export default async function Materials({
                           visibility: item.visibility,
                           summary: item.summary ?? "",
                           text: plain(item.body),
+                          picture:
+                            item.image && mediaDoc(item.image)
+                              ? {
+                                  id: mediaDoc(item.image)!.id,
+                                  url: mediaUrl(item.image) ?? "",
+                                  alt: mediaAlt(item.image),
+                                }
+                              : null,
                         }
                       : undefined
                   }
@@ -173,6 +183,14 @@ export default async function Materials({
                       {entityType(item.type)?.singular} ·{" "}
                       {visibilityLabels[item.visibility]}
                     </p>
+                    {item.image && mediaUrl(item.image) && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        className={s.thumb}
+                        src={mediaUrl(item.image)}
+                        alt={mediaAlt(item.image)}
+                      />
+                    )}
                     <p>{item.summary}</p>
                     {item.body && <RichText data={item.body} />}
                     {world && item.slug && state(item) === "canon" && (
@@ -215,6 +233,15 @@ export default async function Materials({
                     {status[state(e)]} ·{" "}
                     {worlds.find((w) => w.id === e.world)?.name ?? "Архив"}
                   </small>
+                  {mediaUrl(e.image) && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      className={s.mini}
+                      src={mediaUrl(e.image)}
+                      alt={mediaAlt(e.image)}
+                      loading="lazy"
+                    />
+                  )}
                   <h2>{e.name}</h2>
                   <p>
                     {entityType(e.type)?.singular} ·{" "}

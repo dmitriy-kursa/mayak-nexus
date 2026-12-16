@@ -12,6 +12,8 @@ export function mediaDoc(ref: MediaRef): Media | null {
  * Прямые адреса хранилища наружу не отдаём: сначала проверяются права.
  */
 export function mediaUrl(ref: MediaRef): string | undefined {
+  // Связь может прийти числом, если запрос сделан без глубины.
+  if (typeof ref === "number" && ref > 0) return `/m/${ref}`;
   const doc = mediaDoc(ref);
   if (!doc || !doc.id) return undefined;
   const name = doc.filename ? `/${encodeURIComponent(doc.filename)}` : "";

@@ -1,8 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { entityTypes, visibilityLabels } from "@/lib/entities";
-import { write, type Values } from "./actions";
+import { uploadPicture, write, type Picture, type Values } from "./actions";
 import { path } from "./model";
 import s from "./desk.module.css";
 
@@ -14,6 +14,7 @@ type Initial = {
   visibility: string;
   summary: string;
   text: string | null;
+  picture: Picture | null;
 };
 
 export function Editor({
@@ -28,13 +29,19 @@ export function Editor({
   initial?: Initial;
 }) {
   const router = useRouter();
+  const picker = useRef<HTMLInputElement>(null);
   const [values, setValues] = useState<Values>({
     name: initial?.name ?? "",
     type: initial?.type ?? "event",
     visibility: initial?.visibility ?? "gm",
     summary: initial?.summary ?? "",
     text: initial?.text ?? "",
+    image: initial?.picture?.id ?? null,
+    alt: initial?.picture?.alt ?? "",
   });
+  const [preview, setPreview] = useState<Picture | null>(
+    initial?.picture ?? null,
+  );
   const [meta, setMeta] = useState({
     id: initial?.id ?? 0,
     stamp: initial?.stamp ?? "",
@@ -42,8 +49,10 @@ export function Editor({
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [pending, startTransition] = useTransition();
-  const locked = busy || pending;
+  const locked = busy || pending || uploading;
+
   const field =
     (key: keyof Values) =>
     (
@@ -54,6 +63,39 @@ export function Editor({
       setValues({ ...values, [key]: event.target.value });
       setDone("");
     };
+
+  async function pick(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || locked) return;
+    setUploading(true);
+    setError("");
+    setDone("");
+    const body = new FormData();
+    body.set("file", file);
+    body.set("world", String(world));
+    body.set("visibility", values.visibility);
+    body.set("alt", values.alt || values.name);
+    const result = await uploadPicture(body);
+    setUploading(false);
+    if (!result.picture) {
+      setError(result.error ?? "Не удалось загрузить изображение.");
+      return;
+    }
+    setPreview(result.picture);
+    setValues((old) => ({
+      ...old,
+      image: result.picture!.id,
+      alt: result.picture!.alt || old.alt,
+    }));
+  }
+
+  function drop() {
+    if (locked) return;
+    setPreview(null);
+    setValues((old) => ({ ...old, image: null, alt: "" }));
+    setDone("");
+  }
 
   async function submit(send: boolean) {
     if (locked) return;
@@ -165,6 +207,69 @@ export function Editor({
           />
         </label>
       )}
+
+      <div className={s.picture}>
+        <span className={s.legend}>Изображение</span>
+        {preview ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={preview.url} alt={values.alt} className={s.thumb} />
+            <label>
+              Подпись к изображению
+              <input
+                name="alt"
+                maxLength={300}
+                value={values.alt}
+                onChange={field("alt")}
+                placeholder="Что изображено"
+              />
+            </label>
+            <div className={s.pictureBar}>
+              <button
+                type="button"
+                className={s.secondary}
+                disabled={locked}
+                onClick={() => picker.current?.click()}
+              >
+                Заменить
+              </button>
+              <button
+                type="button"
+                className={s.secondary}
+                disabled={locked}
+                onClick={drop}
+              >
+                Удалить
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className={s.dropzone}
+              disabled={locked}
+              onClick={() => picker.current?.click()}
+            >
+              {uploading
+                ? "Загрузка…"
+                : "Выбрать файл · JPEG, PNG, WebP, AVIF, GIF · до 8 МБ"}
+            </button>
+            <p className={s.hint}>
+              Файл получит видимость записи. До канонизации его видят только вы,
+              Куратор мира и Хранитель.
+            </p>
+          </>
+        )}
+        <input
+          ref={picker}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
+          hidden
+          onChange={pick}
+        />
+      </div>
+
       <p>
         {auto
           ? "Публикация сразу добавит запись в канон."

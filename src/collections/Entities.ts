@@ -32,6 +32,37 @@ export const Entities: CollectionConfig = {
     delete: isOwner,
   },
   hooks: {
+    afterChange: [
+      async ({ doc, req }) => {
+        const ref = doc?.image;
+        const id = typeof ref === "object" && ref ? ref.id : ref;
+        if (!id) return doc;
+        // Файл следует за записью: тот же мир, та же видимость, тот же этап.
+        try {
+          await req.payload.update({
+            collection: "media",
+            id: Number(id),
+            // Важно: та же транзакция, иначе связь с ещё не зафиксированной записью
+            // не пройдёт проверку внешнего ключа.
+            req,
+            depth: 0,
+            overrideAccess: true,
+            data: {
+              entity: doc.id,
+              world: Number(worldIdOf(doc)) || null,
+              visibility: doc.visibility,
+              unpublished:
+                doc._status !== "published" ||
+                doc.stage !== "canon" ||
+                doc.needsChanges === true,
+            },
+          });
+        } catch {
+          // Файл мог быть удалён — запись от этого не должна падать.
+        }
+        return doc;
+      },
+    ],
     beforeChange: [
       async ({ req, data, originalDoc, operation }) => {
         const u = req.user;
