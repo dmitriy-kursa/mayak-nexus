@@ -33,6 +33,38 @@ export async function worldsFor(payload: Payload, user: User) {
     .map((w) => ({ id: w.id, name: w.name, slug: w.slug, job: duty(user, w) }))
     .filter((w) => w.job);
 }
+/** Канон этого мира, доступный автору: из него выбирают связанные записи в редакторе. */
+export async function canonChoices(
+  payload: Payload,
+  user: User,
+  world: number,
+  except: number,
+) {
+  const { docs } = await payload.find({
+    collection: "entities",
+    user,
+    overrideAccess: false,
+    draft: false,
+    depth: 0,
+    limit: 200,
+    sort: "name",
+    where: {
+      and: [
+        { world: { equals: world } },
+        { stage: { equals: "canon" } },
+        { _status: { equals: "published" } },
+        ...(except ? [{ id: { not_equals: except } }] : []),
+      ],
+    },
+    select: { name: true, type: true },
+  });
+  return docs.map((doc) => ({
+    id: doc.id,
+    name: doc.name,
+    type: doc.type ?? "",
+  }));
+}
+
 export function plain(body: Entity["body"]) {
   if (!body) return "";
   const lines = [];

@@ -8,7 +8,7 @@ import { Editor } from "./Editor";
 import { History } from "./History";
 import { SendButton } from "./SendButton";
 import { DeleteButton } from "./DeleteButton";
-import { labels, state, worldsFor, plain, path } from "./model";
+import { canonChoices, labels, state, worldsFor, plain, path } from "./model";
 import s from "./desk.module.css";
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -58,6 +58,7 @@ export default async function Materials({
       gameDate: true,
       affectsWorlds: true,
       tags: true,
+      related: true,
       code: true,
       updatedAt: true,
     },
@@ -145,6 +146,49 @@ export default async function Materials({
   );
   if (q.new && q.new !== "choose" && !world) notFound();
   const edit = world && (!item || ["draft", "revision"].includes(state(item)));
+
+  // Связанные записи: выбирают из канона этого мира, доступного автору.
+  // В просмотре показываем только те связанные записи, что автору видны.
+  const linkedIds = (item?.related ?? [])
+    .map((row) => (typeof row.entity === "number" ? row.entity : row.entity?.id))
+    .filter((id): id is number => typeof id === "number");
+  const choices: { id: number; name: string; type: string }[] =
+    edit && world
+      ? await canonChoices(payload, user, world.id, item?.id ?? 0)
+      : [];
+  const linkedDocs = linkedIds.length
+    ? (
+        await payload.find({
+          collection: "entities",
+          user,
+          overrideAccess: false,
+          draft: false,
+          depth: 0,
+          limit: 50,
+          where: { id: { in: linkedIds } },
+          select: { name: true, type: true },
+        })
+      ).docs
+    : [];
+  const names = new Map<number, { name: string; type: string }>();
+  for (const choice of choices) names.set(choice.id, choice);
+  for (const doc of linkedDocs)
+    names.set(doc.id, { name: doc.name, type: doc.type ?? "" });
+  const links = (item?.related ?? []).map((row) => {
+    const id =
+      typeof row.entity === "number" ? row.entity : (row.entity?.id ?? 0);
+    const found = names.get(id);
+    return {
+      entity: id,
+      label: row.label ?? "",
+      name: found?.name ?? `Запись №${id}`,
+      type: found?.type ?? "",
+    };
+  });
+  // Связанная запись могла выйти из канона — в списке выбора она всё равно нужна, чтобы её можно было снять.
+  for (const link of links)
+    if (link.entity && !choices.some((c) => c.id === link.entity))
+      choices.push({ id: link.entity, name: link.name, type: link.type });
   const notice = scoped.filter((e) => state(e) === "revision").length;
   return (
     <main className={s.main}>
@@ -247,6 +291,7 @@ export default async function Materials({
                   auto={world.job !== "Мастер"}
                   owner={user.role === "lorekeeper"}
                   canCode={atLeast(user, "curator")}
+                  choices={choices}
                   initial={
                     item
                       ? {
@@ -265,6 +310,10 @@ export default async function Materials({
                             .map((t) => t.tag)
                             .join(", "),
                           code: item.code ?? "",
+                          related: links.map((l) => ({
+                            entity: l.entity,
+                            label: l.label,
+                          })),
                           picture: picture
                             ? {
                                 id: picture.id,
@@ -292,6 +341,19 @@ export default async function Materials({
                       />
                     )}
                     <p>{item.summary}</p>
+                    {links.length > 0 && (
+                      <>
+                        <p>Связанные записи</p>
+                        <ul className={s.relatedList}>
+                          {links.map((link) => (
+                            <li key={link.entity}>
+                              {link.name}
+                              {link.label && <small> · {link.label}</small>}
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    )}
                     {item.body && <RichText data={item.body} />}
                     {world && item.slug && state(item) === "canon" && (
                       <a
@@ -391,6 +453,11 @@ export default async function Materials({
                   {e.tags?.length ? (
                     <p className={s.flag}>
                       {e.tags.map((t) => t.tag).join(" · ")}
+                    </p>
+                  ) : null}
+                  {e.related?.length ? (
+                    <p className={s.flag}>
+                      Связанные записи: {e.related.length}
                     </p>
                   ) : null}
                   {e.summary && <p>{e.summary.slice(0, 210)}</p>}

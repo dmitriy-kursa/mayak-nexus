@@ -15,6 +15,8 @@ export type Values = {
   gameDate: string;
   otherWorlds: boolean;
   tags: string;
+  /** Связанные записи: сущность этого мира и подпись связи. */
+  related: { entity: number; label: string }[];
   code?: string;
   image?: number | null;
   alt: string;
@@ -40,6 +42,60 @@ export function parseTags(raw: unknown): string[] {
     if (tag) seen.add(tag);
   }
   return [...seen].slice(0, 12);
+}
+
+/**
+ * Связанные записи: только канон этого же мира, доступный автору.
+ * Без повторов и без ссылки на саму запись, не больше 12 штук.
+ */
+async function cleanRelated(
+  payload: Payload,
+  user: User,
+  world: number,
+  self: number,
+  raw: unknown,
+): Promise<{ entity: number; label: string | null }[]> {
+  if (!Array.isArray(raw) || !raw.length) return [];
+  const rows = raw
+    .map((row: any) => ({
+      entity: Number(row?.entity),
+      label: String(row?.label ?? "")
+        .trim()
+        .replace(/\s+/g, " ")
+        .slice(0, 60),
+    }))
+    .filter(
+      (row) => Number.isInteger(row.entity) && row.entity > 0 && row.entity !== self,
+    );
+  if (!rows.length) return [];
+  const ids = [...new Set(rows.map((row) => row.entity))].slice(0, 40);
+  const { docs } = await payload.find({
+    collection: "entities",
+    user,
+    overrideAccess: false,
+    draft: false,
+    depth: 0,
+    limit: 0,
+    pagination: false,
+    where: {
+      and: [
+        { id: { in: ids } },
+        { world: { equals: world } },
+        { stage: { equals: "canon" } },
+        { _status: { equals: "published" } },
+      ],
+    },
+  });
+  const allowed = new Set(docs.map((doc) => doc.id));
+  const seen = new Set<number>();
+  const out: { entity: number; label: string | null }[] = [];
+  for (const row of rows) {
+    if (out.length >= 12) break;
+    if (!allowed.has(row.entity) || seen.has(row.entity)) continue;
+    seen.add(row.entity);
+    out.push({ entity: row.entity, label: row.label || null });
+  }
+  return out;
 }
 
 export async function saveEntity(
@@ -81,6 +137,13 @@ export async function saveEntity(
     return {
       error: "Мир больше не входит в ваши назначения. Обновите страницу.",
     };
+  const related = await cleanRelated(
+    payload,
+    user,
+    world.id,
+    Number(input.id) || 0,
+    input.values?.related,
+  );
   if (visibility === "owner" && user.role !== "lorekeeper")
     return { error: "Тайну ведёт только Хранитель." };
   if (visibility === "secret" && world.job === "Мастер")
@@ -151,6 +214,7 @@ export async function saveEntity(
     gameDate: gameDate || null,
     affectsWorlds: otherWorlds,
     tags: tags.map((tag) => ({ tag })),
+    related: related.map((row) => ({ entity: row.entity, label: row.label })),
     ...(code === undefined ? {} : { code: code || null }),
     ...(image === undefined ? {} : { image }),
     ...(keep ? {} : { body: rich(text) }),

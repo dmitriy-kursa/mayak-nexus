@@ -1,11 +1,13 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { entityTypes, visibilityLabels } from "@/lib/entities";
+import { entityType, entityTypes, visibilityLabels } from "@/lib/entities";
 import { uploadPicture, write, type Picture, type Values } from "./actions";
 import { DeleteButton } from "./DeleteButton";
 import { path } from "./model";
 import s from "./desk.module.css";
+
+const MAX_LINKS = 12;
 
 type Initial = {
   id: number;
@@ -18,6 +20,7 @@ type Initial = {
   gameDate: string;
   otherWorlds: boolean;
   tags: string;
+  related: { entity: number; label: string }[];
   code: string;
   picture: Picture | null;
 };
@@ -27,6 +30,7 @@ export function Editor({
   auto,
   owner,
   canCode,
+  choices,
   initial,
 }: {
   world: number;
@@ -34,6 +38,8 @@ export function Editor({
   owner: boolean;
   /** Код записи ведёт Куратор и выше — Мастеру поле не показываем. */
   canCode: boolean;
+  /** Канон этого мира, доступный автору: из него выбирают связанные записи. */
+  choices: { id: number; name: string; type: string }[];
   initial?: Initial;
 }) {
   const router = useRouter();
@@ -47,6 +53,7 @@ export function Editor({
     gameDate: initial?.gameDate ?? "",
     otherWorlds: initial?.otherWorlds ?? false,
     tags: initial?.tags ?? "",
+    related: initial?.related ?? [],
     code: initial?.code ?? "",
     image: initial?.picture?.id ?? null,
     alt: initial?.picture?.alt ?? "",
@@ -84,6 +91,36 @@ export function Editor({
       setValues({ ...values, [key]: event.target.checked });
       setDone("");
     };
+  }
+
+  function addLink() {
+    if (locked || values.related.length >= MAX_LINKS) return;
+    setValues({
+      ...values,
+      related: [...values.related, { entity: 0, label: "" }],
+    });
+    setDone("");
+  }
+
+  function setLink(index: number, patch: Partial<{ entity: number; label: string }>) {
+    const next = values.related.map((row, i) =>
+      i === index ? { ...row, ...patch } : row,
+    );
+    // Одну и ту же запись вторая строка не выбирает — остаётся одна.
+    const keep =
+      patch.entity && patch.entity > 0
+        ? next.filter((row, i) => i === index || row.entity !== patch.entity)
+        : next;
+    setValues({ ...values, related: keep });
+    setDone("");
+  }
+
+  function dropLink(index: number) {
+    setValues({
+      ...values,
+      related: values.related.filter((_, i) => i !== index),
+    });
+    setDone("");
   }
 
   async function pick(event: React.ChangeEvent<HTMLInputElement>) {
@@ -280,6 +317,70 @@ export function Editor({
           />
         </label>
       )}
+
+      <fieldset className={s.links}>
+        <legend className={s.legend}>Связанные записи</legend>
+        {!values.related.length && (
+          <p className={s.hint}>
+            Связанные записи — это другие записи этого мира, с которыми эта
+            связана по смыслу: место службы, брат, соперник. Подпись связи
+            показывается рядом с названием.
+          </p>
+        )}
+        {values.related.map((row, index) => (
+          <div className={s.linkRow} key={index}>
+            <select
+              aria-label="Связанная запись"
+              value={row.entity}
+              disabled={locked}
+              onChange={(event) =>
+                setLink(index, { entity: Number(event.target.value) })
+              }
+            >
+              <option value={0}>— выберите запись —</option>
+              {choices.map((choice) => (
+                <option key={choice.id} value={choice.id}>
+                  {entityType(choice.type)?.glyph ?? "·"} {choice.name}
+                </option>
+              ))}
+            </select>
+            <input
+              aria-label="Подпись связи"
+              maxLength={60}
+              value={row.label}
+              disabled={locked}
+              onChange={(event) =>
+                setLink(index, { label: event.target.value })
+              }
+              placeholder="Место службы, брат, соперник…"
+            />
+            <button
+              type="button"
+              className={s.secondary}
+              disabled={locked}
+              onClick={() => dropLink(index)}
+            >
+              Убрать
+            </button>
+          </div>
+        ))}
+        {values.related.length < MAX_LINKS && (
+          <button
+            type="button"
+            className={s.secondary}
+            disabled={locked || !choices.length}
+            onClick={addLink}
+          >
+            Добавить связь
+          </button>
+        )}
+        {!choices.length && (
+          <p className={s.hint}>
+            В этом мире пока нет других канонических записей, доступных вам для
+            связи.
+          </p>
+        )}
+      </fieldset>
 
       <div className={s.picture}>
         <span className={s.legend}>Изображение</span>

@@ -442,3 +442,71 @@
   font-size: 12.5px;
   line-height: 1.45;
 }
+
+/* Связанные записи в редакторе записи. */
+.links {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0;
+  padding: 16px;
+  border: 1px dashed #39434f;
+  border-radius: 4px;
+  background: #10161c;
+  min-width: 0;
+}
+.links .legend {
+  padding: 0 6px;
+  font-size: 13px;
+  color: #96a2b1;
+  letter-spacing: 0.04em;
+}
+.links .linkRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+.links .linkRow select,
+.links .linkRow input {
+  margin: 0;
+}
+.links .linkRow button {
+  margin: 0;
+  background: transparent;
+  color: #d8a7a7;
+  border: 1px solid #5c3a3a;
+  padding: 8px 14px;
+  font: 600 13px system-ui;
+}
+.links .linkRow button:hover:not(:disabled) {
+  background: #2a1a1a;
+  border-color: #a86060;
+  color: #ffb3a7;
+}
+.links > button {
+  justify-self: start;
+  background: transparent;
+  color: var(--g);
+  border: 1px solid #71583a;
+  padding: 9px 14px;
+  font: 600 13px system-ui;
+}
+@media (max-width: 760px) {
+  .links .linkRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Связанные записи в карточке (просмотр). */
+.relatedList {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 14px;
+  padding: 0 0 0 18px;
+  font-size: 14px;
+  color: #cbd3dc;
+}
+.relatedList small {
+  color: #8b96a4;
+  font-size: 12.5px;
+}
