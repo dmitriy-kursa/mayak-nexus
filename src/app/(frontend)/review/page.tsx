@@ -99,6 +99,7 @@ export default async function Review({
       affectsWorlds: true,
       reviewLog: true,
       tags: true,
+      related: true,
       world: true,
       author: true,
       updatedAt: true,
@@ -132,6 +133,36 @@ export default async function Review({
             select: { displayName: true },
           })
         ).docs.map((person) => [person.id, person.displayName])
+      : [],
+  );
+
+  // Связанные записи заявок: показываем только те, что проверяющему доступны.
+  // Названия читаем отдельным запросом — при выборке с depth они приходят без имён.
+  const relatedIds = [
+    ...new Set(
+      queue.docs
+        .flatMap((row) => row.related ?? [])
+        .map((row) =>
+          typeof row.entity === "number" ? row.entity : row.entity?.id,
+        )
+        .filter((id): id is number => typeof id === "number"),
+    ),
+  ];
+  const relatedNames = new Map<number, { name: string; type: string }>(
+    relatedIds.length
+      ? (
+          await payload.find({
+            collection: "entities",
+            user,
+            overrideAccess: false,
+            draft: false,
+            depth: 0,
+            limit: 0,
+            pagination: false,
+            where: { id: { in: relatedIds } },
+            select: { name: true, type: true },
+          })
+        ).docs.map((doc) => [doc.id, { name: doc.name, type: doc.type ?? "" }])
       : [],
   );
 
@@ -255,6 +286,31 @@ export default async function Review({
             </p>
 
             {entity.summary && <p className={s.summary}>{entity.summary}</p>}
+            {entity.related?.length ? (
+              <div className={s.links}>
+                <small>Связанные записи</small>
+                <ul>
+                  {entity.related.map((row, index) => {
+                    const id =
+                      typeof row.entity === "number"
+                        ? row.entity
+                        : (row.entity?.id ?? 0);
+                    const found = relatedNames.get(id);
+                    return (
+                      <li key={row.id ?? index}>
+                        <span aria-hidden="true">
+                          {entityType(found?.type)?.glyph ?? "·"}
+                        </span>
+                        <span>
+                          {found?.name ?? `Запись №${id}`}
+                          {row.label && <i> · {row.label}</i>}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : null}
             {mediaUrl(entity.image) && (
               // eslint-disable-next-line @next/next/no-img-element
               <img

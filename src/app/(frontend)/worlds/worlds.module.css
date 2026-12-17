@@ -528,3 +528,41 @@
   color: #9aa4b2;
   font-size: 12px;
 }
+
+/* Тип доступа на карточках записей мира и на странице записи. */
+.cardBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: auto;
+}
+.cardBadges .stage {
+  margin-top: 0;
+}
+.access {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border: 1px solid var(--b);
+  border-radius: 20px;
+  color: #9aa4b2;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.access[data-access="closed"] {
+  border-color: #44557a;
+  color: #8fb3e0;
+}
+.access[data-access="gm"] {
+  border-color: #5c4a2f;
+  color: #e0b26a;
+}
+.access[data-access="secret"] {
+  border-color: #6a3a3a;
+  color: #e08f8f;
+}
+.access[data-access="owner"] {
+  border-color: #5a3f6e;
+  color: #c9a0e8;
+}

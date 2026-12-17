@@ -124,8 +124,8 @@ export default async function EntityPage({
             <span className={styles.stage} data-stage={entity.stage}>
               {stageLabels[entity.stage]}
             </span>
-            {entity.visibility !== "public" && (
-              <span className={styles.stage}>
+            {entity.visibility && (
+              <span className={styles.access} data-access={entity.visibility}>
                 {visibilityLabels[entity.visibility]}
               </span>
             )}

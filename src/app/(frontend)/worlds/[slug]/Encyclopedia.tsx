@@ -1,6 +1,6 @@
 import type { Payload } from 'payload'
 import type { User } from '@/payload-types'
-import { entityType, entityTypes, stageLabels } from '@/lib/entities'
+import { entityType, entityTypes, stageLabels, visibilityLabels } from '@/lib/entities'
 import { mediaAlt, mediaUrl } from '@/lib/media'
 import styles from '../worlds.module.css'
 
@@ -39,6 +39,7 @@ export async function Encyclopedia({
       slug: true,
       type: true,
       stage: true,
+      visibility: true,
       code: true,
       summary: true,
       image: true,
@@ -103,11 +104,21 @@ export async function Encyclopedia({
                 </div>
                 <h2>{href ? <a href={href}>{entity.name}</a> : entity.name}</h2>
                 {entity.summary && <p>{entity.summary}</p>}
-                {entity.stage && (
-                  <span className={styles.stage} data-stage={entity.stage}>
-                    {stageLabels[entity.stage]}
-                  </span>
-                )}
+                <div className={styles.cardBadges}>
+                  {entity.stage && (
+                    <span className={styles.stage} data-stage={entity.stage}>
+                      {stageLabels[entity.stage]}
+                    </span>
+                  )}
+                  {entity.visibility && (
+                    <span
+                      className={styles.access}
+                      data-access={entity.visibility}
+                    >
+                      {visibilityLabels[entity.visibility]}
+                    </span>
+                  )}
+                </div>
               </div>
             </article>
           )
