@@ -9,25 +9,9 @@ import { session } from "../../session";
 import { path, plain, rich, worldsFor } from "./model";
 import { dropPicture } from "./cleanup";
 
-export type Values = {
-  name: string;
-  type: string;
-  visibility: string;
-  summary: string;
-  text: string;
-  image?: number | null;
-  alt: string;
-};
-export type Save = {
-  id: number;
-  world: number;
-  stamp: string;
-  send: boolean;
-  values: Values;
-};
-export type Result = { error?: string; id?: number; stamp?: string };
-export type Picture = { id: number; url: string; alt: string };
-export type UpResult = { error?: string; picture?: Picture };
+export type { Values, Save, Result, Picture, UpResult } from "./save";
+import type { Save, Result, UpResult } from "./save";
+import { saveEntity } from "./save";
 
 // Что можно загружать из редактора. SVG сознательно не входит: он исполняет скрипты.
 const PICTURE_TYPES = new Map([
@@ -198,164 +182,13 @@ export async function remove(id: number): Promise<{ error?: string }> {
   return {};
 }
 
+/** Серверное действие редактора: проверка входа, сохранение и обновление страниц. */
 export async function write(input: Save): Promise<Result> {
   const { user, payload } = await session();
-  if (!user || !atLeast(user, "gm"))
-    return { error: "Нужна учётная запись ведущего. Войдите заново." };
-
-  const name = String(input.values?.name ?? "")
-    .trim()
-    .slice(0, 160);
-  const summary = String(input.values?.summary ?? "")
-    .trim()
-    .slice(0, 1200);
-  const text = String(input.values?.text ?? "").slice(0, 40000);
-  const type = entityType(input.values?.type)?.value;
-  const visibility = input.values?.visibility as Entity["visibility"];
-
-  if (!name) return { error: "Укажите название записи." };
-  if (!type) return { error: "Выберите тип записи." };
-  if (!Object.hasOwn(visibilityLabels, visibility))
-    return { error: "Выберите уровень видимости." };
-
-  const world = (await worldsFor(payload, user)).find(
-    (item) => item.id === Number(input.world),
-  );
-  if (!world)
-    return {
-      error: "Мир больше не входит в ваши назначения. Обновите страницу.",
-    };
-  if (visibility === "owner" && user.role !== "lorekeeper")
-    return { error: "Тайну ведёт только Хранитель." };
-  if (visibility === "secret" && world.job === "Мастер")
-    return { error: "Секретную информацию ведёт Куратор мира." };
-
-  const opts = {
-    collection: "entities" as const,
-    user,
-    overrideAccess: false,
-    depth: 0,
-  };
-  const old = input.id
-    ? await payload.findByID({ ...opts, id: Number(input.id), draft: true })
-    : null;
-
-  if (old && (old.author !== user.id || old.world !== world.id))
-    return { error: "Этот материал принадлежит другому автору или миру." };
-  if (old && !old.needsChanges && old._status !== "draft")
-    return {
-      error:
-        "Материал уже передан на рассмотрение. Правки возможны после возврата на доработку.",
-    };
-  if (old && old.updatedAt !== input.stamp)
-    return {
-      error:
-        "Материал изменён в другой вкладке. Скопируйте текст и обновите страницу.",
-    };
-
-  // Картинку принимаем только свою и только из этого мира.
-  // undefined — картинку не трогали (оставляем прежнюю), null — автор её убрал.
-  let image: number | null | undefined;
-  if (input.values?.image === null) image = null;
-  else if (input.values?.image) {
-    const id = Number(input.values.image);
-    const picture = Number.isSafeInteger(id)
-      ? await payload
-          .findByID({
-            collection: "media",
-            id,
-            depth: 0,
-            user,
-            overrideAccess: false,
-            disableErrors: true,
-          })
-          .catch(() => null)
-      : null;
-    if (!picture)
-      return { error: "Изображение недоступно. Загрузите его заново." };
-    const owner =
-      typeof picture.world === "object" && picture.world
-        ? picture.world.id
-        : picture.world;
-    if (owner && Number(owner) !== world.id)
-      return { error: "Изображение принадлежит другому миру." };
-    image = picture.id;
-  }
-
-  const keep = Boolean(old && plain(old.body) === null);
-  if (input.send && !keep && !text.trim())
-    return { error: "Перед отправкой добавьте основной текст." };
-
-  const data = {
-    name,
-    type,
-    visibility,
-    summary,
-    world: world.id,
-    ...(image === undefined ? {} : { image }),
-    ...(keep ? {} : { body: rich(text) }),
-  };
-  const context = { writerStamp: old?.updatedAt, keepRevision: !input.send };
-
-  try {
-    let row: Entity;
-    if (!old) {
-      const slug =
-        (slugify(name).slice(0, 70) || "record") +
-        "-" +
-        randomUUID().slice(0, 8);
-      row = input.send
-        ? await payload.create({
-            ...opts,
-            draft: false,
-            data: { ...data, stage: "draft", slug, _status: "published" },
-          })
-        : await payload.create({
-            ...opts,
-            draft: true,
-            data: { ...data, stage: "draft", slug, _status: "draft" },
-          });
-    } else if (!input.send && !old.needsChanges) {
-      row = await payload.update({
-        ...opts,
-        id: old.id,
-        draft: true,
-        overrideLock: false,
-        context,
-        data: { ...data, _status: "draft" },
-      });
-    } else {
-      row = await payload.update({
-        ...opts,
-        id: old.id,
-        draft: false,
-        overrideLock: false,
-        context,
-        data: { ...data, _status: "published" },
-      });
-    }
-    if (image) {
-      const alt = String(input.values?.alt ?? "")
-        .trim()
-        .slice(0, 300);
-      await payload
-        .update({
-          collection: "media",
-          id: image,
-          user,
-          overrideAccess: false,
-          depth: 0,
-          data: { alt },
-        })
-        .catch(() => null);
-    }
+  const result = await saveEntity(payload, user, input);
+  if (!result.error) {
     revalidatePath(path);
     revalidatePath(`/workspace`);
-    return { id: row.id, stamp: row.updatedAt };
-  } catch {
-    return {
-      error:
-        "Не удалось сохранить. Проверьте права и актуальность записи — текст остался в форме.",
-    };
   }
+  return result;
 }

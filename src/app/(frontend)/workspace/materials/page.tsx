@@ -57,6 +57,8 @@ export default async function Materials({
       image: true,
       gameDate: true,
       affectsWorlds: true,
+      tags: true,
+      code: true,
       updatedAt: true,
     },
   });
@@ -244,6 +246,7 @@ export default async function Materials({
                   world={world.id}
                   auto={world.job !== "Мастер"}
                   owner={user.role === "lorekeeper"}
+                  canCode={atLeast(user, "curator")}
                   initial={
                     item
                       ? {
@@ -254,6 +257,14 @@ export default async function Materials({
                           visibility: item.visibility,
                           summary: item.summary ?? "",
                           text: plain(item.body),
+                          gameDate: item.gameDate
+                            ? item.gameDate.slice(0, 10)
+                            : "",
+                          otherWorlds: Boolean(item.affectsWorlds),
+                          tags: (item.tags ?? [])
+                            .map((t) => t.tag)
+                            .join(", "),
+                          code: item.code ?? "",
                           picture: picture
                             ? {
                                 id: picture.id,
@@ -377,6 +388,11 @@ export default async function Materials({
                   {e.affectsWorlds && (
                     <p className={s.flag}>Затрагивает другие миры</p>
                   )}
+                  {e.tags?.length ? (
+                    <p className={s.flag}>
+                      {e.tags.map((t) => t.tag).join(" · ")}
+                    </p>
+                  ) : null}
                   {e.summary && <p>{e.summary.slice(0, 210)}</p>}
                   <a href={cardHref(e.id)}>
                     {state(e) === "revision"

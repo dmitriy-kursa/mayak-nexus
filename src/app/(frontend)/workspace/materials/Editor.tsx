@@ -15,6 +15,10 @@ type Initial = {
   visibility: string;
   summary: string;
   text: string | null;
+  gameDate: string;
+  otherWorlds: boolean;
+  tags: string;
+  code: string;
   picture: Picture | null;
 };
 
@@ -22,11 +26,14 @@ export function Editor({
   world,
   auto,
   owner,
+  canCode,
   initial,
 }: {
   world: number;
   auto: boolean;
   owner: boolean;
+  /** Код записи ведёт Куратор и выше — Мастеру поле не показываем. */
+  canCode: boolean;
   initial?: Initial;
 }) {
   const router = useRouter();
@@ -37,6 +44,10 @@ export function Editor({
     visibility: initial?.visibility ?? "gm",
     summary: initial?.summary ?? "",
     text: initial?.text ?? "",
+    gameDate: initial?.gameDate ?? "",
+    otherWorlds: initial?.otherWorlds ?? false,
+    tags: initial?.tags ?? "",
+    code: initial?.code ?? "",
     image: initial?.picture?.id ?? null,
     alt: initial?.picture?.alt ?? "",
   });
@@ -67,6 +78,13 @@ export function Editor({
       setValues({ ...values, [key]: event.target.value });
       setDone("");
     };
+
+  function flag(key: "otherWorlds") {
+    return (event: React.ChangeEvent<HTMLInputElement>) => {
+      setValues({ ...values, [key]: event.target.checked });
+      setDone("");
+    };
+  }
 
   async function pick(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -194,6 +212,55 @@ export function Editor({
           value={values.summary}
           onChange={field("summary")}
         />
+      </label>
+      <div className={s.pair}>
+        <label>
+          Дата игры
+          <input
+            type="date"
+            name="gameDate"
+            max="2100-12-31"
+            value={values.gameDate}
+            onChange={field("gameDate")}
+          />
+        </label>
+        {canCode && (
+          <label>
+            Код записи
+            <input
+              name="code"
+              maxLength={40}
+              value={values.code ?? ""}
+              onChange={field("code")}
+              placeholder="Например SP-014"
+            />
+          </label>
+        )}
+      </div>
+      <label>
+        Метки
+        <input
+          name="tags"
+          maxLength={520}
+          value={values.tags}
+          onChange={field("tags")}
+          placeholder="через запятую: хроники, север, артефакты"
+        />
+      </label>
+      <label className={s.check}>
+        <input
+          type="checkbox"
+          name="otherWorlds"
+          checked={values.otherWorlds}
+          onChange={flag("otherWorlds")}
+        />
+        <span>
+          Затрагивает другие миры
+          <small>
+            Последствия выходят за пределы этого мира — Куратор увидит отметку
+            в очереди заявок.
+          </small>
+        </span>
       </label>
       {initial?.text === null ? (
         <p>
