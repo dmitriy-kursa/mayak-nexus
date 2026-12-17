@@ -7,7 +7,9 @@ import { session } from "../session";
 
 function returnPath(value: FormDataEntryValue | null) {
   const path = typeof value === "string" ? value : "";
-  return /^\/review(\?[^\s#]*)?$/.test(path) ? path : "/review";
+  return /^\/(review|workspace\/curator)(\?[^\s#]*)?$/.test(path)
+    ? path
+    : "/review";
 }
 
 function withParam(path: string, key: string, value: string) {
@@ -56,6 +58,7 @@ export async function decide(formData: FormData) {
   }
 
   revalidatePath("/review");
+  revalidatePath("/workspace/curator");
   revalidatePath("/worlds");
   redirect(
     saved

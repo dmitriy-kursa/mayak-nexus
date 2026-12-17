@@ -120,6 +120,9 @@ export default async function Workspace({
           {atLeast(user, "gm") && (
             <a href="/workspace/quick">⚡ Быстрая заявка</a>
           )}
+          {atLeast(user, "curator") && (
+            <a href="/workspace/curator">Управление миром</a>
+          )}
           {atLeast(user, "curator") && <a href="/review">Очередь заявок ↗</a>}
           <a href="/worlds">Каталог миров ↗</a>
           {admin && <a href="/admin">Управление ↗</a>}

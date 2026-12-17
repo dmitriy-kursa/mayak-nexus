@@ -163,6 +163,11 @@ export default async function Profile({
                 </a>
               </p>
             )}
+            {atLeast(user, "curator") && (
+              <p>
+                <a href="/workspace/curator">Управление миром ↗</a>
+              </p>
+            )}
             <h3>Персональные назначения</h3>
             {docs.length ? (
               docs.map((world) => {

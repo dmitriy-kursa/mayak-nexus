@@ -256,7 +256,11 @@ export default async function Review({
           year: "numeric",
         });
         return (
-          <article className={s.card} key={entity.id}>
+          <article
+            className={s.card}
+            key={entity.id}
+            id={`entity-${entity.id}`}
+          >
             <div className={s.meta}>
               <span>
                 <b aria-hidden="true">{info?.glyph}</b>{" "}
