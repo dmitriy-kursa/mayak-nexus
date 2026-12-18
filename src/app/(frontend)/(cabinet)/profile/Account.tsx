@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import s from "../archive.module.css";
+import s from "../../archive.module.css";
 
 export function Avatar({
   initials,

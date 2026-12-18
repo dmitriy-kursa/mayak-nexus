@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { atLeast } from "@/access";
-import { session } from "../session";
+import { session } from "../../session";
 
 function returnPath(value: FormDataEntryValue | null) {
   const path = typeof value === "string" ? value : "";

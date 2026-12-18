@@ -4,10 +4,11 @@ import { notFound, redirect } from "next/navigation";
 import { RichText } from "@payloadcms/richtext-lexical/react";
 import type { Where } from "payload";
 import { entityType, stageLabels, visibilityLabels } from "@/lib/entities";
-import { session } from "../session";
+import { session } from "../../session";
 import { mediaAlt, mediaUrl } from "@/lib/media";
 import { decide } from "./actions";
 import s from "./review.module.css";
+import { Chips, Crumbs, PageHead } from "../_ui/parts";
 
 export const metadata = {
   title: "Очередь заявок · Маяк Междумирья",
@@ -183,18 +184,12 @@ export default async function Review({
 
   return (
     <main className={s.main}>
-      <div className={s.crumb}>
-        <a href="/">Главная</a> / Очередь заявок
-      </div>
-
-      <header className={s.head}>
-        <small>{admin ? "Модерация архива" : "Модерация своих миров"}</small>
-        <h1>Очередь заявок</h1>
-        <p>
-          Проверьте материалы своего мира. После канонизации доступ к записи
-          определяется её видимостью.
-        </p>
-      </header>
+      <Crumbs items={[{ label: "Очередь заявок" }]} />
+      <PageHead
+        kicker={admin ? "Модерация архива" : "Модерация своих миров"}
+        title="Очередь заявок"
+        lead="Проверьте материалы своего мира. После канонизации доступ к записи определяется её видимостью."
+      />
 
       {typeof query.done === "string" &&
         messages[query.done as keyof typeof messages] && (
@@ -214,23 +209,21 @@ export default async function Review({
           {pending ? `Ожидают решения: ${pending}` : "Очередь пуста"}
         </span>
         {worlds.docs.length > 1 && (
-          <nav className={s.worlds} aria-label="Фильтр по мирам">
-            <a
-              href={back({ world: "", page: 0 })}
-              aria-current={!world ? "page" : undefined}
-            >
-              Все миры
-            </a>
-            {worlds.docs.map((item) => (
-              <a
-                key={item.id}
-                href={back({ world: item.slug ?? "", page: 0 })}
-                aria-current={item.slug === worldSlug ? "page" : undefined}
-              >
-                {item.name}
-              </a>
-            ))}
-          </nav>
+          <Chips
+            label="Фильтр по мирам"
+            items={[
+              {
+                href: back({ world: "", page: 0 }),
+                label: "Все миры",
+                current: !world,
+              },
+              ...worlds.docs.map((item) => ({
+                href: back({ world: item.slug ?? "", page: 0 }),
+                label: item.name,
+                current: item.slug === worldSlug,
+              })),
+            ]}
+          />
         )}
       </div>
 
@@ -371,7 +364,7 @@ export default async function Review({
                   className={s.link}
                   href={`/admin/collections/entities/${entity.id}`}
                 >
-                  Открыть в админке ↗
+                  Открыть в админ-панели ↗
                 </a>
               )}
             </div>

@@ -1,12 +1,13 @@
 import { redirect } from "next/navigation";
 import { atLeast } from "@/access";
 import { entityType } from "@/lib/entities";
-import { session } from "../../../session";
+import { CABINET } from "@/lib/cabinet";
+import { session } from "../../../../session";
 import s from "../../workspace.module.css";
+import { Crumbs, PageHead, Tabs } from "../../../_ui/parts";
 
 export const metadata = {
-  title: "Мои открытия · Маяк Междумирья",
-  robots: { index: false },
+  title: "Открытия · Полученные · Маяк Междумирья",
 };
 export const dynamic = "force-dynamic";
 
@@ -125,33 +126,21 @@ export default async function ReceivedOpenings() {
 
   return (
     <main className={s.main}>
-      <div className={s.crumb}>
-        <a href="/profile">Мой кабинет</a>　/　
-        <a href="/workspace">Рабочее пространство</a>　/　Мои открытия
-      </div>
-      <header className={s.hero}>
-        <small>Архив Междумирья</small>
-        <h1>Мои открытия</h1>
-        <p>
-          Материалы, которые вам открыли Куратор мира, Мастер, Администратор или
-          Хранитель. Открытия бессрочны и действуют, пока выдачу не отзовут.
-        </p>
-      </header>
+      <Crumbs items={[{ label: "Открытия" }]} />
+      <PageHead
+        title="Открытия · Полученные"
+        lead="Материалы, которые вам открыли Куратор мира, Мастер, Администратор или Хранитель. Открытия бессрочны и действуют, пока выдачу не отзовут."
+      />
+      <Tabs
+        label="Открытия"
+        items={[
+          { href: CABINET.received, label: "Полученные", current: true },
+          ...(atLeast(user, "gm")
+            ? [{ href: CABINET.openings, label: "Выданные" }]
+            : []),
+        ]}
+      />
 
-      <div className={s.grid}>
-        <aside>
-          <small>Рабочее пространство</small>
-          <a href="/workspace">Мои миры</a>
-          {atLeast(user, "gm") && <a href="/workspace/openings">Открытия</a>}
-          <a href="/workspace/openings/received" aria-current="page">
-            Мои открытия
-          </a>
-          {atLeast(user, "curator") && (
-            <a href="/workspace/curator">Управление миром</a>
-          )}
-          <a href="/worlds">Каталог миров ↗</a>
-        </aside>
-        <div>
           {!openings.length && (
             <section className={s.panel}>
               <h2>Открытий пока нет</h2>
@@ -160,7 +149,7 @@ export default async function ReceivedOpenings() {
                 здесь: записи канона станут доступны в энциклопедии мира, а
                 закрытые фрагменты — в тексте.
               </p>
-              <a href="/worlds">Каталог миров →</a>
+              <a href="/worlds">Каталог миров</a>
             </section>
           )}
 
@@ -235,14 +224,12 @@ export default async function ReceivedOpenings() {
                   </div>
                 )}
                 <div className={s.links}>
-                  <a href={`${base}?tab=encyclopedia`}>Энциклопедия мира ↗</a>
-                  {world && <a href={base}>Обзор мира ↗</a>}
+                  <a href={`${base}?tab=encyclopedia`}>Энциклопедия мира</a>
+                  {world && <a href={base}>Обзор мира</a>}
                 </div>
               </article>
             );
           })}
-        </div>
-      </div>
     </main>
   );
 }

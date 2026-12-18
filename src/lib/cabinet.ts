@@ -1,0 +1,32 @@
+/** Справочник адресов и названий разделов кабинета. */
+export const CABINET = {
+  worlds: "/workspace",
+  materials: "/workspace/materials",
+  quick: "/workspace/quick",
+  openings: "/workspace/openings",
+  received: "/workspace/openings/received",
+  queue: "/review",
+  summary: "/workspace/curator",
+  catalog: "/worlds",
+  admin: "/admin",
+  profile: "/profile",
+} as const;
+
+export const TITLES = {
+  worlds: "Мои миры",
+  materials: "Мои материалы",
+  quick: "Быстрая заявка",
+  openings: "Открытия",
+  received: "Открытия · Полученные",
+  issued: "Открытия · Выданные",
+  queue: "Очередь заявок",
+  summary: "Сводка миров",
+  team: "Команда мира",
+  catalog: "Каталог миров",
+  admin: "Админ-панель",
+  profile: "Профиль",
+} as const;
+
+/** Адрес страницы команды мира. */
+export const teamHref = (slug: string) =>
+  `${CABINET.worlds}/worlds/${encodeURIComponent(slug)}/team`;

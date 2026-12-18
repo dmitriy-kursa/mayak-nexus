@@ -2,12 +2,14 @@ import { notFound, redirect } from "next/navigation";
 import type { Where } from "payload";
 import { atLeast } from "@/access";
 import { entityType, stageLabels } from "@/lib/entities";
+import { teamHref } from "@/lib/cabinet";
 import { decide } from "../../review/actions";
-import { session } from "../../session";
+import { session } from "../../../session";
 import s from "../workspace.module.css";
+import { Crumbs, PageHead } from "../../_ui/parts";
 
 export const metadata = {
-  title: "Управление миром · Маяк Междумирья",
+  title: "Сводка миров · Маяк Междумирья",
   robots: { index: false },
 };
 export const dynamic = "force-dynamic";
@@ -148,19 +150,15 @@ export default async function CuratorWorkspace({
 
   return (
     <main className={s.main}>
-      <div className={s.crumb}>
-        <a href="/profile">Мой кабинет</a>　/　<a href="/workspace">Рабочее
-        пространство</a>　/　Управление миром
-      </div>
-      <header className={s.hero}>
-        <small>Архив Междумирья</small>
-        <h1>Управление миром</h1>
-        <p>
-          {admin
+      <Crumbs items={[{ label: "Сводка миров" }]} />
+      <PageHead
+        title="Сводка миров"
+        lead={
+          admin
             ? "Сводка по всем опубликованным мирам: что ждёт решения, что уже в каноне."
-            : "Сводка по мирам, которые вы курируете: что ждёт решения, что уже в каноне."}
-        </p>
-      </header>
+            : "Сводка по мирам, которые вы курируете: что ждёт решения, что уже в каноне."
+        }
+      />
 
       {typeof query.done === "string" &&
         messages[query.done as keyof typeof messages] && (
@@ -175,21 +173,6 @@ export default async function CuratorWorkspace({
           </p>
         )}
 
-      <div className={s.grid}>
-        <aside>
-          <small>Управление миром</small>
-          <a href="/workspace/curator" aria-current="page">
-            Обзор
-          </a>
-          <a href="/review">
-            Очередь заявок{pending.length > 0 && <span>{pending.length}</span>}
-          </a>
-          <a href="/workspace/openings">Открытия</a>
-          <a href="/workspace/openings/received">Мои открытия</a>
-          <a href="/workspace">Мои миры</a>
-          <a href="/worlds">Каталог миров ↗</a>
-        </aside>
-        <div>
           <section className={s.panel}>
             <small>Сводка</small>
             <h2>
@@ -349,8 +332,8 @@ export default async function CuratorWorkspace({
 
                 <div className={s.links}>
                   <a href={queueHref}>Очередь заявок</a>
-                  <a href={`${base}?tab=encyclopedia`}>Энциклопедия ↗</a>
-                  <a href={`/workspace?team=${w.id}#team`}>Команда мира</a>
+                  <a href={`${base}?tab=encyclopedia`}>Энциклопедия</a>
+                  <a href={teamHref(slug)}>Команда мира</a>
                   <a href={`/workspace/materials?world=${w.id}`}>
                     Мои материалы
                   </a>
@@ -358,8 +341,6 @@ export default async function CuratorWorkspace({
               </article>
             );
           })}
-        </div>
-      </div>
     </main>
   );
 }

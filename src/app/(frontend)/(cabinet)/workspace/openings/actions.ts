@@ -3,7 +3,7 @@
 import { APIError } from "payload";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { session } from "../../session";
+import { session } from "../../../session";
 
 type FragmentRow = { entity?: number; key: string };
 

@@ -33,11 +33,28 @@ export function Shell({
       Маяк Междумирья
     </a>
   );
+  const inCabinet = ["/workspace", "/review", "/profile"].some(
+    (start) => path === start || path.startsWith(start + "/"),
+  );
   const links = (
     <>
-      <a href="/worlds" aria-current={path === "/worlds" ? "page" : undefined}>Миры</a>
+      <a
+        href="/worlds"
+        aria-current={
+          path === "/worlds" || path.startsWith("/worlds/")
+            ? "page"
+            : undefined
+        }
+      >
+        Миры
+      </a>
       <a href="/#updates">Хроники</a>
       <a href="/#about">О проекте</a>
+      {viewer && (
+        <a href="/workspace" aria-current={inCabinet ? "page" : undefined}>
+          Кабинет
+        </a>
+      )}
     </>
   );
   return (
@@ -77,22 +94,15 @@ export function Shell({
                 <>
                   <small>{roles[viewer.role]}</small>
                   <a
-                    aria-current={path === "/profile" ? "page" : undefined}
+                    aria-current={
+                      path.startsWith("/profile") ? "page" : undefined
+                    }
                     href="/profile"
                   >
-                    Мой кабинет
+                    Профиль
                   </a>
-                  <a href="/workspace" aria-current={path==="/workspace"?"page":undefined}>Мои миры</a>
-                  {["curator", "admin", "lorekeeper"].includes(viewer.role) && (
-                    <a
-                      aria-current={path === "/review" ? "page" : undefined}
-                      href="/review"
-                    >
-                      Очередь заявок
-                    </a>
-                  )}
                   {["admin", "lorekeeper"].includes(viewer.role) && (
-                    <a href="/admin">Управление ↗</a>
+                    <a href="/admin">Админ-панель ↗</a>
                   )}
                   <button onClick={logout}>Выйти</button>
                 </>

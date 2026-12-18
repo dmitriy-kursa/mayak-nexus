@@ -5,7 +5,7 @@ import { atLeast } from "@/access";
 import type { Entity } from "@/payload-types";
 import { entityType, visibilityLabels } from "@/lib/entities";
 import { slugify } from "@/lib/slug";
-import { session } from "../../session";
+import { session } from "../../../session";
 import { path, plain, rich, worldsFor } from "./model";
 import { dropPicture } from "./cleanup";
 

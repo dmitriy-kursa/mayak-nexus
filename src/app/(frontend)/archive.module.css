@@ -416,7 +416,7 @@
 
 .root.root{--pad:max(5vw,calc(50% - 720px))}.root .top,.root footer{padding-inline:var(--pad)}
 .root .cabinet {
-  width: min(90%, 1440px);
+  width: 100%;
 }
 .root .cabinetBanner {
   flex-wrap: nowrap;

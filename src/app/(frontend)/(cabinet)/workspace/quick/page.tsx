@@ -1,9 +1,10 @@
 import { notFound, redirect } from "next/navigation";
 import { atLeast } from "@/access";
-import { session } from "../../session";
+import { session } from "../../../session";
 import { worldsFor } from "../materials/model";
 import { QuickForm } from "./QuickForm";
 import s from "../materials/desk.module.css";
+import { Crumbs, PageHead } from "../../_ui/parts";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -35,16 +36,8 @@ export default async function Quick({
 
   return (
     <main className={s.main}>
-      <div>
-        <a href="/workspace">Мои миры</a>　/　
-        <a href="/workspace/materials">Мои материалы</a>　/　Быстрая заявка
-      </div>
-      <div className={s.banner}>
-        <div>
-          <small>Рабочее пространство</small>
-          <h1>Быстрая заявка</h1>
-        </div>
-      </div>
+      <Crumbs items={[{ label: "Быстрая заявка" }]} />
+      <PageHead title="Быстрая заявка" />
       {picked ? (
         <>
           <p>

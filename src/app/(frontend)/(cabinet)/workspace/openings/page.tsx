@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
 import { atLeast } from "@/access";
 import { parseClosedFragments } from "@/lib/closedFragments";
+import { CABINET } from "@/lib/cabinet";
 import { entityType } from "@/lib/entities";
 import { duty } from "../team";
-import { session } from "../../session";
+import { session } from "../../../session";
 import {
   createOpening,
   deleteOpening,
@@ -11,10 +12,10 @@ import {
   revokeGrant,
 } from "./actions";
 import s from "../workspace.module.css";
+import { Chips, Crumbs, PageHead, Tabs } from "../../_ui/parts";
 
 export const metadata = {
-  title: "Открытия · Маяк Междумирья",
-  robots: { index: false },
+  title: "Открытия · Выданные · Маяк Междумирья",
 };
 export const dynamic = "force-dynamic";
 
@@ -190,19 +191,18 @@ export default async function OpeningsPage({
 
   return (
     <main className={s.main}>
-      <div className={s.crumb}>
-        <a href="/profile">Мой кабинет</a>　/　
-        <a href="/workspace">Рабочее пространство</a>　/　Открытия
-      </div>
-      <header className={s.hero}>
-        <small>Архив Междумирья</small>
-        <h1>Открытия</h1>
-        <p>
-          Открытие — группа материалов мира: записи канона и закрытые фрагменты.
-          Выдайте его получателю одним действием. Открытия бессрочны и действуют,
-          пока выдачу не отзовут.
-        </p>
-      </header>
+      <Crumbs items={[{ label: "Открытия" }]} />
+      <PageHead
+        title="Открытия · Выданные"
+        lead="Открытие — группа материалов мира: записи канона и закрытые фрагменты. Выдайте его получателю одним действием. Открытия бессрочны и действуют, пока выдачу не отзовут."
+      />
+      <Tabs
+        label="Открытия"
+        items={[
+          { href: CABINET.received, label: "Полученные" },
+          { href: CABINET.openings, label: "Выданные", current: true },
+        ]}
+      />
 
       {typeof query.done === "string" &&
         messages[query.done as keyof typeof messages] && (
@@ -217,20 +217,6 @@ export default async function OpeningsPage({
           </p>
         )}
 
-      <div className={s.grid}>
-        <aside>
-          <small>Рабочее пространство</small>
-          <a href="/workspace">Мои миры</a>
-          <a href="/workspace/openings" aria-current="page">
-            Открытия
-          </a>
-          <a href="/workspace/openings/received">Мои открытия</a>
-          {atLeast(user, "curator") && (
-            <a href="/workspace/curator">Управление миром</a>
-          )}
-          <a href="/worlds">Каталог миров ↗</a>
-        </aside>
-        <div>
           {worlds.length === 0 && (
             <section className={s.panel}>
               <h2>Управляемых миров пока нет</h2>
@@ -238,25 +224,21 @@ export default async function OpeningsPage({
                 Открытия выдаёт команда мира: его Куратор или Мастер, а также
                 Администратор и Хранитель. Вам пока не назначен ни один мир.
               </p>
-              <a href="/workspace">Мои миры →</a>
+              <a href="/workspace">Мои миры</a>
             </section>
           )}
 
           {worlds.length > 1 && (
-            <nav className={s.chips} aria-label="Миры">
-              {worlds.map((w) => (
-                <a
-                  key={w.id}
-                  href={`/workspace/openings?world=${w.id}`}
-                  aria-current={selected?.id === w.id ? "page" : undefined}
-                >
-                  {w.name}
-                  <b>
-                    {openings.filter((o) => worldOf(o) === Number(w.id)).length}
-                  </b>
-                </a>
-              ))}
-            </nav>
+            <Chips
+              label="Миры"
+              items={worlds.map((w) => ({
+                href: `/workspace/openings?world=${w.id}`,
+                label: w.name,
+                count: openings.filter((o) => worldOf(o) === Number(w.id))
+                  .length,
+                current: selected?.id === w.id,
+              }))}
+            />
           )}
 
           {worlds.length > 0 && !selected && (
@@ -306,8 +288,6 @@ export default async function OpeningsPage({
               isAdmin={admin}
             />
           )}
-        </div>
-      </div>
     </main>
   );
 }
@@ -367,9 +347,9 @@ function WorldOpenings({
             Очередь заявок
           </a>
           <a href={`/worlds/${encodeURIComponent(slug)}?tab=encyclopedia`}>
-            Энциклопедия ↗
+            Энциклопедия
           </a>
-          {isAdmin && <a href={`/admin/collections/openings`}>Админка ↗</a>}
+          {isAdmin && <a href={`/admin/collections/openings`}>Админ-панель ↗</a>}
         </div>
 
         <details className={s.more}>

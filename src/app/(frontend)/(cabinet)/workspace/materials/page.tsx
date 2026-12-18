@@ -2,14 +2,17 @@ import { notFound, redirect } from "next/navigation";
 import { RichText } from "@payloadcms/richtext-lexical/react";
 import { atLeast } from "@/access";
 import { entityType, visibilityLabels } from "@/lib/entities";
+import { CABINET } from "@/lib/cabinet";
 import { mediaAlt, mediaUrl } from "@/lib/media";
-import { session } from "../../session";
+import { session } from "../../../session";
 import { Editor } from "./Editor";
 import { History } from "./History";
 import { SendButton } from "./SendButton";
 import { DeleteButton } from "./DeleteButton";
 import { canonChoices, labels, state, worldsFor, plain, path } from "./model";
 import s from "./desk.module.css";
+import c from "../../cabinet.module.css";
+import { Chips, Crumbs, PageHead, Tabs } from "../../_ui/parts";
 export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Мои материалы · Маяк Междумирья",
@@ -192,72 +195,79 @@ export default async function Materials({
   const notice = scoped.filter((e) => state(e) === "revision").length;
   return (
     <main className={s.main}>
-      <a href="/workspace">Мои миры</a>　/　<a href={keep()}>Мои материалы</a>
-      <div className={s.banner}>
-        <div>
-          <small>Рабочее пространство</small>
-          <h1>
-            {item
-              ? "Карточка материала"
-              : q.new
-                ? "Новая запись"
-                : "Мои материалы"}
-          </h1>
-        </div>
-        {!q.new && worlds.length > 0 && (
-          <div className={s.actions}>
-            <a
-              href={`/workspace/quick${worlds.length === 1 ? `?world=${worlds[0].id}` : ""}`}
-            >
-              ⚡ Быстрая заявка
-            </a>
-            <a
-              className={s.cta}
-              href={`${path}?new=${worlds.length === 1 ? worlds[0].id : "choose"}`}
-            >
-              ＋ Создать запись
-            </a>
-          </div>
-        )}
-      </div>
-      <div className={s.grid}>
-        <aside className={s.menu}>
-          {Object.entries({ all: "Все материалы", ...labels }).map(([k, v]) => (
-            <a
-              key={k}
-              href={keep({ tab: k, page: 0 })}
-              aria-current={!item && !q.new && tab === k ? "page" : undefined}
-            >
-              {v}
-              <span>
-                {k === "all"
-                  ? scoped.length
-                  : scoped.filter((e) => state(e) === k).length}
-              </span>
-            </a>
-          ))}
-          {worlds.length > 1 && (
+      <Crumbs
+        items={
+          item || q.new
+            ? [
+                { label: "Мои материалы", href: keep() },
+                { label: item ? "Карточка материала" : "Новая запись" },
+              ]
+            : [{ label: "Мои материалы" }]
+        }
+      />
+      <PageHead
+        title={
+          item
+            ? "Карточка материала"
+            : q.new
+              ? "Новая запись"
+              : "Мои материалы"
+        }
+        actions={
+          !q.new && worlds.length > 0 ? (
             <>
-              <small className={s.filterTitle}>Миры</small>
-              {worlds.map((w) => (
-                <a
-                  key={w.id}
-                  href={keep({ world: w.id, page: 0 })}
-                  aria-current={worldId === w.id ? "page" : undefined}
-                >
-                  {w.name}
-                  <span>
-                    {docs.filter((e) => worldOf(e) === w.id).length}
-                  </span>
-                </a>
-              ))}
+              <a
+                className={c.btnGhost}
+                href={`${CABINET.quick}${
+                  worlds.length === 1 ? `?world=${worlds[0].id}` : ""
+                }`}
+              >
+                ⚡ Быстрая заявка
+              </a>
+              <a
+                className={c.btn}
+                href={`${path}?new=${
+                  worlds.length === 1 ? worlds[0].id : "choose"
+                }`}
+              >
+                ＋ Создать запись
+              </a>
             </>
-          )}
-          <a href="/workspace/quick">⚡ Быстрая заявка</a>
-          <a href="/workspace">← Мои миры</a>
-          {atLeast(user, "curator") && <a href="/review">Очередь заявок ↗</a>}
-        </aside>
-        <div>
+          ) : undefined
+        }
+      />
+      <Tabs
+        label="Статусы материалов"
+        items={Object.entries({ all: "Все материалы", ...labels }).map(
+          ([k, v]) => ({
+            href: keep({ tab: k, page: 0 }),
+            label: `${v} (${
+              k === "all"
+                ? scoped.length
+                : scoped.filter((e) => state(e) === k).length
+            })`,
+            current: !item && !q.new && tab === k,
+          }),
+        )}
+      />
+      {worlds.length > 1 && (
+        <Chips
+          label="Миры"
+          items={[
+            {
+              href: keep({ world: "", page: 0 }),
+              label: "Все миры",
+              current: !worldId,
+            },
+            ...worlds.map((w) => ({
+              href: keep({ world: w.id, page: 0 }),
+              label: w.name,
+              count: docs.filter((e) => worldOf(e) === w.id).length,
+              current: worldId === w.id,
+            })),
+          ]}
+        />
+      )}
           {q.new === "choose" ? (
             <section className={s.card}>
               <h2>Выберите мир</h2>
@@ -359,7 +369,7 @@ export default async function Materials({
                       <a
                         href={`/worlds/${encodeURIComponent(world.slug)}/${encodeURIComponent(item.slug)}`}
                       >
-                        В энциклопедию ↗
+                        В энциклопедию
                       </a>
                     )}
                   </>
@@ -485,8 +495,6 @@ export default async function Materials({
               )}
             </>
           )}
-        </div>
-      </div>
     </main>
   );
 }

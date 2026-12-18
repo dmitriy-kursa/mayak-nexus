@@ -1,12 +1,13 @@
 import { redirect } from "next/navigation";
 import { atLeast } from "@/access";
-import { session } from "../session";
-import { Form } from "../Forms";
+import { session } from "../../session";
+import { Form } from "../../Forms";
 import { Avatar, PasswordForm } from "./Account";
-import s from "../archive.module.css";
+import { Crumbs, Tabs } from "../_ui/parts";
+import s from "../../archive.module.css";
 
 export const metadata = {
-  title: "Мой кабинет · Маяк Междумирья",
+  title: "Профиль · Маяк Междумирья",
   robots: { index: false },
 };
 
@@ -20,7 +21,7 @@ const roleLabels = {
 
 const sections = [
   ["overview", "Обзор"],
-  ["details", "Мой профиль"],
+  ["details", "Личные данные"],
   ["security", "Безопасность"],
 ] as const;
 
@@ -66,31 +67,6 @@ export default async function Profile({
           },
         })
       : { docs: [] };
-  const mine = docs.filter((w) => w.curators?.includes(id)).map((w) => w.id);
-  const pending =
-    active === "overview" &&
-    atLeast(user, "curator") &&
-    (atLeast(user, "admin") || mine.length)
-      ? (
-          await payload.find({
-            collection: "entities",
-            user,
-            overrideAccess: false,
-            draft: false,
-            where: {
-              and: [
-                { _status: { equals: "published" } },
-                { needsChanges: { equals: false } },
-                { stage: { in: ["draft", "approved"] } },
-                ...(atLeast(user, "admin") ? [] : [{ world: { in: mine } }]),
-              ],
-            },
-            limit: 1,
-            depth: 0,
-            select: { stage: true },
-          })
-        ).totalDocs
-      : 0;
   const initials =
     displayName
       .trim()
@@ -103,13 +79,11 @@ export default async function Profile({
 
   return (
     <main className={`${s.inner} ${s.cabinet}`}>
-      <p>
-        <a href="/">Главная</a>　/　Личный кабинет
-      </p>
+      <Crumbs items={[{ label: "Профиль" }]} />
       <header className={s.cabinetBanner}>
         <Avatar initials={initials} enabled={avatarEnabled} />
         <div>
-          <small>Личный кабинет</small>
+          <small>Профиль</small>
           <h1>{displayName}</h1>
           <span className={s.roleBadge} data-role={role}>
             {roleLabels[role] ?? "Роль не определена"}
@@ -123,17 +97,14 @@ export default async function Profile({
           </p>
         </div>
       </header>
-      <nav className={s.cabinetNav} aria-label="Разделы кабинета">
-        {sections.map(([key, title]) => (
-          <a
-            key={key}
-            href={`/profile?tab=${key}`}
-            aria-current={active === key ? "page" : undefined}
-          >
-            {title}
-          </a>
-        ))}
-      </nav>
+      <Tabs
+        label="Разделы профиля"
+        items={sections.map(([key, title]) => ({
+          href: `/profile?tab=${key}`,
+          label: title,
+          current: active === key,
+        }))}
+      />
       {active === "overview" && (
         <div className={s.cabinetGrid}>
           <section>
@@ -141,7 +112,7 @@ export default async function Profile({
             <p className={s.biography}>
               {bio || "Вы ещё не добавили описание."}
             </p>
-            <a href="/profile?tab=details">Редактировать профиль ↗</a>
+            <a href="/profile?tab=details">Редактировать профиль</a>
           </section>
           <section>
             <h2>Права доступа</h2>
@@ -151,26 +122,6 @@ export default async function Profile({
             {role === "lorekeeper" && (
               <p>Полномочия Хранителя действуют во всех мирах.</p>
             )}
-            {role === "admin" && (
-              <p>
-                <a href="/admin">Открыть панель управления ↗</a>
-              </p>
-            )}
-            {atLeast(user, "curator") && (
-              <p>
-                <a href="/review">
-                  Очередь заявок{pending ? ` · ${pending}` : ""} ↗
-                </a>
-              </p>
-            )}
-            {atLeast(user, "curator") && (
-              <p>
-                <a href="/workspace/curator">Управление миром ↗</a>
-              </p>
-            )}
-            <p>
-              <a href="/workspace/openings/received">Мои открытия ↗</a>
-            </p>
             <h3>Персональные назначения</h3>
             {docs.length ? (
               docs.map((world) => {
@@ -198,7 +149,7 @@ export default async function Profile({
             ) : (
               <p>Персональных назначений пока нет.</p>
             )}
-            <a href="/workspace">Мои миры ↗</a>
+            <a href="/workspace">Мои миры</a>
           </section>
         </div>
       )}
