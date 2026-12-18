@@ -1,0 +1,1057 @@
+diff --git a/src/app/(frontend)/(cabinet)/_ui/CabinetNav.tsx b/src/app/(frontend)/(cabinet)/_ui/CabinetNav.tsx
+index ffc7c91..d10ad3b 100644
+--- a/src/app/(frontend)/(cabinet)/_ui/CabinetNav.tsx
++++ b/src/app/(frontend)/(cabinet)/_ui/CabinetNav.tsx
+@@ -68,7 +68,12 @@ export function CabinetNav({
+           {
+             href: "/workspace/curator",
+             label: "Сводка миров",
+-            match: (p) => p.startsWith("/workspace/curator"),
++            match: (p) => p === "/workspace/curator",
++          },
++          {
++            href: "/workspace/curator/chronicle",
++            label: "Летопись",
++            match: (p) => p.startsWith("/workspace/curator/chronicle"),
+           },
+         ]
+       : [];
+diff --git a/src/app/(frontend)/(cabinet)/workspace/curator/chronicle/actions.ts b/src/app/(frontend)/(cabinet)/workspace/curator/chronicle/actions.ts
+new file mode 100644
+index 0000000..9586bad
+--- /dev/null
++++ b/src/app/(frontend)/(cabinet)/workspace/curator/chronicle/actions.ts
+@@ -0,0 +1,85 @@
++"use server";
++
++import { revalidatePath } from "next/cache";
++import { redirect } from "next/navigation";
++import { atLeast } from "@/access";
++import { session } from "../../../../session";
++
++const BACK = "/workspace/curator/chronicle";
++
++const back = (key: "done" | "error", value: string) => `${BACK}?${key}=${value}`;
++
++const text = (value: FormDataEntryValue | null, max: number) => {
++  const raw = typeof value === "string" ? value.trim() : "";
++  return raw ? raw.slice(0, max) : null;
++};
++
++/**
++ * Правка хронологии Куратором: внутримировая дата, эпоха, порядок и сама
++ * отметка «событие летописи». Права проверяет Payload (overrideAccess: false) —
++ * обновить можно только каноническое событие своего мира.
++ */
++export async function saveChronicleEntry(formData: FormData) {
++  const { payload, user } = await session();
++  if (!user) redirect(`/login?next=${BACK}`);
++  if (!atLeast(user, "curator")) redirect(back("error", "rights"));
++
++  const id = Number(formData.get("id"));
++  const stamp = String(formData.get("stamp") ?? "");
++  const era = text(formData.get("era"), 80);
++  const inWorldDate = text(formData.get("inWorldDate"), 160);
++  const rawOrder = String(formData.get("order") ?? "")
++    .trim()
++    .replace(",", ".");
++  const inWorldOrder = rawOrder === "" ? null : Number(rawOrder);
++  const inChronicle = formData.get("inChronicle") === "on";
++
++  if (!Number.isSafeInteger(id) || id <= 0 || !stamp)
++    redirect(back("error", "invalid"));
++  if (
++    inWorldOrder !== null &&
++    (!Number.isFinite(inWorldOrder) || Math.abs(inWorldOrder) > 1e9)
++  )
++    redirect(back("error", "invalid"));
++
++  let saved = true;
++  try {
++    const entity = await payload.findByID({
++      collection: "entities",
++      id,
++      user,
++      overrideAccess: false,
++      draft: false,
++      depth: 0,
++      select: { type: true, stage: true, updatedAt: true },
++    });
++    // Летопись собирается только из канонических событий; метка времени
++    // защищает от записи поверх чужой правки.
++    if (
++      !entity ||
++      entity.type !== "event" ||
++      entity.stage !== "canon" ||
++      entity.updatedAt !== stamp
++    )
++      throw new Error("stale");
++
++    await payload.update({
++      collection: "entities",
++      id,
++      user,
++      overrideAccess: false,
++      draft: false,
++      overrideLock: false,
++      depth: 0,
++      context: { chronicleStamp: stamp },
++      data: { era, inWorldDate, inWorldOrder, inChronicle },
++    });
++  } catch {
++    saved = false;
++  }
++
++  revalidatePath(BACK);
++  revalidatePath("/workspace/curator");
++  revalidatePath("/worlds");
++  redirect(saved ? back("done", "saved") : back("error", "denied"));
++}
+diff --git a/src/app/(frontend)/(cabinet)/workspace/curator/chronicle/chronicle.module.css b/src/app/(frontend)/(cabinet)/workspace/curator/chronicle/chronicle.module.css
+new file mode 100644
+index 0000000..4922829
+--- /dev/null
++++ b/src/app/(frontend)/(cabinet)/workspace/curator/chronicle/chronicle.module.css
+@@ -0,0 +1,117 @@
++.main {
++  display: grid;
++  gap: 18px;
++}
++.panel {
++  padding: clamp(18px, 2.4vw, 28px);
++  background: #151a20;
++  border: 1px solid var(--b);
++  border-radius: 6px;
++}
++.panel h2 {
++  margin: 6px 0 10px;
++  font-size: clamp(24px, 2.2vw, 32px);
++}
++.panel > small {
++  color: var(--g);
++  font-size: 11px;
++  letter-spacing: 0.115em;
++  text-transform: uppercase;
++}
++.lead {
++  max-width: 74ch;
++  margin: 0;
++  color: #9aa4b2;
++  font-size: 14px;
++}
++.counters {
++  display: flex;
++  flex-wrap: wrap;
++  gap: 8px 18px;
++  color: #abb6c4;
++  font-size: 14px;
++}
++.counters b {
++  color: var(--g);
++}
++.row {
++  display: grid;
++  gap: 10px;
++  padding: 16px 0;
++  border-top: 1px solid var(--b);
++}
++.rowHead {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: baseline;
++  gap: 4px 12px;
++}
++.rowHead a {
++  color: #f2e8d9;
++  font-size: 16px;
++}
++.rowHead small {
++  color: #8590a0;
++  font-size: 12px;
++}
++.rowHead em {
++  color: var(--g);
++  font-size: 11px;
++  font-style: normal;
++  letter-spacing: 0.115em;
++  text-transform: uppercase;
++}
++.form {
++  display: grid;
++  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
++  gap: 10px 14px;
++  align-items: end;
++}
++.form label {
++  display: grid;
++  gap: 5px;
++  color: #abb6c4;
++  font-size: 13px;
++}
++.form input[type="text"],
++.form input[type="number"] {
++  width: 100%;
++  padding: 9px 10px;
++  color: #e2e6ec;
++  background: #0b1017;
++  border: 1px solid var(--b);
++  border-radius: 4px;
++  font: inherit;
++  font-size: 14px;
++}
++.form .check {
++  display: flex;
++  align-items: center;
++  gap: 8px;
++  min-height: 40px;
++  color: #e2e6ec;
++  font-size: 14px;
++  cursor: pointer;
++}
++.form .check input {
++  width: 18px;
++  height: 18px;
++  margin: 0;
++  accent-color: var(--g);
++}
++.form .save {
++  justify-self: start;
++  padding: 10px 16px;
++  color: #151a20;
++  background: var(--g);
++  border: 0;
++  border-radius: 4px;
++  font: inherit;
++  font-weight: 600;
++  cursor: pointer;
++}
++.note {
++  margin: 0;
++  color: #8590a0;
++  font-size: 13px;
++}
+diff --git a/src/app/(frontend)/(cabinet)/workspace/curator/chronicle/page.tsx b/src/app/(frontend)/(cabinet)/workspace/curator/chronicle/page.tsx
+new file mode 100644
+index 0000000..0894abd
+--- /dev/null
++++ b/src/app/(frontend)/(cabinet)/workspace/curator/chronicle/page.tsx
+@@ -0,0 +1,241 @@
++import { notFound, redirect } from "next/navigation";
++import type { Where } from "payload";
++import { atLeast } from "@/access";
++import { chronicleHint, formatGameDate, orderChronicle } from "@/lib/chronicle";
++import { session } from "../../../../session";
++import { Crumbs, PageHead } from "../../../_ui/parts";
++import { saveChronicleEntry } from "./actions";
++import c from "./chronicle.module.css";
++
++export const metadata = {
++  title: "Летопись · Управление миром · Маяк Междумирья",
++  robots: { index: false },
++};
++export const dynamic = "force-dynamic";
++
++const messages = {
++  saved: "Событие летописи сохранено.",
++} as const;
++
++const errors = {
++  rights: "Для этого действия нужны права Куратора мира.",
++  invalid:
++    "Проверьте поля: порядок — число в разумных пределах, эпоха и дата — до 160 знаков.",
++  denied:
++    "Изменения не применены: событие вне ваших миров, ещё не в каноне или уже изменено.",
++} as const;
++
++const worldIdOf = (value: unknown) =>
++  typeof value === "object" && value
++    ? Number((value as { id?: unknown }).id)
++    : Number(value);
++
++export default async function CuratorChronicle({
++  searchParams,
++}: {
++  searchParams: Promise<{ done?: string; error?: string }>;
++}) {
++  const query = await searchParams;
++  const { payload, user } = await session();
++  if (!user) redirect("/login?next=/workspace/curator/chronicle");
++  if (!atLeast(user, "curator")) notFound();
++
++  const admin = atLeast(user, "admin");
++  const scope = admin
++    ? {}
++    : { where: { curators: { in: [user.id] } } as Where };
++
++  const worlds = await payload.find({
++    collection: "worlds",
++    user,
++    overrideAccess: false,
++    draft: false,
++    depth: 0,
++    pagination: false,
++    limit: 0,
++    sort: "name",
++    select: { name: true, slug: true },
++    ...scope,
++  });
++  const ids = worlds.docs.map((world) => world.id);
++
++  // Летопись мира — только канонические события. Заявки, ещё не ставшие
++  // каноном, в хронологию не попадают: их даты правятся после канонизации.
++  const rows = ids.length
++    ? (
++        await payload.find({
++          collection: "entities",
++          user,
++          overrideAccess: false,
++          draft: false,
++          depth: 0,
++          pagination: false,
++          limit: 0,
++          sort: "name",
++          where: {
++            and: [
++              { _status: { equals: "published" } },
++              { stage: { equals: "canon" } },
++              { type: { equals: "event" } },
++              { world: { in: ids } },
++            ],
++          },
++          select: {
++            name: true,
++            slug: true,
++            era: true,
++            inWorldDate: true,
++            inWorldOrder: true,
++            inChronicle: true,
++            gameDate: true,
++            world: true,
++            updatedAt: true,
++          },
++        })
++      ).docs
++    : [];
++
++  return (
++    <main className={c.main}>
++      <Crumbs
++        items={[
++          { label: "Сводка миров", href: "/workspace/curator" },
++          { label: "Летопись" },
++        ]}
++      />
++      <PageHead
++        kicker="Управление миром"
++        title="Летопись миров"
++        lead="Хронология каждого мира строится по его собственному календарю. Отметьте значимые последствия игр и задайте им внутримировую дату — они встанут в летопись по порядку."
++      />
++
++      {typeof query.done === "string" &&
++        messages[query.done as keyof typeof messages] && (
++          <p role="status">{messages[query.done as keyof typeof messages]}</p>
++        )}
++      {typeof query.error === "string" &&
++        errors[query.error as keyof typeof errors] && (
++          <p role="alert">{errors[query.error as keyof typeof errors]}</p>
++        )}
++
++      <section className={c.panel}>
++        <small>Как устроена летопись</small>
++        <h2>События, а не отчёты о сессиях</h2>
++        <p className={c.lead}>{chronicleHint}</p>
++        <p className={c.note}>
++          Событие без числа идёт в конец летописи; при равных датах порядок решает
++          дата игры. Эпоха показывается подписью к дате.
++        </p>
++      </section>
++
++      {!worlds.docs.length && (
++        <section className={c.panel}>
++          <p className={c.lead}>
++            У вас пока нет миров, где вы Куратор. Летопись правят Куратор мира,
++            Администратор и Хранитель.
++          </p>
++        </section>
++      )}
++
++      {worlds.docs.map((world) => {
++        const list = rows.filter((row) => worldIdOf(row.world) === world.id);
++        const listed = orderChronicle(
++          list.filter((row) => row.inChronicle === true),
++        );
++        const rest = list.filter((row) => row.inChronicle !== true);
++        const base = `/worlds/${encodeURIComponent(world.slug)}`;
++
++        return (
++          <section className={c.panel} key={world.id} id={`world-${world.id}`}>
++            <small>Летопись мира</small>
++            <h2>{world.name}</h2>
++            <p className={c.counters}>
++              <span>
++                В летописи: <b>{listed.length}</b>
++              </span>
++              <span>
++                Вне летописи: <b>{rest.length}</b>
++              </span>
++              <a href={`${base}?tab=chronicle`}>Открыть летопись ↗</a>
++            </p>
++
++            {!list.length && (
++              <p className={c.note}>
++                В этом мире пока нет событий в каноне. Летопись собирается из
++                записей типа «Событие», прошедших канонизацию.
++              </p>
++            )}
++
++            {[...listed, ...rest].map((row) => (
++              <article className={c.row} key={row.id}>
++                <div className={c.rowHead}>
++                  {row.slug ? (
++                    <a href={`${base}/${encodeURIComponent(row.slug)}`}>
++                      {row.name}
++                    </a>
++                  ) : (
++                    <span>{row.name}</span>
++                  )}
++                  <small>
++                    {row.inWorldDate || "внутримировая дата не указана"} · игра:{" "}
++                    {formatGameDate(row.gameDate) ?? "—"}
++                  </small>
++                  {row.inChronicle === true && <em>в летописи</em>}
++                </div>
++
++                <form action={saveChronicleEntry} className={c.form}>
++                  <input type="hidden" name="id" value={row.id} />
++                  <input type="hidden" name="stamp" value={row.updatedAt} />
++
++                  <label>
++                    Внутримировая дата
++                    <input
++                      type="text"
++                      name="inWorldDate"
++                      maxLength={160}
++                      defaultValue={row.inWorldDate ?? ""}
++                      placeholder="61 год после прибытия «Зенита»"
++                    />
++                  </label>
++
++                  <label>
++                    Эпоха
++                    <input
++                      type="text"
++                      name="era"
++                      maxLength={80}
++                      defaultValue={row.era ?? ""}
++                      placeholder="Эпоха Зодчих"
++                    />
++                  </label>
++
++                  <label>
++                    Порядок (число)
++                    <input
++                      type="number"
++                      name="order"
++                      step="any"
++                      defaultValue={row.inWorldOrder ?? ""}
++                      placeholder="61"
++                    />
++                  </label>
++
++                  <label className={c.check}>
++                    <input
++                      type="checkbox"
++                      name="inChronicle"
++                      defaultChecked={row.inChronicle === true}
++                    />
++                    Событие летописи
++                  </label>
++
++                  <button className={c.save}>Сохранить</button>
++                </form>
++              </article>
++            ))}
++          </section>
++        );
++      })}
++    </main>
++  );
++}
+diff --git a/src/app/(frontend)/worlds/[slug]/Chronicle.tsx b/src/app/(frontend)/worlds/[slug]/Chronicle.tsx
+new file mode 100644
+index 0000000..3e73f1a
+--- /dev/null
++++ b/src/app/(frontend)/worlds/[slug]/Chronicle.tsx
+@@ -0,0 +1,85 @@
++import type { Payload } from 'payload'
++import type { User } from '@/payload-types'
++import { visibilityLabels } from '@/lib/entities'
++import { chronicleEmpty, chronicleHint, chronicleSelect, formatGameDate, orderChronicle } from '@/lib/chronicle'
++import styles from '../worlds.module.css'
++
++/**
++ * Летопись мира: канонические события по местному календарю.
++ * Права на каждое событие проверяет Payload (overrideAccess: false) — закрытые
++ * записи не показываются вовсе, пока не выдано соответствующее Открытие.
++ */
++export async function Chronicle({
++  payload,
++  user,
++  worldId,
++  worldSlug,
++}: {
++  payload: Payload
++  user: User | null
++  worldId: number
++  worldSlug: string
++}) {
++  const result = await payload.find({
++    collection: 'entities',
++    user: user ?? undefined,
++    overrideAccess: false,
++    draft: false,
++    depth: 0,
++    pagination: false,
++    limit: 0,
++    where: {
++      and: [
++        { world: { equals: worldId } },
++        { type: { equals: 'event' } },
++        { stage: { equals: 'canon' } },
++        { _status: { equals: 'published' } },
++        { inChronicle: { equals: true } },
++      ],
++    },
++    select: chronicleSelect,
++  })
++
++  const events = orderChronicle(result.docs)
++  const base = `/worlds/${encodeURIComponent(worldSlug)}`
++
++  return (
++    <div className={styles.chronicle}>
++      <p className={styles.chronicleLead}>{chronicleHint}</p>
++
++      {events.length === 0 ? (
++        <p className={styles.empty}>{chronicleEmpty}</p>
++      ) : (
++        <ol className={styles.timeline}>
++          {events.map((event) => {
++            const played = formatGameDate(event.gameDate)
++            const href = event.slug
++              ? `${base}/${encodeURIComponent(event.slug)}`
++              : null
++            return (
++              <li className={styles.entry} key={event.id}>
++                <div className={styles.entryDate}>
++                  <span>{event.inWorldDate || 'Дата не указана'}</span>
++                  {event.era && <small>{event.era}</small>}
++                </div>
++                <div className={styles.entryBody}>
++                  {event.code && <span className={styles.code}>{event.code}</span>}
++                  <h2>{href ? <a href={href}>{event.name}</a> : event.name}</h2>
++                  {event.summary && <p>{event.summary}</p>}
++                  <div className={styles.entryMeta}>
++                    {played ? <span>Игра: {played}</span> : <span>Дата игры не указана</span>}
++                    {event.visibility && (
++                      <span className={styles.access} data-access={event.visibility}>
++                        {visibilityLabels[event.visibility]}
++                      </span>
++                    )}
++                  </div>
++                </div>
++              </li>
++            )
++          })}
++        </ol>
++      )}
++    </div>
++  )
++}
+diff --git a/src/app/(frontend)/worlds/[slug]/[entitySlug]/page.tsx b/src/app/(frontend)/worlds/[slug]/[entitySlug]/page.tsx
+index f0dd542..125810d 100644
+--- a/src/app/(frontend)/worlds/[slug]/[entitySlug]/page.tsx
++++ b/src/app/(frontend)/worlds/[slug]/[entitySlug]/page.tsx
+@@ -165,6 +165,16 @@ export default async function EntityPage({
+             )}
+           </div>
+           {entity.summary && <p>{entity.summary}</p>}
++          {entity.type === "event" &&
++            (entity.era || entity.inWorldDate || entity.inChronicle) && (
++              <p className={styles.chronicleStamp}>
++                {entity.era && <span>{entity.era}</span>}
++                {entity.inWorldDate && <span>{entity.inWorldDate}</span>}
++                {entity.inChronicle && (
++                  <a href={`${base}?tab=chronicle`}>В летописи мира →</a>
++                )}
++              </p>
++            )}
+           {entity.tags?.length ? (
+             <div className={styles.tags}>
+               {entity.tags.map((tag) => (
+diff --git a/src/app/(frontend)/worlds/[slug]/page.tsx b/src/app/(frontend)/worlds/[slug]/page.tsx
+index cf6fa7b..10d4e43 100644
+--- a/src/app/(frontend)/worlds/[slug]/page.tsx
++++ b/src/app/(frontend)/worlds/[slug]/page.tsx
+@@ -8,6 +8,7 @@ import { fragmentsSource, openedKeysFor, openedMaterials } from '@/lib/openings'
+ import { session } from '../../session'
+ import { WorldDescription } from '../WorldDescription'
+ import { Encyclopedia } from './Encyclopedia'
++import { Chronicle } from './Chronicle'
+ import styles from '../worlds.module.css'
+ 
+ export const metadata = { title: 'Мир архива · Маяк Междумирья' }
+@@ -80,12 +81,41 @@ export default async function WorldPage({
+   })
+   if (!world) notFound()
+ 
+-  const tab = query.tab === 'encyclopedia' ? 'encyclopedia' : 'overview'
+-  const type = entityTypes.some((item) => item.value === query.type) ? query.type! : ''
++  const tab =
++    query.tab === 'encyclopedia'
++      ? 'encyclopedia'
++      : query.tab === 'chronicle'
++        ? 'chronicle'
++        : 'overview'
++  const type =
++    tab === 'encyclopedia' && entityTypes.some((item) => item.value === query.type)
++      ? query.type!
++      : ''
+   const q = typeof query.q === 'string' ? query.q.trim().slice(0, 100) : ''
+   const page =
+     typeof query.page === 'string' && /^[1-9]\d{0,3}$/.test(query.page) ? Number(query.page) : 1
+ 
++  // Пустой раздел не показываем: вкладка «Летопись» появляется, когда в мире есть
++  // хотя бы одно доступное событие летописи.
++  const showChronicle =
++    tab === 'chronicle' ||
++    (
++      await payload.count({
++        collection: 'entities',
++        user: user ?? undefined,
++        overrideAccess: false,
++        where: {
++          and: [
++            { world: { equals: world.id } },
++            { type: { equals: 'event' } },
++            { stage: { equals: 'canon' } },
++            { _status: { equals: 'published' } },
++            { inChronicle: { equals: true } },
++          ],
++        },
++      })
++    ).totalDocs > 0
++
+   const staff = atLeast(user, 'admin')
+   const cover = mediaUrl(world.cover)
+   const base = `/worlds/${encodeURIComponent(slug)}`
+@@ -151,6 +181,14 @@ export default async function WorldPage({
+             {item.label}
+           </a>
+         ))}
++        {showChronicle && (
++          <a
++            href={base + '?tab=chronicle'}
++            aria-current={tab === 'chronicle' ? 'page' : undefined}
++          >
++            Летопись
++          </a>
++        )}
+       </nav>
+ 
+       {tab === 'overview' ? (
+@@ -177,7 +215,7 @@ export default async function WorldPage({
+             </a>
+           </section>
+         </div>
+-      ) : (
++      ) : tab === 'encyclopedia' ? (
+         <Encyclopedia
+           payload={payload}
+           user={user}
+@@ -185,6 +223,13 @@ export default async function WorldPage({
+           worldSlug={slug}
+           query={{ type, q, page }}
+         />
++      ) : (
++        <Chronicle
++          payload={payload}
++          user={user}
++          worldId={world.id}
++          worldSlug={slug}
++        />
+       )}
+     </main>
+   )
+diff --git a/src/app/(frontend)/worlds/worlds.module.css b/src/app/(frontend)/worlds/worlds.module.css
+index 1e0e100..603191f 100644
+--- a/src/app/(frontend)/worlds/worlds.module.css
++++ b/src/app/(frontend)/worlds/worlds.module.css
+@@ -566,3 +566,95 @@
+   border-color: #5a3f6e;
+   color: #c9a0e8;
+ }
++
++
++/* v0.5.0 — летопись мира: события по календарю самого мира. */
++.chronicle {
++  display: grid;
++  gap: 18px;
++}
++.chronicleLead {
++  max-width: 72ch;
++  margin: 0;
++  color: #9aa4b2;
++  font-size: 14px;
++}
++.timeline {
++  margin: 0;
++  padding: 0 0 0 22px;
++  list-style: none;
++  border-left: 1px solid var(--b);
++}
++.entry {
++  position: relative;
++  display: grid;
++  grid-template-columns: minmax(150px, 230px) 1fr;
++  gap: 6px 22px;
++  padding: 18px 0;
++  border-bottom: 1px solid var(--b);
++}
++.entry::before {
++  position: absolute;
++  top: 26px;
++  left: -26px;
++  width: 7px;
++  height: 7px;
++  border-radius: 50%;
++  background: var(--g);
++  content: "";
++}
++.entryDate {
++  display: grid;
++  gap: 4px;
++  align-content: start;
++  color: var(--g);
++  font-size: 13px;
++  letter-spacing: 0.06em;
++  text-transform: uppercase;
++}
++.entryDate small {
++  color: #8590a0;
++  font-size: 11px;
++  letter-spacing: 0.115em;
++}
++.entryBody {
++  display: grid;
++  gap: 6px;
++  justify-items: start;
++}
++.entryBody h2 {
++  margin: 0;
++  font-size: clamp(20px, 1.6vw, 26px);
++}
++.entryBody h2 a {
++  color: inherit;
++}
++.entryBody p {
++  max-width: 72ch;
++  margin: 0;
++}
++.entryMeta {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  gap: 8px;
++  color: #8590a0;
++  font-size: 12px;
++}
++.chronicleStamp {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  gap: 6px 14px;
++  margin: 14px 0 0;
++  color: var(--g);
++  font-size: 13px;
++}
++.chronicleStamp a {
++  color: #f2e8d9;
++}
++@media (max-width: 760px) {
++  .entry {
++    grid-template-columns: 1fr;
++  }
++}
+diff --git a/src/collections/Entities.ts b/src/collections/Entities.ts
+index e4db7a9..a7f91b2 100644
+--- a/src/collections/Entities.ts
++++ b/src/collections/Entities.ts
+@@ -102,7 +102,10 @@ export const Entities: CollectionConfig = {
+         const privateCopy =
+           old?._status === "draft" || old?.needsChanges === true;
+         const personal = data._status === "draft";
+-        const stamp = req.context.queueStamp || req.context.writerStamp;
++        const stamp =
++          req.context.queueStamp ||
++          req.context.writerStamp ||
++          req.context.chronicleStamp;
+         if (stamp && old?.updatedAt !== stamp) return deny();
+         if (req.context.writerStamp && (!privateCopy || !mine)) return deny();
+         if (!owner && (privateCopy || personal) && !mine) return deny();
+@@ -276,6 +279,50 @@ export const Entities: CollectionConfig = {
+         date: { pickerAppearance: "dayOnly", displayFormat: "dd.MM.yyyy" },
+       },
+     },
++    // v0.5.0 — летопись мира. Событие попадает в хронологию не само по себе:
++    // его отмечает Куратор, а порядок задаёт календарь самого мира.
++    {
++      name: "inChronicle",
++      type: "checkbox",
++      label: "Событие летописи",
++      defaultValue: false,
++      index: true,
++      admin: {
++        position: "sidebar",
++        description:
++          "Отметьте, если последствия игры входят в летопись мира. В летопись попадают значимые события, а не каждая сессия.",
++      },
++    },
++    {
++      name: "era",
++      type: "text",
++      label: "Эпоха",
++      admin: {
++        position: "sidebar",
++        description: "Необязательно. Например: «Эпоха Зодчих».",
++      },
++    },
++    {
++      name: "inWorldDate",
++      type: "text",
++      label: "Внутримировая дата",
++      admin: {
++        position: "sidebar",
++        description:
++          "Как событие датируется по календарю мира: например, «61 год после прибытия «Зенита»». Показывается в летописи вместо даты игры.",
++      },
++    },
++    {
++      name: "inWorldOrder",
++      type: "number",
++      label: "Порядок в летописи",
++      index: true,
++      admin: {
++        position: "sidebar",
++        description:
++          "Число для сортировки летописи — обычно год по календарю мира (можно дробное: 61.5). При равенстве порядок решает дата игры; события без числа идут в конце.",
++      },
++    },
+     {
+       name: "affectsWorlds",
+       type: "checkbox",
+diff --git a/src/lib/cabinet.ts b/src/lib/cabinet.ts
+index 75f4122..1bb788b 100644
+--- a/src/lib/cabinet.ts
++++ b/src/lib/cabinet.ts
+@@ -7,6 +7,7 @@ export const CABINET = {
+   received: "/workspace/openings/received",
+   queue: "/review",
+   summary: "/workspace/curator",
++  chronicle: "/workspace/curator/chronicle",
+   catalog: "/worlds",
+   admin: "/admin",
+   profile: "/profile",
+@@ -21,6 +22,7 @@ export const TITLES = {
+   issued: "Открытия · Выданные",
+   queue: "Очередь заявок",
+   summary: "Сводка миров",
++  chronicle: "Летопись миров",
+   team: "Команда мира",
+   catalog: "Каталог миров",
+   admin: "Админ-панель",
+diff --git a/src/lib/chronicle.ts b/src/lib/chronicle.ts
+new file mode 100644
+index 0000000..9653ec9
+--- /dev/null
++++ b/src/lib/chronicle.ts
+@@ -0,0 +1,80 @@
++import type { Entity } from "@/payload-types";
++
++/**
++ * Летопись мира — последовательность канонических событий по календарю самого мира.
++ *
++ * Миры живут по разным календарям, поэтому единой даты для сортировки нет:
++ * внутримировая дата хранится текстом — так, как её называет Куратор
++ * («61 год после прибытия «Зенита»»), — а порядок задаёт число `inWorldOrder`
++ * (обычно год по календарю мира). Дата игры за столом — запасной ключ: она решает,
++ * что раньше, если внутримировые даты совпали или не проставлены.
++ *
++ * В летопись попадают не сессии, а значимые последствия игр: событие отмечает
++ * Куратор мира (`inChronicle`).
++ */
++export const chronicleHint =
++  "В летопись попадают канонические события мира — значимые последствия игр, а не каждая сессия. Порядок задаёт внутримировая дата, дата игры — запасной ключ.";
++
++export const chronicleEmpty =
++  "В летописи этого мира пока нет доступных вам событий.";
++
++/** Поля события, которых достаточно для летописи и её редактора у Куратора. */
++export const chronicleSelect = {
++  name: true,
++  slug: true,
++  summary: true,
++  era: true,
++  inWorldDate: true,
++  inWorldOrder: true,
++  inChronicle: true,
++  gameDate: true,
++  visibility: true,
++  code: true,
++} as const;
++
++type Ordered = Pick<Entity, "id" | "inWorldOrder" | "gameDate">;
++
++const orderOf = (row: Ordered): number | null =>
++  typeof row.inWorldOrder === "number" && Number.isFinite(row.inWorldOrder)
++    ? row.inWorldOrder
++    : null;
++
++const timeOf = (row: Ordered): number | null => {
++  const time = row.gameDate ? Date.parse(row.gameDate) : NaN;
++  return Number.isFinite(time) ? time : null;
++};
++
++/**
++ * Порядок летописи: сначала события с числовым порядком (по возрастанию),
++ * затем — по дате игры, затем — по номеру записи. События без порядка
++ * оказываются в конце, а не в начале.
++ */
++export function orderChronicle<T extends Ordered>(rows: readonly T[]): T[] {
++  return [...rows].sort((a, b) => {
++    const ao = orderOf(a);
++    const bo = orderOf(b);
++    if (ao !== null || bo !== null) {
++      if (ao === null) return 1;
++      if (bo === null) return -1;
++      if (ao !== bo) return ao - bo;
++    }
++    const at = timeOf(a);
++    const bt = timeOf(b);
++    if (at !== null || bt !== null) {
++      if (at === null) return 1;
++      if (bt === null) return -1;
++      if (at !== bt) return at - bt;
++    }
++    return a.id - b.id;
++  });
++}
++
++/** Дата игры за столом в виде ДД.ММ.ГГГГ (полночь picker-а хранится в UTC). */
++export function formatGameDate(value: string | null | undefined): string | null {
++  if (!value) return null;
++  const date = new Date(value);
++  if (Number.isNaN(date.getTime())) return null;
++  const day = String(date.getUTCDate()).padStart(2, "0");
++  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
++  return `${day}.${month}.${date.getUTCFullYear()}`;
++}
+diff --git a/src/migrations/20261218_120000_v0_5_0_chronicle.ts b/src/migrations/20261218_120000_v0_5_0_chronicle.ts
+new file mode 100644
+index 0000000..57a6163
+--- /dev/null
++++ b/src/migrations/20261218_120000_v0_5_0_chronicle.ts
+@@ -0,0 +1,33 @@
++import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres'
++
++export async function up({ db }: MigrateUpArgs): Promise<void> {
++  await db.execute(sql`
++   ALTER TABLE "entities" ADD COLUMN "in_chronicle" boolean DEFAULT false;
++  ALTER TABLE "entities" ADD COLUMN "era" varchar;
++  ALTER TABLE "entities" ADD COLUMN "in_world_date" varchar;
++  ALTER TABLE "entities" ADD COLUMN "in_world_order" numeric;
++  ALTER TABLE "_entities_v" ADD COLUMN "version_in_chronicle" boolean DEFAULT false;
++  ALTER TABLE "_entities_v" ADD COLUMN "version_era" varchar;
++  ALTER TABLE "_entities_v" ADD COLUMN "version_in_world_date" varchar;
++  ALTER TABLE "_entities_v" ADD COLUMN "version_in_world_order" numeric;
++  CREATE INDEX "entities_in_chronicle_idx" ON "entities" USING btree ("in_chronicle");
++  CREATE INDEX "entities_in_world_order_idx" ON "entities" USING btree ("in_world_order");
++  CREATE INDEX "_entities_v_version_version_in_chronicle_idx" ON "_entities_v" USING btree ("version_in_chronicle");
++  CREATE INDEX "_entities_v_version_version_in_world_order_idx" ON "_entities_v" USING btree ("version_in_world_order");`)
++}
++
++export async function down({ db }: MigrateDownArgs): Promise<void> {
++  await db.execute(sql`
++   DROP INDEX "entities_in_chronicle_idx";
++  DROP INDEX "entities_in_world_order_idx";
++  DROP INDEX "_entities_v_version_version_in_chronicle_idx";
++  DROP INDEX "_entities_v_version_version_in_world_order_idx";
++  ALTER TABLE "entities" DROP COLUMN "in_chronicle";
++  ALTER TABLE "entities" DROP COLUMN "era";
++  ALTER TABLE "entities" DROP COLUMN "in_world_date";
++  ALTER TABLE "entities" DROP COLUMN "in_world_order";
++  ALTER TABLE "_entities_v" DROP COLUMN "version_in_chronicle";
++  ALTER TABLE "_entities_v" DROP COLUMN "version_era";
++  ALTER TABLE "_entities_v" DROP COLUMN "version_in_world_date";
++  ALTER TABLE "_entities_v" DROP COLUMN "version_in_world_order";`)
++}
+diff --git a/src/migrations/index.ts b/src/migrations/index.ts
+index 3c796a5..f916559 100644
+--- a/src/migrations/index.ts
++++ b/src/migrations/index.ts
+@@ -6,6 +6,7 @@ import * as migration_20261215_230000_secure_media from './20261215_230000_secur
+ import * as migration_20261216_093544_media_entity_link from './20261216_093544_media_entity_link';
+ import * as migration_20261216_175557_quick_report from './20261216_175557_quick_report';
+ import * as migration_20261217_141219_v0_4_0_openings from './20261217_141219_v0_4_0_openings';
++import * as migration_20261218_120000_v0_5_0_chronicle from './20261218_120000_v0_5_0_chronicle';
+ 
+ export const migrations = [
+   {
+@@ -48,4 +49,9 @@ export const migrations = [
+     down: migration_20261217_141219_v0_4_0_openings.down,
+     name: '20261217_141219_v0_4_0_openings'
+   },
++  {
++    up: migration_20261218_120000_v0_5_0_chronicle.up,
++    down: migration_20261218_120000_v0_5_0_chronicle.down,
++    name: '20261218_120000_v0_5_0_chronicle'
++  },
+ ];
+diff --git a/src/payload-types.ts b/src/payload-types.ts
+index 6dbbeb2..0789614 100644
+--- a/src/payload-types.ts
++++ b/src/payload-types.ts
+@@ -351,6 +351,22 @@ export interface Entity {
+    * Когда партия состоялась за столом. Не путать с датой событий внутри мира.
+    */
+   gameDate?: string | null;
++  /**
++   * Отметьте, если последствия игры входят в летопись мира. В летопись попадают значимые события, а не каждая сессия.
++   */
++  inChronicle?: boolean | null;
++  /**
++   * Необязательно. Например: «Эпоха Зодчих».
++   */
++  era?: string | null;
++  /**
++   * Как событие датируется по календарю мира: например, «61 год после прибытия «Зенита»». Показывается в летописи вместо даты игры.
++   */
++  inWorldDate?: string | null;
++  /**
++   * Число для сортировки летописи — обычно год по календарю мира (можно дробное: 61.5). При равенстве порядок решает дата игры; события без числа идут в конце.
++   */
++  inWorldOrder?: number | null;
+   /**
+    * Отметьте, если последствия выходят за пределы этого мира и требуют согласования с другими Кураторами.
+    */
+@@ -679,6 +695,10 @@ export interface EntitiesSelect<T extends boolean = true> {
+   author?: T;
+   code?: T;
+   gameDate?: T;
++  inChronicle?: T;
++  era?: T;
++  inWorldDate?: T;
++  inWorldOrder?: T;
+   affectsWorlds?: T;
+   summary?: T;
+   body?: T;

@@ -8,6 +8,7 @@ import { fragmentsSource, openedKeysFor, openedMaterials } from '@/lib/openings'
 import { session } from '../../session'
 import { WorldDescription } from '../WorldDescription'
 import { Encyclopedia } from './Encyclopedia'
+import { Chronicle } from './Chronicle'
 import styles from '../worlds.module.css'
 
 export const metadata = { title: 'Мир архива · Маяк Междумирья' }
@@ -80,11 +81,40 @@ export default async function WorldPage({
   })
   if (!world) notFound()
 
-  const tab = query.tab === 'encyclopedia' ? 'encyclopedia' : 'overview'
-  const type = entityTypes.some((item) => item.value === query.type) ? query.type! : ''
+  const tab =
+    query.tab === 'encyclopedia'
+      ? 'encyclopedia'
+      : query.tab === 'chronicle'
+        ? 'chronicle'
+        : 'overview'
+  const type =
+    tab === 'encyclopedia' && entityTypes.some((item) => item.value === query.type)
+      ? query.type!
+      : ''
   const q = typeof query.q === 'string' ? query.q.trim().slice(0, 100) : ''
   const page =
     typeof query.page === 'string' && /^[1-9]\d{0,3}$/.test(query.page) ? Number(query.page) : 1
+
+  // Пустой раздел не показываем: вкладка «Летопись» появляется, когда в мире есть
+  // хотя бы одно доступное событие летописи.
+  const showChronicle =
+    tab === 'chronicle' ||
+    (
+      await payload.count({
+        collection: 'entities',
+        user: user ?? undefined,
+        overrideAccess: false,
+        where: {
+          and: [
+            { world: { equals: world.id } },
+            { type: { equals: 'event' } },
+            { stage: { equals: 'canon' } },
+            { _status: { equals: 'published' } },
+            { inChronicle: { equals: true } },
+          ],
+        },
+      })
+    ).totalDocs > 0
 
   const staff = atLeast(user, 'admin')
   const cover = mediaUrl(world.cover)
@@ -151,6 +181,14 @@ export default async function WorldPage({
             {item.label}
           </a>
         ))}
+        {showChronicle && (
+          <a
+            href={base + '?tab=chronicle'}
+            aria-current={tab === 'chronicle' ? 'page' : undefined}
+          >
+            Летопись
+          </a>
+        )}
       </nav>
 
       {tab === 'overview' ? (
@@ -177,13 +215,20 @@ export default async function WorldPage({
             </a>
           </section>
         </div>
-      ) : (
+      ) : tab === 'encyclopedia' ? (
         <Encyclopedia
           payload={payload}
           user={user}
           worldId={world.id}
           worldSlug={slug}
           query={{ type, q, page }}
+        />
+      ) : (
+        <Chronicle
+          payload={payload}
+          user={user}
+          worldId={world.id}
+          worldSlug={slug}
         />
       )}
     </main>

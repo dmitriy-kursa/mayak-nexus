@@ -165,6 +165,16 @@ export default async function EntityPage({
             )}
           </div>
           {entity.summary && <p>{entity.summary}</p>}
+          {entity.type === "event" &&
+            (entity.era || entity.inWorldDate || entity.inChronicle) && (
+              <p className={styles.chronicleStamp}>
+                {entity.era && <span>{entity.era}</span>}
+                {entity.inWorldDate && <span>{entity.inWorldDate}</span>}
+                {entity.inChronicle && (
+                  <a href={`${base}?tab=chronicle`}>В летописи мира →</a>
+                )}
+              </p>
+            )}
           {entity.tags?.length ? (
             <div className={styles.tags}>
               {entity.tags.map((tag) => (

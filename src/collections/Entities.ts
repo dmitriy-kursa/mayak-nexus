@@ -102,7 +102,10 @@ export const Entities: CollectionConfig = {
         const privateCopy =
           old?._status === "draft" || old?.needsChanges === true;
         const personal = data._status === "draft";
-        const stamp = req.context.queueStamp || req.context.writerStamp;
+        const stamp =
+          req.context.queueStamp ||
+          req.context.writerStamp ||
+          req.context.chronicleStamp;
         if (stamp && old?.updatedAt !== stamp) return deny();
         if (req.context.writerStamp && (!privateCopy || !mine)) return deny();
         if (!owner && (privateCopy || personal) && !mine) return deny();
@@ -274,6 +277,50 @@ export const Entities: CollectionConfig = {
         description:
           "Когда партия состоялась за столом. Не путать с датой событий внутри мира.",
         date: { pickerAppearance: "dayOnly", displayFormat: "dd.MM.yyyy" },
+      },
+    },
+    // v0.5.0 — летопись мира. Событие попадает в хронологию не само по себе:
+    // его отмечает Куратор, а порядок задаёт календарь самого мира.
+    {
+      name: "inChronicle",
+      type: "checkbox",
+      label: "Событие летописи",
+      defaultValue: false,
+      index: true,
+      admin: {
+        position: "sidebar",
+        description:
+          "Отметьте, если последствия игры входят в летопись мира. В летопись попадают значимые события, а не каждая сессия.",
+      },
+    },
+    {
+      name: "era",
+      type: "text",
+      label: "Эпоха",
+      admin: {
+        position: "sidebar",
+        description: "Необязательно. Например: «Эпоха Зодчих».",
+      },
+    },
+    {
+      name: "inWorldDate",
+      type: "text",
+      label: "Внутримировая дата",
+      admin: {
+        position: "sidebar",
+        description:
+          "Как событие датируется по календарю мира: например, «61 год после прибытия «Зенита»». Показывается в летописи вместо даты игры.",
+      },
+    },
+    {
+      name: "inWorldOrder",
+      type: "number",
+      label: "Порядок в летописи",
+      index: true,
+      admin: {
+        position: "sidebar",
+        description:
+          "Число для сортировки летописи — обычно год по календарю мира (можно дробное: 61.5). При равенстве порядок решает дата игры; события без числа идут в конце.",
       },
     },
     {

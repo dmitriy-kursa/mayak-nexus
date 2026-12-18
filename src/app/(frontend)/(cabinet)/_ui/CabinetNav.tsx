@@ -68,7 +68,12 @@ export function CabinetNav({
           {
             href: "/workspace/curator",
             label: "Сводка миров",
-            match: (p) => p.startsWith("/workspace/curator"),
+            match: (p) => p === "/workspace/curator",
+          },
+          {
+            href: "/workspace/curator/chronicle",
+            label: "Летопись",
+            match: (p) => p.startsWith("/workspace/curator/chronicle"),
           },
         ]
       : [];

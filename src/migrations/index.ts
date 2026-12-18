@@ -6,6 +6,7 @@ import * as migration_20261215_230000_secure_media from './20261215_230000_secur
 import * as migration_20261216_093544_media_entity_link from './20261216_093544_media_entity_link';
 import * as migration_20261216_175557_quick_report from './20261216_175557_quick_report';
 import * as migration_20261217_141219_v0_4_0_openings from './20261217_141219_v0_4_0_openings';
+import * as migration_20261218_120000_v0_5_0_chronicle from './20261218_120000_v0_5_0_chronicle';
 
 export const migrations = [
   {
@@ -47,5 +48,10 @@ export const migrations = [
     up: migration_20261217_141219_v0_4_0_openings.up,
     down: migration_20261217_141219_v0_4_0_openings.down,
     name: '20261217_141219_v0_4_0_openings'
+  },
+  {
+    up: migration_20261218_120000_v0_5_0_chronicle.up,
+    down: migration_20261218_120000_v0_5_0_chronicle.down,
+    name: '20261218_120000_v0_5_0_chronicle'
   },
 ];

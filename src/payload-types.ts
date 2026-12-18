@@ -352,6 +352,22 @@ export interface Entity {
    */
   gameDate?: string | null;
   /**
+   * Отметьте, если последствия игры входят в летопись мира. В летопись попадают значимые события, а не каждая сессия.
+   */
+  inChronicle?: boolean | null;
+  /**
+   * Необязательно. Например: «Эпоха Зодчих».
+   */
+  era?: string | null;
+  /**
+   * Как событие датируется по календарю мира: например, «61 год после прибытия «Зенита»». Показывается в летописи вместо даты игры.
+   */
+  inWorldDate?: string | null;
+  /**
+   * Число для сортировки летописи — обычно год по календарю мира (можно дробное: 61.5). При равенстве порядок решает дата игры; события без числа идут в конце.
+   */
+  inWorldOrder?: number | null;
+  /**
    * Отметьте, если последствия выходят за пределы этого мира и требуют согласования с другими Кураторами.
    */
   affectsWorlds?: boolean | null;
@@ -679,6 +695,10 @@ export interface EntitiesSelect<T extends boolean = true> {
   author?: T;
   code?: T;
   gameDate?: T;
+  inChronicle?: T;
+  era?: T;
+  inWorldDate?: T;
+  inWorldOrder?: T;
   affectsWorlds?: T;
   summary?: T;
   body?: T;
