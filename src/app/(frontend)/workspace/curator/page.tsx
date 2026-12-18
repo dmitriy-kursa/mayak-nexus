@@ -184,6 +184,8 @@ export default async function CuratorWorkspace({
           <a href="/review">
             Очередь заявок{pending.length > 0 && <span>{pending.length}</span>}
           </a>
+          <a href="/workspace/openings">Открытия</a>
+          <a href="/workspace/openings/received">Мои открытия</a>
           <a href="/workspace">Мои миры</a>
           <a href="/worlds">Каталог миров ↗</a>
         </aside>

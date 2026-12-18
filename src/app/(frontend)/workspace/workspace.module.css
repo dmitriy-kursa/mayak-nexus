@@ -247,3 +247,127 @@
   color: #e2e6ec;
   margin: 10px 0 0;
 }
+
+/* v0.4.0: Открытия и выдачи */
+.hint {
+  display: block;
+  color: #abb6c4;
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+.main .panel label.field {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  border-top: 0;
+  cursor: default;
+}
+.field > span {
+  color: #abb6c4;
+  font-size: 14px;
+}
+.main .panel label.field input,
+.main .panel label.field textarea,
+.grant select {
+  width: 100%;
+  padding: 10px;
+  background: #0b1017;
+  border: 1px solid var(--b);
+  border-radius: 4px;
+  color: #e2e6ec;
+  font: inherit;
+}
+.picks {
+  display: grid;
+  gap: 2px;
+  max-height: 280px;
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--b);
+  border-radius: 6px;
+  background: #10141a;
+}
+.main .panel label.pick {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 5px 2px;
+  border-top: 0;
+  font-size: 14px;
+  color: #d6dce4;
+  cursor: pointer;
+}
+.pick span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pick small {
+  display: block;
+  color: #8792a2;
+  font-size: 12px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin: 8px 0 12px;
+  font-size: 13px;
+  color: #abb6c4;
+}
+.chips span,
+.chips a {
+  border: 1px solid var(--b);
+  border-radius: 999px;
+  padding: 3px 10px;
+  color: #abb6c4;
+}
+.chips a[aria-current="page"] {
+  color: var(--g);
+  border-color: #6b5630;
+  background: #30291f;
+}
+.chips b {
+  color: var(--g);
+  margin-left: 4px;
+}
+.grant {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.grant select {
+  width: auto;
+  flex: 1 1 200px;
+  min-width: 180px;
+  margin: 0;
+}
+.main .panel .grant button {
+  margin: 0;
+}
+.more summary {
+  cursor: pointer;
+  color: var(--g);
+  font-size: 14px;
+  margin-top: 12px;
+}
+.fields {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+.taken {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: #d6dce4;
+}
+.main .panel .taken form button {
+  margin: 0;
+  padding: 6px 12px;
+  font-size: 13px;
+}

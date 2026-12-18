@@ -71,6 +71,8 @@ export interface Config {
     media: Media;
     worlds: World;
     entities: Entity;
+    openings: Opening;
+    grants: Grant;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -86,6 +88,8 @@ export interface Config {
     media: MediaSelect<false> | MediaSelect<true>;
     worlds: WorldsSelect<false> | WorldsSelect<true>;
     entities: EntitiesSelect<false> | EntitiesSelect<true>;
+    openings: OpeningsSelect<false> | OpeningsSelect<true>;
+    grants: GrantsSelect<false> | GrantsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -352,6 +356,9 @@ export interface Entity {
    */
   affectsWorlds?: boolean | null;
   summary?: string | null;
+  /**
+   * Сюжетные спойлеры можно скрыть: введите [closed]скрытый текст[/closed] одним стилем в одном абзаце без ссылок. После сохранения здесь останется метка, а текст — в поле «Закрытые фрагменты»; доступ к фрагменту выдаётся Открытием.
+   */
   body?: {
     root: {
       type: string;
@@ -367,6 +374,10 @@ export interface Entity {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * Запишите каждый фрагмент как [closed:archive]Текст фрагмента[/closed]. Используйте уникальные ключи из строчных латинских букв, цифр, дефиса и подчёркивания.
+   */
+  closedFragments?: string | null;
   image?: (number | null) | Media;
   tags?:
     | {
@@ -434,6 +445,56 @@ export interface Entity {
   _status?: ('draft' | 'published') | null;
 }
 /**
+ * Группа материалов мира, доступ к которой выдаётся получателю одним действием. Выдавать может команда мира, Администратор и Хранитель.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "openings".
+ */
+export interface Opening {
+  id: number;
+  name: string;
+  world: number | World;
+  note?: string | null;
+  /**
+   * Записи, которые откроются получателю. Только канон этого мира; «Тайна» недоступна.
+   */
+  entities?: (number | Entity)[] | null;
+  /**
+   * Ключи закрытых фрагментов из описания мира или его записей. Пустая запись — фрагмент описания мира.
+   */
+  fragments?:
+    | {
+        /**
+         * Пусто — фрагмент описания мира.
+         */
+        entity?: (number | null) | Entity;
+        key: string;
+        id?: string | null;
+      }[]
+    | null;
+  createdBy?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Кому и когда выдано Открытие. Отзыв не удаляет историю: выдача остаётся с отметкой «Отозвано».
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "grants".
+ */
+export interface Grant {
+  id: number;
+  opening: number | Opening;
+  world?: (number | null) | World;
+  user: number | User;
+  grantedBy?: (number | null) | User;
+  revoked?: boolean | null;
+  revokedAt?: string | null;
+  revokedBy?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -472,6 +533,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'entities';
         value: number | Entity;
+      } | null)
+    | ({
+        relationTo: 'openings';
+        value: number | Opening;
+      } | null)
+    | ({
+        relationTo: 'grants';
+        value: number | Grant;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -613,6 +682,7 @@ export interface EntitiesSelect<T extends boolean = true> {
   affectsWorlds?: T;
   summary?: T;
   body?: T;
+  closedFragments?: T;
   image?: T;
   tags?:
     | T
@@ -633,6 +703,41 @@ export interface EntitiesSelect<T extends boolean = true> {
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "openings_select".
+ */
+export interface OpeningsSelect<T extends boolean = true> {
+  name?: T;
+  world?: T;
+  note?: T;
+  entities?: T;
+  fragments?:
+    | T
+    | {
+        entity?: T;
+        key?: T;
+        id?: T;
+      };
+  createdBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "grants_select".
+ */
+export interface GrantsSelect<T extends boolean = true> {
+  opening?: T;
+  world?: T;
+  user?: T;
+  grantedBy?: T;
+  revoked?: T;
+  revokedAt?: T;
+  revokedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

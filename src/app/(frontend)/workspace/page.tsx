@@ -17,6 +17,19 @@ export default async function Workspace({
   if (!user) redirect("/login?next=/workspace");
   const { team, result } = await searchParams;
   const admin = atLeast(user, "admin");
+  const openedCount = (
+    await payload.find({
+      collection: "grants",
+      user,
+      overrideAccess: false,
+      depth: 0,
+      limit: 1,
+      where: {
+        and: [{ user: { equals: user.id } }, { revoked: { not_equals: true } }],
+      },
+      select: { revoked: true },
+    })
+  ).totalDocs;
   // Read only assignment IDs on the server. Never return the roster to a player.
   const { docs } = await payload.find({
     collection: "worlds",
@@ -111,6 +124,10 @@ export default async function Workspace({
           <a href="/workspace" aria-current="page">
             Мои миры <span>{worlds.length}</span>
           </a>
+          <a href="/workspace/openings/received">
+            Мои открытия {openedCount > 0 && <span>{openedCount}</span>}
+          </a>
+          {atLeast(user, "gm") && <a href="/workspace/openings">Открытия</a>}
           {atLeast(user, "gm") && (
             <a href="/workspace/materials">
               Мои материалы

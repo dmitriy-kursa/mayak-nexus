@@ -168,6 +168,9 @@ export default async function Profile({
                 <a href="/workspace/curator">Управление миром ↗</a>
               </p>
             )}
+            <p>
+              <a href="/workspace/openings/received">Мои открытия ↗</a>
+            </p>
             <h3>Персональные назначения</h3>
             {docs.length ? (
               docs.map((world) => {

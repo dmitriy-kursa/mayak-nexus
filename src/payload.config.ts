@@ -11,6 +11,8 @@ import { Users } from './collections/Users'
 import { Media } from './collections/Media'
 import { Worlds } from './collections/Worlds'
 import { Entities } from './collections/Entities'
+import { Openings } from './collections/Openings'
+import { Grants } from './collections/Grants'
 
 import { migrations } from './migrations'
 
@@ -56,7 +58,7 @@ export default buildConfig({
     },
   },
 
-  collections: [Users, Media, Worlds, Entities],
+  collections: [Users, Media, Worlds, Entities, Openings, Grants],
 
   editor: lexicalEditor(),
 

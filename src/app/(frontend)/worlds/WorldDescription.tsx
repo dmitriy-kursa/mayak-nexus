@@ -3,7 +3,7 @@ import {
   type JSXConvertersFunction,
 } from "@payloadcms/richtext-lexical/react";
 import { Fragment } from "react";
-import type { World } from "@/payload-types";
+import type { Entity, World } from "@/payload-types";
 import {
   parseClosedFragments,
   splitClosedMarkers,
@@ -16,7 +16,7 @@ export function WorldDescription({
   data,
   source,
 }: {
-  data: NonNullable<World["description"]>;
+  data: NonNullable<World["description"] | Entity["body"]>;
   source?: string | null;
 }) {
   const fragments = parseClosedFragments(source);

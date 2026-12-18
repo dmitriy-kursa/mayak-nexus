@@ -13,8 +13,11 @@ import {
   gmField,
   curatorField,
   ownerField,
+  onTeam,
 } from "../access";
 import { slugify } from "../lib/slug";
+import { parseClosedFragments } from "../lib/closedFragments";
+import { storeEntityClosed } from "../lib/storeClosedEntity";
 
 export const Entities: CollectionConfig = {
   slug: "entities",
@@ -33,6 +36,7 @@ export const Entities: CollectionConfig = {
     delete: canDeleteStaged,
   },
   hooks: {
+    beforeValidate: [storeEntityClosed],
     afterChange: [
       async ({ doc, req }) => {
         const ref = doc?.image;
@@ -285,7 +289,30 @@ export const Entities: CollectionConfig = {
     },
 
     { name: "summary", type: "textarea", label: "Краткое описание" },
-    { name: "body", type: "richText", label: "Основной текст" },
+    {
+      name: "body",
+      type: "richText",
+      label: "Основной текст",
+      admin: {
+        description:
+          "Сюжетные спойлеры можно скрыть: введите [closed]скрытый текст[/closed] одним стилем в одном абзаце без ссылок. После сохранения здесь останется метка, а текст — в поле «Закрытые фрагменты»; доступ к фрагменту выдаётся Открытием.",
+      },
+    },
+    {
+      name: "closedFragments",
+      type: "textarea",
+      label: "Закрытые фрагменты",
+      admin: {
+        description:
+          "Запишите каждый фрагмент как [closed:archive]Текст фрагмента[/closed]. Используйте уникальные ключи из строчных латинских букв, цифр, дефиса и подчёркивания.",
+      },
+      validate: (value: unknown) =>
+        parseClosedFragments(typeof value === "string" ? value : null) !== null ||
+        "У каждого закрытого фрагмента должен быть уникальный ключ, текст и закрывающий тег [/closed].",
+      access: {
+        read: ({ req, doc }) => onTeam(req, worldIdOf(doc)),
+      },
+    },
     {
       name: "image",
       type: "upload",

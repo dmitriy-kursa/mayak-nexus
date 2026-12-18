@@ -4,6 +4,7 @@ import { RichText } from '@payloadcms/richtext-lexical/react'
 import type { World } from '@/payload-types'
 import { mediaUrl } from "@/lib/media"
 import { entityTypes } from '@/lib/entities'
+import { fragmentsSource, openedKeysFor, openedMaterials } from '@/lib/openings'
 import { session } from '../../session'
 import { WorldDescription } from '../WorldDescription'
 import { Encyclopedia } from './Encyclopedia'
@@ -89,6 +90,26 @@ export default async function WorldPage({
   const cover = mediaUrl(world.cover)
   const base = `/worlds/${encodeURIComponent(slug)}`
 
+  // Закрытые фрагменты описания мира: команда мира и допущенные видят все,
+  // остальным открываются только фрагменты, выданные Открытием.
+  let fragmentSource = world.closedFragments ?? null
+  if (!fragmentSource && user) {
+    const opened = await openedMaterials(payload, user.id)
+    const keys = openedKeysFor(opened, { worldId: world.id })
+    if (keys.length) {
+      const full = await payload
+        .findByID({
+          collection: 'worlds',
+          id: world.id,
+          overrideAccess: true,
+          depth: 0,
+          select: { closedFragments: true },
+        })
+        .catch(() => null)
+      fragmentSource = fragmentsSource(full?.closedFragments, keys)
+    }
+  }
+
   return (
     <main className={styles.main}>
       <div className={styles.crumb}>
@@ -137,7 +158,7 @@ export default async function WorldPage({
           <Section
             title="Описание мира"
             data={world.description}
-            closed={{ source: world.closedFragments }}
+            closed={{ source: fragmentSource }}
           />
           {atLeast(user, 'gm') && <Section title="Мастерская" data={world.gmNotes} />}
           {atLeast(user, 'curator') && (

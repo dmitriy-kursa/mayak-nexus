@@ -4,13 +4,23 @@ import { RichText } from "@payloadcms/richtext-lexical/react";
 import type { Entity } from "@/payload-types";
 import { entityType, stageLabels, visibilityLabels } from "@/lib/entities"
 import { mediaAlt, mediaUrl } from "@/lib/media";
+import { fragmentsSource, openedKeysFor, openedMaterials } from "@/lib/openings";
+import { WorldDescription } from "../../WorldDescription";
 import { session } from "../../../session";
 import styles from "../../worlds.module.css";
 
 export const metadata = { title: "Запись архива · Маяк Междумирья" };
 export const dynamic = "force-dynamic";
 
-function Section({ title, data }: { title: string; data: Entity["body"] }) {
+function Section({
+  title,
+  data,
+  closed,
+}: {
+  title: string;
+  data: Entity["body"];
+  closed?: { source?: string | null };
+}) {
   if (
     !data?.root?.children?.some(
       (node) =>
@@ -22,7 +32,11 @@ function Section({ title, data }: { title: string; data: Entity["body"] }) {
   return (
     <section className={styles.panel}>
       <h2>{title}</h2>
-      <RichText data={data} />
+      {closed ? (
+        <WorldDescription data={data} source={closed.source} />
+      ) : (
+        <RichText data={data} />
+      )}
     </section>
   );
 }
@@ -106,6 +120,26 @@ export default async function EntityPage({
   const base = `/worlds/${encodeURIComponent(slug)}`;
   const staff = atLeast(user, "admin");
 
+  // Закрытые фрагменты записи: команда мира видит все, получателю открываются
+  // только ключи, выданные Открытием (бессрочно, пока выдача не отозвана).
+  let fragmentSource = entity.closedFragments ?? null;
+  if (!fragmentSource && user) {
+    const opened = await openedMaterials(payload, user.id);
+    const keys = openedKeysFor(opened, { entityId: entity.id });
+    if (keys.length) {
+      const full = await payload
+        .findByID({
+          collection: "entities",
+          id: entity.id,
+          overrideAccess: true,
+          depth: 0,
+          select: { closedFragments: true },
+        })
+        .catch(() => null);
+      fragmentSource = fragmentsSource(full?.closedFragments, keys);
+    }
+  }
+
   return (
     <main className={styles.main}>
       <div className={styles.crumb}>
@@ -153,7 +187,11 @@ export default async function EntityPage({
       </section>
 
       <div className={styles.sections}>
-        <Section title="Описание" data={entity.body} />
+        <Section
+          title="Описание"
+          data={entity.body}
+          closed={{ source: fragmentSource }}
+        />
         {atLeast(user, "gm") && (
           <Section title="Мастерская" data={entity.gmNotes} />
         )}

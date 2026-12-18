@@ -1,4 +1,5 @@
 import type { Access, FieldAccess, PayloadRequest, Where } from "payload";
+import { openedMaterials } from "../lib/openings";
 
 export type Role = "initiate" | "gm" | "curator" | "admin" | "lorekeeper";
 export type Stage = "draft" | "approved" | "canon";
@@ -172,6 +173,16 @@ export const readStaged: Access = async ({ req }) => {
         { or: editors },
       ],
     });
+    // Запись канона, выданная пользователю Открытием: видна, пока выдача не отозвана.
+    const opened = await openedMaterials(req.payload, u.id, req);
+    if (opened.entities.length)
+      rules.push({
+        and: [
+          published,
+          { stage: { equals: "canon" } },
+          { id: { in: opened.entities } },
+        ],
+      });
   }
   return { and: [notOwner, { or: rules }] };
 };
@@ -222,6 +233,100 @@ export const canEditWorld: Access = async ({ req }) => {
   return lead.length ? { and: [live, { id: { in: lead } }] } : false;
 };
 
+/* ---------- Открытия и выдачи ---------- */
+
+/**
+ * Кто выдаёт Открытия: команда мира (Куратор и Мастер), Администратор и Хранитель.
+ * Создание проверяет мир открытия, изменение и удаление — через Where по мирам команды.
+ */
+export const canCreateOpening: Access = async ({ req, data }) => {
+  const u = req.user;
+  if (!u) return false;
+  if (atLeast(u, "admin")) return true;
+  if (!atLeast(u, "gm")) return false;
+  const { team } = await assignments(req);
+  const world = worldIdOf(data);
+  return world !== null && hasID(team, world);
+};
+
+export const manageOpenings: Access = async ({ req }) => {
+  const u = req.user;
+  if (!u) return false;
+  if (atLeast(u, "admin")) return true;
+  const { team } = await assignments(req);
+  return team.length ? { world: { in: team } } : false;
+};
+
+/** Открытие видят команда мира, Администратор, Хранитель и получатели выдачи. */
+export const readOpenings: Access = async ({ req }) => {
+  const u = req.user;
+  if (!u) return false;
+  if (atLeast(u, "admin")) return true;
+  const { team } = await assignments(req);
+  const rules: Where[] = [];
+  if (team.length) rules.push({ world: { in: team } });
+  const opened = await openedMaterials(req.payload, u.id, req);
+  if (opened.openingIds.length) rules.push({ id: { in: opened.openingIds } });
+  if (!rules.length) return false;
+  return rules.length === 1 ? rules[0] : { or: rules };
+};
+
+/** Выдачу видит сам получатель и команда мира открытия; Администратор и Хранитель — все. */
+export const readGrants: Access = async ({ req }) => {
+  const u = req.user;
+  if (!u) return false;
+  if (atLeast(u, "admin")) return true;
+  const { team } = await assignments(req);
+  const rules: Where[] = [{ user: { equals: u.id } }];
+  if (team.length) rules.push({ world: { in: team } });
+  return { or: rules };
+};
+
+/** Выдать открытие может команда мира открытия, Администратор и Хранитель. */
+export const canGrant: Access = async ({ req, data }) => {
+  const u = req.user;
+  if (!u) return false;
+  if (atLeast(u, "admin")) return true;
+  const raw = (data as Record<string, unknown> | undefined)?.opening;
+  const openingId = Number(
+    typeof raw === "object" && raw ? (raw as { id?: unknown }).id : raw,
+  );
+  if (!Number.isSafeInteger(openingId) || openingId < 1) return false;
+  const opening = await req.payload
+    .findByID({
+      collection: "openings",
+      id: openingId,
+      overrideAccess: true,
+      depth: 0,
+      select: { world: true },
+    })
+    .catch(() => null);
+  if (!opening) return false;
+  const { team } = await assignments(req);
+  return hasID(team, worldIdOf(opening));
+};
+
+/** Отозвать выдачу может команда мира открытия и выше. */
+export const canEditGrant: Access = async ({ req, id }) => {
+  const u = req.user;
+  if (!u) return false;
+  if (atLeast(u, "admin")) return true;
+  const grantId = Number(id);
+  if (!Number.isSafeInteger(grantId) || grantId < 1) return false;
+  const grant = await req.payload
+    .findByID({
+      collection: "grants",
+      id: grantId,
+      overrideAccess: true,
+      depth: 0,
+      select: { world: true },
+    })
+    .catch(() => null);
+  if (!grant) return false;
+  const { team } = await assignments(req);
+  return hasID(team, worldIdOf(grant));
+};
+
 /* ---------- Медиафайлы ---------- */
 
 // Файл наследует ту же лестницу видимости, что и записи мира.
@@ -240,6 +345,16 @@ export const readMedia: Access = async ({ req }) => {
       and: [
         { visibility: { equals: "closed" } },
         { world: { in: closed } },
+        shown,
+      ],
+    });
+  // Файл записи, открытой пользователю Открытием, следует за записью.
+  const opened = u ? (await openedMaterials(req.payload, u.id, req)).entities : [];
+  if (opened.length)
+    rules.push({
+      and: [
+        { entity: { in: opened } },
+        { visibility: { not_equals: "owner" } },
         shown,
       ],
     });
