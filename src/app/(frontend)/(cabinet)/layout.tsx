@@ -43,7 +43,7 @@ export default async function CabinetLayout({
     .filter((w) => w.job || includesUser(w.closedAccess, user.id));
   const curates = admin ? worlds : worlds.filter((w) => w.job === "Куратор");
 
-  const [materials, received, queue] = await Promise.all([
+  const [materials, received, queue, applications] = await Promise.all([
     gm
       ? payload
           .find({
@@ -95,6 +95,30 @@ export default async function CabinetLayout({
           })
           .then((r) => r.totalDocs)
       : 0,
+    gm
+      ? payload
+          .find({
+            collection: "applications",
+            user,
+            overrideAccess: false,
+            draft: false,
+            depth: 0,
+            limit: 1,
+            where: {
+              and: [
+                { author: { equals: user.id } },
+                {
+                  or: [
+                    { submittedAt: { equals: null } },
+                    { needsChanges: { equals: true } },
+                  ],
+                },
+              ],
+            },
+            select: { stage: true },
+          })
+          .then((r) => r.totalDocs)
+      : 0,
   ]);
 
   return (
@@ -106,6 +130,7 @@ export default async function CabinetLayout({
           materials,
           received,
           queue,
+          applications,
         }}
       />
       <div className={c.col}>{children}</div>

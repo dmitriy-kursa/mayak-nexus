@@ -1,0 +1,1371 @@
+diff --git a/src/access/index.ts b/src/access/index.ts
+index ef5e264..f81c8a0 100644
+--- a/src/access/index.ts
++++ b/src/access/index.ts
+@@ -239,10 +239,10 @@ export const canEditWorld: Access = async ({ req }) => {
+  * Кто выдаёт Открытия: команда мира (Куратор и Мастер), Администратор и Хранитель.
+  * Создание проверяет мир открытия, изменение и удаление — через Where по мирам команды.
+  */
+-/* ---------- Заявки-контейнеры (v0.5.1) ---------- */
++/* ---------- Пакеты заявок (v0.5.1) ---------- */
+ 
+ /**
+- * Заявку-контейнер видит её автор, команда мира (Куратор и Мастер) и Хранитель.
++ * Пакет заявок видит её автор, команда мира (Куратор и Мастер) и Хранитель.
+  * Остальным она не нужна: заявка — рабочий документ автора и Куратора.
+  */
+ export const readApplications: Access = async ({ req }) => {
+diff --git a/src/app/(frontend)/(cabinet)/_ui/CabinetNav.tsx b/src/app/(frontend)/(cabinet)/_ui/CabinetNav.tsx
+index 924db9c..c68668b 100644
+--- a/src/app/(frontend)/(cabinet)/_ui/CabinetNav.tsx
++++ b/src/app/(frontend)/(cabinet)/_ui/CabinetNav.tsx
+@@ -56,7 +56,7 @@ export function CabinetNav({
+       },
+       {
+         href: "/workspace/applications",
+-        label: "Заявки",
++        label: "Пакеты заявок",
+         count: counts.applications,
+         match: (p) => p.startsWith("/workspace/applications"),
+       },
+diff --git a/src/app/(frontend)/(cabinet)/review/EntityView.tsx b/src/app/(frontend)/(cabinet)/review/EntityView.tsx
+new file mode 100644
+index 0000000..00e9324
+--- /dev/null
++++ b/src/app/(frontend)/(cabinet)/review/EntityView.tsx
+@@ -0,0 +1,117 @@
++import { RichText } from "@payloadcms/richtext-lexical/react";
++import { entityType, stageLabels, visibilityLabels } from "@/lib/entities";
++import { mediaAlt, mediaUrl } from "@/lib/media";
++import s from "./review.module.css";
++
++/**
++ * Содержимое заявки в очереди. Одинаково для одиночной заявки и для каждой
++ * заявки внутри пакета: Куратору нужно прочитать всё, что он решает, —
++ * тип, мир, видимость, автора, описание, связанные записи, картинку, текст
++ * и теги.
++ */
++export function EntityView({
++  entity,
++  author,
++  relatedNames,
++}: {
++  entity: any;
++  author: string;
++  relatedNames: Map<number, { name: string; type: string }>;
++}) {
++  const info = entityType(entity.type);
++  const world =
++    typeof entity.world === "object" && entity.world ? entity.world : null;
++  const created = new Date(entity.createdAt).toLocaleDateString("ru-RU", {
++    timeZone: "UTC",
++    day: "numeric",
++    month: "long",
++    year: "numeric",
++  });
++
++  return (
++    <>
++      <div className={s.meta}>
++        <span>
++          <b aria-hidden="true">{info?.glyph}</b>{" "}
++          {info?.singular ?? "Запись"}
++          {entity.code && <i className={s.code}>{entity.code}</i>}
++        </span>
++        <span>{world?.name ?? "Мир не указан"}</span>
++        <span>
++          {entity.visibility !== "public"
++            ? visibilityLabels[
++                entity.visibility as keyof typeof visibilityLabels
++              ]
++            : "Открытая"}
++          {entity.gameDate
++            ? ` · игра ${new Date(entity.gameDate).toLocaleDateString("ru-RU")}`
++            : ""}
++        </span>
++        {entity.affectsWorlds && (
++          <span className={s.flag}>Затрагивает другие миры</span>
++        )}
++        <span className={s.stage} data-stage={entity.stage}>
++          {stageLabels[entity.stage as keyof typeof stageLabels]}
++        </span>
++      </div>
++
++      <h2>{entity.name}</h2>
++      <p className={s.by}>
++        {author} · {created}
++      </p>
++
++      {entity.summary && <p className={s.summary}>{entity.summary}</p>}
++      {entity.related?.length ? (
++        <div className={s.links}>
++          <small>Связанные записи</small>
++          <ul>
++            {entity.related.map((row: any, index: number) => {
++              const id =
++                typeof row.entity === "number"
++                  ? row.entity
++                  : (row.entity?.id ?? 0);
++              const found = relatedNames.get(id);
++              return (
++                <li key={row.id ?? index}>
++                  <span aria-hidden="true">
++                    {entityType(found?.type)?.glyph ?? "·"}
++                  </span>
++                  <span>
++                    {found?.name ?? `Запись №${id}`}
++                    {row.label && <i> · {row.label}</i>}
++                  </span>
++                </li>
++              );
++            })}
++          </ul>
++        </div>
++      ) : null}
++      {mediaUrl(entity.image) && (
++        // eslint-disable-next-line @next/next/no-img-element
++        <img
++          className={s.preview}
++          src={mediaUrl(entity.image)}
++          alt={mediaAlt(entity.image)}
++        />
++      )}
++      {entity.body?.root?.children?.length ? (
++        <details className={s.body}>
++          <summary>Показать текст заявки</summary>
++          <div className={s.rich}>
++            <RichText data={entity.body} />
++          </div>
++        </details>
++      ) : (
++        <p className={s.summary}>Автор не добавил основной текст.</p>
++      )}
++
++      {entity.tags?.length ? (
++        <div className={s.tags}>
++          {entity.tags.map((tag: any) => (
++            <span key={tag.id ?? tag.tag}>{tag.tag}</span>
++          ))}
++        </div>
++      ) : null}
++    </>
++  );
++}
+diff --git a/src/app/(frontend)/(cabinet)/review/actions.ts b/src/app/(frontend)/(cabinet)/review/actions.ts
+index 25af818..cae160d 100644
+--- a/src/app/(frontend)/(cabinet)/review/actions.ts
++++ b/src/app/(frontend)/(cabinet)/review/actions.ts
+@@ -36,7 +36,7 @@ export async function decide(formData: FormData) {
+   if (revision && (!reason || reason.length > 2000))
+     redirect(withParam(back, "error", "invalid"));
+ 
+-  // Заявка-контейнер: решение принимается сразу по всем её изменениям.
++  // Пакет заявок: решение принимается сразу по всем его заявкам.
+   if (Number.isSafeInteger(bundleId) && bundleId > 0) {
+     let outcome: "ok" | "invalid" | "denied" = "denied";
+     try {
+@@ -57,7 +57,7 @@ export async function decide(formData: FormData) {
+ 
+   if (!Number.isSafeInteger(id) || id <= 0 || !stamp)
+     redirect(withParam(back, "error", "invalid"));
+-  // Запись из заявки-контейнера поодиночке не решается.
++  // Запись из пакета заявок поодиночке не решается.
+   if (await inBundle(payload, id)) redirect(withParam(back, "error", "bundle"));
+ 
+   let saved = true;
+diff --git a/src/app/(frontend)/(cabinet)/review/page.tsx b/src/app/(frontend)/(cabinet)/review/page.tsx
+index 5191bc8..905ec4f 100644
+--- a/src/app/(frontend)/(cabinet)/review/page.tsx
++++ b/src/app/(frontend)/(cabinet)/review/page.tsx
+@@ -1,13 +1,12 @@
+ import { History } from "../workspace/materials/History";
+ import { atLeast } from "@/access";
+ import { notFound, redirect } from "next/navigation";
+-import { RichText } from "@payloadcms/richtext-lexical/react";
+ import type { Where } from "payload";
+ import { changeIds } from "@/lib/applications";
+-import { entityType, stageLabels, visibilityLabels } from "@/lib/entities";
++import { entityType, stageLabels } from "@/lib/entities";
+ import { session } from "../../session";
+-import { mediaAlt, mediaUrl } from "@/lib/media";
+ import { decide } from "./actions";
++import { EntityView } from "./EntityView";
+ import s from "./review.module.css";
+ import { Chips, Crumbs, PageHead } from "../_ui/parts";
+ 
+@@ -21,8 +20,8 @@ const messages = {
+   returned: "Материал возвращён автору. Комментарий сохранён.",
+   approved: "Заявка переведена в «Одобрено».",
+   canon: "Запись переведена в «Канон».",
+-  "bundle-canon": "Заявка канонизирована целиком: все её изменения вошли в канон.",
+-  "bundle-returned": "Заявка возвращена автору целиком. Комментарий сохранён.",
++  "bundle-canon": "Пакет заявок канонизирован целиком: все заявки пакета вошли в канон.",
++  "bundle-returned": "Пакет заявок возвращён автору целиком. Комментарий сохранён.",
+ } as const;
+ 
+ const errors = {
+@@ -30,7 +29,7 @@ const errors = {
+   invalid: "Запрос не распознан. Обновите страницу и повторите.",
+   denied: "Изменения не применены: запись вне ваших миров или уже недоступна.",
+   bundle:
+-    "Запись входит в заявку-контейнер: решение принимается по заявке целиком, одной карточкой.",
++    "Запись входит в пакет заявок: решение принимается по пакету целиком, одной карточкой.",
+ } as const;
+ 
+ const numId = (value: unknown): number =>
+@@ -80,8 +79,8 @@ export default async function Review({
+   if (worldSlug && !world) notFound();
+   const worldIds = worlds.docs.length ? worlds.docs.map((w) => w.id) : [-1];
+ 
+-  // Заявки-контейнеры: несколько изменений одним пакетом. Их изменения
+-  // отдельными карточками не показываем — решение одно на всю заявку.
++  // Пакеты заявок: несколько заявок одним пакетом. Их заявки отдельными
++  // карточками не показываем — решение одно на весь пакет.
+   const bundles = await payload.find({
+     collection: "applications",
+     user,
+@@ -113,6 +112,30 @@ export default async function Review({
+   });
+   const bundledIds = bundles.docs.flatMap((row) => changeIds(row.changes));
+ 
++  // Один набор полей на карточку: одиночная заявка и заявка внутри пакета
++  // показываются одинаково.
++  const cardSelect = {
++    name: true,
++    slug: true,
++    type: true,
++    stage: true,
++    needsChanges: true,
++    visibility: true,
++    code: true,
++    summary: true,
++    image: true,
++    body: true,
++    gameDate: true,
++    affectsWorlds: true,
++    reviewLog: true,
++    tags: true,
++    related: true,
++    world: true,
++    author: true,
++    updatedAt: true,
++    createdAt: true,
++  } as const;
++
+   const conditions: Where[] = [
+     { _status: { equals: "published" } },
+     { needsChanges: { equals: false } },
+@@ -132,26 +155,7 @@ export default async function Review({
+     depth: 1,
+     limit: 10,
+     page,
+-    select: {
+-      name: true,
+-      slug: true,
+-      type: true,
+-      stage: true,
+-      visibility: true,
+-      code: true,
+-      summary: true,
+-      image: true,
+-      body: true,
+-      gameDate: true,
+-      affectsWorlds: true,
+-      reviewLog: true,
+-      tags: true,
+-      related: true,
+-      world: true,
+-      author: true,
+-      updatedAt: true,
+-      createdAt: true,
+-    },
++    select: cardSelect,
+   });
+ 
+   // При выборочных полях связанный автор приходит без имени. Дочитываем
+@@ -187,42 +191,43 @@ export default async function Review({
+       : [],
+   );
+ 
+-  // Связанные записи заявок: показываем только те, что проверяющему доступны.
+-  // Названия читаем отдельным запросом — при выборке с depth они приходят без имён.
+-  const relatedIds = [
+-    ...new Set(
+-      queue.docs
+-        .flatMap((row) => row.related ?? [])
+-        .map((row) =>
+-          typeof row.entity === "number" ? row.entity : row.entity?.id,
+-        )
+-        .filter((id): id is number => typeof id === "number"),
+-    ),
++  // Заявки, собранные в пакеты: полные документы — Куратор раскрывает каждую
++  // заявку пакета и читает её так же, как одиночную.
++  const bundledChangeIds = [
++    ...new Set(bundles.docs.flatMap((row) => changeIds(row.changes))),
+   ];
+-  const relatedNames = new Map<number, { name: string; type: string }>(
+-    relatedIds.length
++  const changeById = new Map<number, any>(
++    bundledChangeIds.length
+       ? (
+           await payload.find({
+             collection: "entities",
+             user,
+             overrideAccess: false,
+             draft: false,
+-            depth: 0,
++            depth: 1,
+             limit: 0,
+             pagination: false,
+-            where: { id: { in: relatedIds } },
+-            select: { name: true, type: true },
++            where: { id: { in: bundledChangeIds } },
++            select: cardSelect,
+           })
+-        ).docs.map((doc) => [doc.id, { name: doc.name, type: doc.type ?? "" }])
++        ).docs.map((doc) => [doc.id, doc])
+       : [],
+   );
+ 
+-  // Названия изменений, собранных в заявки-контейнеры.
+-  const bundledChangeIds = [
+-    ...new Set(bundles.docs.flatMap((row) => changeIds(row.changes))),
++  // Связанные записи заявок: показываем только те, что проверяющему доступны.
++  // Названия читаем отдельным запросом — при выборке с depth они приходят без имён.
++  const relatedIds = [
++    ...new Set(
++      [...queue.docs, ...changeById.values()]
++        .flatMap((row) => row.related ?? [])
++        .map((row: any) =>
++          typeof row.entity === "number" ? row.entity : row.entity?.id,
++        )
++        .filter((id): id is number => typeof id === "number"),
++    ),
+   ];
+-  const changeById = new Map<number, { name: string; type: string }>(
+-    bundledChangeIds.length
++  const relatedNames = new Map<number, { name: string; type: string }>(
++    relatedIds.length
+       ? (
+           await payload.find({
+             collection: "entities",
+@@ -232,7 +237,7 @@ export default async function Review({
+             depth: 0,
+             limit: 0,
+             pagination: false,
+-            where: { id: { in: bundledChangeIds } },
++            where: { id: { in: relatedIds } },
+             select: { name: true, type: true },
+           })
+         ).docs.map((doc) => [doc.id, { name: doc.name, type: doc.type ?? "" }])
+@@ -318,10 +323,10 @@ export default async function Review({
+             >
+               <div className={s.meta}>
+                 <span>
+-                  <b aria-hidden="true">▤</b> Заявка-контейнер
++                  <b aria-hidden="true">▤</b> Пакет заявок
+                 </span>
+                 <span>{appWorld?.name ?? "Мир не указан"}</span>
+-                <span>Изменений: {ids.length}</span>
++                <span>Заявок в пакете: {ids.length}</span>
+                 <span className={s.stage} data-stage={app.stage}>
+                   {stageLabels[app.stage]}
+                 </span>
+@@ -333,37 +338,55 @@ export default async function Review({
+               </p>
+               {app.note && <p className={s.summary}>{app.note}</p>}
+ 
+-              <div className={s.links}>
+-                <small>Изменения в заявке</small>
+-                <ul>
+-                  {ids.map((entityId) => {
+-                    const found = changeById.get(entityId);
++              <div className={s.changes}>
++                <small>Заявки в пакете · раскройте, чтобы прочитать</small>
++                {ids.map((entityId) => {
++                  const entity = changeById.get(entityId);
++                  if (!entity)
+                     return (
+-                      <li key={entityId}>
+-                        <span aria-hidden="true">
+-                          {entityType(found?.type)?.glyph ?? "·"}
+-                        </span>
+-                        <span>
+-                          {found?.name ?? `Запись №${entityId}`}
+-                          {found?.type && (
+-                            <i> · {entityType(found.type)?.singular}</i>
+-                          )}
+-                        </span>
+-                      </li>
++                      <p key={entityId} className={s.summary}>
++                        Заявка №{entityId} недоступна.
++                      </p>
+                     );
+-                  })}
+-                </ul>
++                  const info = entityType(entity.type);
++                  return (
++                    <details key={entityId} className={s.change}>
++                      <summary>
++                        <span aria-hidden="true">{info?.glyph ?? "·"}</span>{" "}
++                        {entity.name} <i>· {info?.singular ?? "Запись"}</i>
++                      </summary>
++                      <div className={s.changeBody}>
++                        <EntityView
++                          entity={entity}
++                          author={
++                            authorNames.get(numId(entity.author)) ?? author
++                          }
++                          relatedNames={relatedNames}
++                        />
++                        <History value={entity.reviewLog} />
++                        {admin && (
++                          <a
++                            className={s.link}
++                            href={`/admin/collections/entities/${entity.id}`}
++                          >
++                            Открыть в админ-панели ↗
++                          </a>
++                        )}
++                      </div>
++                    </details>
++                  );
++                })}
+               </div>
+ 
+               <History value={app.reviewLog} />
+               <details className={s.body}>
+-                <summary>Вернуть заявку на доработку</summary>
++                <summary>Вернуть пакет на доработку</summary>
+                 <form action={decide} className={s.feedback}>
+                   <input type="hidden" name="application" value={app.id} />
+                   <input type="hidden" name="back" value={back()} />
+                   <input type="hidden" name="intent" value="return" />
+                   <label>
+-                    Что нужно исправить во всей заявке?
++                    Что нужно исправить во всём пакете?
+                     <textarea name="reason" rows={4} required maxLength={2000} />
+                   </label>
+                   <button className={s.secondary}>Отправить автору</button>
+@@ -375,8 +398,8 @@ export default async function Review({
+                   <input type="hidden" name="back" value={back()} />
+                   <button className={s.primary}>
+                     {admin
+-                      ? "Одобрить и канонизировать заявку"
+-                      : "Канонизировать заявку"}
++                      ? "Одобрить и канонизировать пакет"
++                      : "Канонизировать пакет"}
+                   </button>
+                 </form>
+                 {admin && (
+@@ -393,9 +416,6 @@ export default async function Review({
+         })}
+ 
+       {queue.docs.map((entity) => {
+-        const info = entityType(entity.type);
+-        const entityWorld =
+-          typeof entity.world === "object" ? entity.world : null;
+         const authorId =
+           typeof entity.author === "object" && entity.author
+             ? entity.author.id
+@@ -407,98 +427,17 @@ export default async function Review({
+           "displayName" in entity.author
+             ? entity.author.displayName
+             : "Автор не указан");
+-        const created = new Date(entity.createdAt).toLocaleDateString("ru-RU", {
+-          timeZone: "UTC",
+-          day: "numeric",
+-          month: "long",
+-          year: "numeric",
+-        });
+         return (
+           <article
+             className={s.card}
+             key={entity.id}
+             id={`entity-${entity.id}`}
+           >
+-            <div className={s.meta}>
+-              <span>
+-                <b aria-hidden="true">{info?.glyph}</b>{" "}
+-                {info?.singular ?? "Запись"}
+-                {entity.code && <i className={s.code}>{entity.code}</i>}
+-              </span>
+-              <span>{entityWorld?.name ?? "Мир не указан"}</span>
+-              <span>
+-                {entity.visibility !== "public"
+-                  ? visibilityLabels[entity.visibility]
+-                  : "Открытая"}
+-                {entity.gameDate
+-                  ? ` · игра ${new Date(entity.gameDate).toLocaleDateString("ru-RU")}`
+-                  : ""}
+-              </span>
+-              {entity.affectsWorlds && (
+-                <span className={s.flag}>Затрагивает другие миры</span>
+-              )}
+-              <span className={s.stage} data-stage={entity.stage}>
+-                {stageLabels[entity.stage]}
+-              </span>
+-            </div>
+-
+-            <h2>{entity.name}</h2>
+-            <p className={s.by}>
+-              {author} · {created}
+-            </p>
+-
+-            {entity.summary && <p className={s.summary}>{entity.summary}</p>}
+-            {entity.related?.length ? (
+-              <div className={s.links}>
+-                <small>Связанные записи</small>
+-                <ul>
+-                  {entity.related.map((row, index) => {
+-                    const id =
+-                      typeof row.entity === "number"
+-                        ? row.entity
+-                        : (row.entity?.id ?? 0);
+-                    const found = relatedNames.get(id);
+-                    return (
+-                      <li key={row.id ?? index}>
+-                        <span aria-hidden="true">
+-                          {entityType(found?.type)?.glyph ?? "·"}
+-                        </span>
+-                        <span>
+-                          {found?.name ?? `Запись №${id}`}
+-                          {row.label && <i> · {row.label}</i>}
+-                        </span>
+-                      </li>
+-                    );
+-                  })}
+-                </ul>
+-              </div>
+-            ) : null}
+-            {mediaUrl(entity.image) && (
+-              // eslint-disable-next-line @next/next/no-img-element
+-              <img
+-                className={s.preview}
+-                src={mediaUrl(entity.image)}
+-                alt={mediaAlt(entity.image)}
+-              />
+-            )}
+-            {entity.body?.root?.children?.length ? (
+-              <details className={s.body}>
+-                <summary>Показать текст заявки</summary>
+-                <div className={s.rich}>
+-                  <RichText data={entity.body} />
+-                </div>
+-              </details>
+-            ) : (
+-              <p className={s.summary}>Автор не добавил основной текст.</p>
+-            )}
+-
+-            {entity.tags?.length ? (
+-              <div className={s.tags}>
+-                {entity.tags.map((tag) => (
+-                  <span key={tag.id ?? tag.tag}>{tag.tag}</span>
+-                ))}
+-              </div>
+-            ) : null}
++            <EntityView
++              entity={entity}
++              author={author}
++              relatedNames={relatedNames}
++            />
+ 
+             <History value={entity.reviewLog} />
+             <details className={s.body}>
+diff --git a/src/app/(frontend)/(cabinet)/review/review.module.css b/src/app/(frontend)/(cabinet)/review/review.module.css
+index bc0ab6b..6126017 100644
+--- a/src/app/(frontend)/(cabinet)/review/review.module.css
++++ b/src/app/(frontend)/(cabinet)/review/review.module.css
+@@ -303,3 +303,43 @@
+   font-style: normal;
+   font-size: 12.5px;
+ }
++
++/* Заявки внутри пакета: каждая раскрывается и показывает своё содержимое. */
++.changes {
++  display: grid;
++  gap: 8px;
++  margin: 0 0 4px;
++}
++.changes > small {
++  color: #96a2b1;
++  font-size: 11px;
++  letter-spacing: 0.08em;
++  text-transform: uppercase;
++}
++.change {
++  padding: 10px 14px;
++  border: 1px solid var(--b);
++  border-radius: 5px;
++  background: #10161c;
++}
++.change > summary {
++  width: fit-content;
++  color: #e6ddd0;
++  font-size: 15px;
++  cursor: pointer;
++}
++.change > summary i {
++  color: #8b96a4;
++  font-style: normal;
++  font-size: 13px;
++}
++.change[open] > summary {
++  margin-bottom: 10px;
++  color: var(--g);
++}
++.changeBody {
++  display: grid;
++  gap: 10px;
++  padding-top: 10px;
++  border-top: 1px solid var(--b);
++}
+diff --git a/src/app/(frontend)/(cabinet)/workspace/applications/actions.ts b/src/app/(frontend)/(cabinet)/workspace/applications/actions.ts
+index 4d19e92..559884f 100644
+--- a/src/app/(frontend)/(cabinet)/workspace/applications/actions.ts
++++ b/src/app/(frontend)/(cabinet)/workspace/applications/actions.ts
+@@ -16,7 +16,7 @@ function errorCode(error: unknown, fallback = "denied") {
+   return fallback;
+ }
+ 
+-/** Новая заявка-контейнер: название, пояснение и несколько своих черновиков. */
++/** Новый пакет заявок: название, пояснение и несколько своих черновиков. */
+ export async function createApplication(formData: FormData) {
+   const { payload, user } = await session();
+   if (!user) redirect("/login?next=/workspace/applications");
+diff --git a/src/app/(frontend)/(cabinet)/workspace/applications/page.tsx b/src/app/(frontend)/(cabinet)/workspace/applications/page.tsx
+index 4288415..fb8d180 100644
+--- a/src/app/(frontend)/(cabinet)/workspace/applications/page.tsx
++++ b/src/app/(frontend)/(cabinet)/workspace/applications/page.tsx
+@@ -1,5 +1,6 @@
+ import { notFound, redirect } from "next/navigation";
+ import { atLeast } from "@/access";
++import { CABINET } from "@/lib/cabinet";
+ import {
+   applicationState,
+   applicationStateLabels,
+@@ -16,26 +17,28 @@ import {
+   sendApplication,
+ } from "./actions";
+ import s from "../workspace.module.css";
++import c from "../../cabinet.module.css";
+ import { Crumbs, PageHead } from "../../_ui/parts";
+ 
+ export const metadata = {
+-  title: "Заявки · Маяк Междумирья",
++  title: "Пакеты заявок · Маяк Междумирья",
+   robots: { index: false },
+ };
+ export const dynamic = "force-dynamic";
+ 
+ const messages = {
+-  created: "Заявка собрана. Проверьте изменения и отправьте её Куратору.",
+-  sent: "Заявка отправлена Куратору — все изменения ушли на рассмотрение вместе.",
+-  removed: "Заявка удалена. Записи остались в «Моих материалах».",
++  created: "Пакет собран. Проверьте заявки и отправьте его Куратору.",
++  sent: "Пакет отправлен Куратору — все его заявки ушли на рассмотрение вместе.",
++  removed: "Пакет удалён. Записи остались в «Моих материалах».",
+ } as const;
+ 
+ const errors = {
+   invalid:
+-    "Проверьте поля: название, мир и хотя бы одно изменение из этого мира.",
+-  rights: "Для заявок нужны права ведущего. Войдите под своей учётной записью.",
++    "Проверьте поля: название пакета, мир и хотя бы одна ваша заявка из этого мира.",
++  rights:
++    "Для пакетов нужны права ведущего. Войдите под своей учётной записью.",
+   denied:
+-    "Не получилось: запись уже в другой заявке, на рассмотрении или вне ваших миров.",
++    "Не получилось: запись уже в другом пакете, на рассмотрении или вне ваших миров.",
+ } as const;
+ 
+ const idOf = (value: unknown): number =>
+@@ -117,7 +120,7 @@ export default async function ApplicationsPage({
+       ).docs
+     : [];
+ 
+-  // Одна запись — одна заявка: уже включённые в заявку не предлагаем.
++  // Одна запись — один пакет: уже включённые в пакет не предлагаем.
+   const taken = new Set(applications.flatMap((a) => changeIds(a.changes)));
+   const free = mine.filter((e) => editableEntity(e) && !taken.has(e.id));
+ 
+@@ -141,13 +144,34 @@ export default async function ApplicationsPage({
+   );
+ 
+   const worldName = new Map<number, string>(worlds.map((w) => [w.id, w.name]));
++  const createHref = `${CABINET.materials}?new=${
++    worlds.length === 1 ? worlds[0].id : "choose"
++  }`;
+ 
+   return (
+     <main className={s.main}>
+-      <Crumbs items={[{ label: "Заявки" }]} />
++      <Crumbs
++        items={[
++          { label: "Мои материалы", href: CABINET.materials },
++          { label: "Пакеты заявок" },
++        ]}
++      />
+       <PageHead
+-        title="Заявки"
+-        lead="Заявка-контейнер собирает несколько изменений канона в один пакет: Куратор рассматривает её одной карточкой и канонизирует либо возвращает на доработку целиком, с одним комментарием."
++        kicker="Мои материалы"
++        title="Пакеты заявок"
++        lead="Пакет объединяет несколько ваших заявок — черновиков и записей на доработке. Куратор раскрывает каждую заявку пакета, а решает весь пакет целиком: канонизирует все заявки или возвращает пакет на доработку с одним комментарием. Одна запись — один пакет."
++        actions={
++          worlds.length > 0 ? (
++            <>
++              <a className={c.btnGhost} href={CABINET.materials}>
++                Мои материалы
++              </a>
++              <a className={c.btn} href={createHref}>
++                ＋ Создать запись
++              </a>
++            </>
++          ) : undefined
++        }
+       />
+ 
+       {typeof query.done === "string" &&
+@@ -164,102 +188,113 @@ export default async function ApplicationsPage({
+         )}
+ 
+       <section className={s.panel}>
+-        <small>Новая заявка</small>
+-        <h2>Собрать несколько изменений</h2>
++        <small>Новый пакет</small>
++        <h2>Собрать пакет заявок</h2>
+         {!worlds.length && (
+           <p>
+-            У вас пока нет миров, где вы ведёте игры. Заявка собирается из
++            У вас пока нет миров, где вы ведёте игры. Пакет собирается из
+             черновиков и записей на доработке в ваших мирах.
+           </p>
+         )}
+         {worlds.length > 0 && !free.length && (
+-          <p>
+-            Свободных записей для заявки нет: черновики и записи на доработке
+-            уже разобраны по заявкам или отсутствуют. Создайте материал в
+-            «Моих материалах» — он появится здесь.
+-          </p>
++          <>
++            <p>
++              Свободных заявок для пакета нет: черновики и записи на доработке
++              уже разобраны по пакетам или отсутствуют. Создайте запись в «Моих
++              материалах» — черновик появится здесь.
++            </p>
++            <a className={c.btn} href={createHref}>
++              ＋ Создать запись
++            </a>
++          </>
+         )}
+         {worlds.length > 0 && free.length > 0 && (
+-          <details className={s.more}>
+-            <summary>Собрать заявку</summary>
+-            <form action={createApplication} className={s.fields}>
+-              <label className={s.field}>
+-                <span>Название заявки</span>
+-                <input type="text" name="title" required maxLength={200} />
+-              </label>
+-              <label className={s.field}>
+-                <span>Мир</span>
+-                <select name="world" required defaultValue={worldIds[0]}>
+-                  {worlds.map((w) => (
+-                    <option key={w.id} value={w.id}>
+-                      {w.name}
+-                    </option>
+-                  ))}
+-                </select>
+-              </label>
+-              <label className={s.field}>
+-                <span>Что меняется (необязательно)</span>
+-                <textarea name="note" rows={3} maxLength={2000} />
+-              </label>
+-              <div>
+-                <span className={s.hint}>
+-                  Изменения: ваши черновики и записи на доработке
+-                </span>
+-                <div className={s.picks}>
+-                  {worlds.map((w) => {
+-                    const rows = free.filter((e) => idOf(e.world) === w.id);
+-                    if (!rows.length) return null;
+-                    return (
+-                      <div key={w.id}>
+-                        <small className={s.hint}>{w.name}</small>
+-                        {rows.map((entity) => (
+-                          <label className={s.pick} key={entity.id}>
+-                            <input
+-                              type="checkbox"
+-                              name="changes"
+-                              value={entity.id}
+-                            />
+-                            <span>
+-                              <b aria-hidden="true">
+-                                {entityType(entity.type)?.glyph}
+-                              </b>{" "}
+-                              {entity.name}
+-                              <small>
+-                                {entityType(entity.type)?.singular ?? "Запись"}
+-                                {entity.needsChanges
+-                                  ? " · на доработке"
+-                                  : " · черновик"}
+-                              </small>
+-                            </span>
+-                          </label>
+-                        ))}
+-                      </div>
+-                    );
+-                  })}
+-                </div>
++          <form action={createApplication} className={s.fields}>
++            <label className={s.field}>
++              <span>Название пакета</span>
++              <input type="text" name="title" required maxLength={200} />
++            </label>
++            <label className={s.field}>
++              <span>Мир</span>
++              <select name="world" required defaultValue={worldIds[0]}>
++                {worlds.map((w) => (
++                  <option key={w.id} value={w.id}>
++                    {w.name}
++                  </option>
++                ))}
++              </select>
++            </label>
++            <label className={s.field}>
++              <span>Что меняется в пакете (необязательно)</span>
++              <textarea name="note" rows={3} maxLength={2000} />
++            </label>
++            <div>
++              <span className={s.hint}>
++                Отметьте заявки: ваши черновики и записи на доработке
++              </span>
++              <div className={s.picks}>
++                {worlds.map((w) => {
++                  const rows = free.filter((e) => idOf(e.world) === w.id);
++                  if (!rows.length) return null;
++                  return (
++                    <div key={w.id}>
++                      <small className={s.hint}>{w.name}</small>
++                      {rows.map((entity) => (
++                        <label className={s.pick} key={entity.id}>
++                          <input
++                            type="checkbox"
++                            name="changes"
++                            value={entity.id}
++                          />
++                          <span>
++                            <b aria-hidden="true">
++                              {entityType(entity.type)?.glyph}
++                            </b>{" "}
++                            {entity.name}
++                            <small>
++                              {entityType(entity.type)?.singular ?? "Запись"}
++                              {entity.needsChanges
++                                ? " · на доработке"
++                                : " · черновик"}
++                            </small>
++                          </span>
++                        </label>
++                      ))}
++                    </div>
++                  );
++                })}
+               </div>
+-              <button>Собрать заявку</button>
+-            </form>
+-          </details>
++            </div>
++            <button>Собрать пакет</button>
++          </form>
+         )}
+       </section>
+ 
+-      {!applications.length && (
+-        <section className={s.panel}>
+-          <h2>Заявок пока нет</h2>
++      <section className={s.panel}>
++        <small>Мои пакеты</small>
++        <h2>
++          {applications.length
++            ? `Пакетов: ${applications.length}`
++            : "Пакетов пока нет"}
++        </h2>
++        {!applications.length && (
+           <p>
+-            Соберите заявку из нескольких изменений — она появится здесь, а
+-            Куратор увидит её в очереди заявок одной карточкой.
++            Соберите пакет из нескольких заявок — Куратор увидит его в очереди
++            одной карточкой и решит все заявки сразу.
+           </p>
+-        </section>
+-      )}
++        )}
++      </section>
+ 
+       {applications.map((app) => {
+         const state = applicationState(app as any);
+         const ids = changeIds(app.changes);
+         const editable = state === "draft" || state === "revision";
+         return (
+-          <article key={app.id} className={s.panel}>
++          <article
++            key={app.id}
++            id={`package-${app.id}`}
++            className={s.panel}
++          >
+             <small>
+               {worldName.get(idOf(app.world)) ?? "Мир архива"} ·{" "}
+               {applicationStateLabels[state]}
+@@ -285,18 +320,19 @@ export default async function ApplicationsPage({
+ 
+             {state === "waiting" && (
+               <p>
+-                Заявка у Куратора: он канонизирует все изменения сразу или
+-                вернёт заявку на доработку с общим комментарием.
++                Пакет у Куратора: он раскрывает каждую заявку пакета и одним
++                решением канонизирует все заявки или возвращает пакет на
++                доработку.
+               </p>
+             )}
+             {state === "revision" && (
+               <p>
+-                Куратор вернул заявку на доработку: поправьте записи в «Моих
+-                материалах» и отправьте заявку снова.
++                Куратор вернул пакет на доработку: поправьте записи в «Моих
++                материалах» и отправьте пакет снова.
+               </p>
+             )}
+             {state === "canon" && (
+-              <p>Заявка канонизирована: все её изменения вошли в канон мира.</p>
++              <p>Пакет канонизирован: все его заявки вошли в канон мира.</p>
+             )}
+ 
+             <History value={app.reviewLog} />
+@@ -307,19 +343,19 @@ export default async function ApplicationsPage({
+                   <input type="hidden" name="application" value={app.id} />
+                   <button>
+                     {state === "revision"
+-                      ? "Отправить снова"
+-                      : "Отправить на рассмотрение"}
++                      ? "Отправить пакет снова"
++                      : "Отправить пакет на рассмотрение"}
+                   </button>
+                 </form>
+               )}
+               {editable && (
+                 <form action={removeApplication}>
+                   <input type="hidden" name="application" value={app.id} />
+-                  <button className={s.ghost}>Удалить заявку</button>
++                  <button className={s.ghost}>Удалить пакет</button>
+                 </form>
+               )}
+               <small>
+-                Изменений: {ids.length} · создана{" "}
++                Заявок: {ids.length} · создан{" "}
+                 {new Date(app.createdAt).toLocaleDateString("ru-RU", {
+                   timeZone: "UTC",
+                   day: "numeric",
+diff --git a/src/app/(frontend)/(cabinet)/workspace/curator/page.tsx b/src/app/(frontend)/(cabinet)/workspace/curator/page.tsx
+index 5f80b18..0ead329 100644
+--- a/src/app/(frontend)/(cabinet)/workspace/curator/page.tsx
++++ b/src/app/(frontend)/(cabinet)/workspace/curator/page.tsx
+@@ -18,15 +18,15 @@ export const dynamic = "force-dynamic";
+ const messages = {
+   canon: "Запись переведена в «Канон».",
+   returned: "Заявка возвращена автору. Комментарий сохранён.",
+-  "bundle-canon": "Заявка канонизирована целиком: все её изменения вошли в канон.",
+-  "bundle-returned": "Заявка возвращена автору целиком. Комментарий сохранён.",
++  "bundle-canon": "Пакет заявок канонизирован целиком: все заявки пакета вошли в канон.",
++  "bundle-returned": "Пакет заявок возвращён автору целиком. Комментарий сохранён.",
+ } as const;
+ 
+ const errors = {
+   rights: "Для этого действия нужны права Куратора.",
+   invalid: "Запрос не распознан. Обновите страницу и повторите.",
+   denied: "Изменения не применены: запись вне ваших миров или уже недоступна.",
+-  bundle: "Запись входит в заявку-контейнер: решение принимается по заявке целиком.",
++  bundle: "Запись входит в пакет заявок: решение принимается по пакету целиком.",
+ } as const;
+ 
+ /** Сколько заявок показываем в сводке мира до перехода в общую очередь. */
+@@ -101,8 +101,8 @@ export default async function CuratorWorkspace({
+ 
+   // Очередь: отправленные заявки и одобренные, ждущие канонизации.
+   // Возвращённые на доработку Куратору не показываем — он с ними ничего не делает.
+-  // Заявки-контейнеры: их изменения решаются только целиком, поэтому в
+-  // одиночной очереди они не показываются — только счётчик заявок.
++  // Пакеты заявок: их заявки решаются только целиком, поэтому в одиночной
++  // очереди они не показываются — только счётчик пакетов.
+   const bundles = ids.length
+     ? (
+         await payload.find({
+@@ -268,7 +268,7 @@ export default async function CuratorWorkspace({
+                   </span>
+                   {c.bundles > 0 && (
+                     <a href={queueHref}>
+-                      Заявок-контейнеров <b>{c.bundles}</b>
++                      Пакетов заявок <b>{c.bundles}</b>
+                     </a>
+                   )}
+                 </div>
+diff --git a/src/app/(frontend)/(cabinet)/workspace/materials/actions.ts b/src/app/(frontend)/(cabinet)/workspace/materials/actions.ts
+index 5b91217..d13726c 100644
+--- a/src/app/(frontend)/(cabinet)/workspace/materials/actions.ts
++++ b/src/app/(frontend)/(cabinet)/workspace/materials/actions.ts
+@@ -114,7 +114,7 @@ export async function send(id: number): Promise<{ error?: string }> {
+   if (!doc.needsChanges && doc._status !== "draft")
+     return { error: "Материал уже на рассмотрении." };
+ 
+-  // Запись из заявки-контейнера уходит Куратору только вместе с заявкой.
++  // Запись из пакета заявок уходит Куратору только вместе с пакетом.
+   const bundle = await payload
+     .find({
+       collection: "applications",
+diff --git a/src/app/(frontend)/(cabinet)/workspace/materials/page.tsx b/src/app/(frontend)/(cabinet)/workspace/materials/page.tsx
+index b4ae2f2..4fd41dd 100644
+--- a/src/app/(frontend)/(cabinet)/workspace/materials/page.tsx
++++ b/src/app/(frontend)/(cabinet)/workspace/materials/page.tsx
+@@ -3,6 +3,7 @@ import { RichText } from "@payloadcms/richtext-lexical/react";
+ import { atLeast } from "@/access";
+ import { entityType, visibilityLabels } from "@/lib/entities";
+ import { CABINET } from "@/lib/cabinet";
++import { applicationState } from "@/lib/applications";
+ import { mediaAlt, mediaUrl } from "@/lib/media";
+ import { session } from "../../../session";
+ import { Editor } from "./Editor";
+@@ -150,6 +151,42 @@ export default async function Materials({
+   if (q.new && q.new !== "choose" && !world) notFound();
+   const edit = world && (!item || ["draft", "revision"].includes(state(item)));
+ 
++  // Запись может входить в пакет заявок: тогда она уходит Куратору и решается
++  // только вместе с пакетом — предупреждаем об этом прямо в карточке.
++  const bundle = item
++    ? await payload
++        .find({
++          collection: "applications",
++          user,
++          overrideAccess: false,
++          draft: false,
++          depth: 0,
++          limit: 1,
++          where: { changes: { in: [item.id] } },
++          select: {
++            title: true,
++            stage: true,
++            needsChanges: true,
++            submittedAt: true,
++          },
++        })
++        .then((r) => r.docs[0] ?? null)
++        .catch(() => null)
++    : null;
++  const bundleNote = bundle
++    ? {
++        draft:
++          "пакет ещё не отправлен — отправьте его целиком в «Пакетах заявок»",
++        waiting:
++          "пакет ждёт решения Куратора — оно принимается сразу по всем его заявкам",
++        approved:
++          "пакет ждёт решения Куратора — оно принимается сразу по всем его заявкам",
++        revision:
++          "пакет на доработке — поправьте записи и отправьте пакет снова",
++        canon: "пакет уже в каноне",
++      }[applicationState(bundle as any)]
++    : "";
++
+   // Связанные записи: выбирают из канона этого мира, доступного автору.
+   // В просмотре показываем только те связанные записи, что автору видны.
+   const linkedIds = (item?.related ?? [])
+@@ -213,6 +250,11 @@ export default async function Materials({
+               ? "Новая запись"
+               : "Мои материалы"
+         }
++        lead={
++          !q.new && !item
++            ? "Ваши записи и одиночные заявки: черновик можно дописать и отправить Куратору по одной. Несколько заявок сразу собирает пакет заявок — Куратор решает его целиком."
++            : undefined
++        }
+         actions={
+           !q.new && worlds.length > 0 ? (
+             <>
+@@ -224,6 +266,9 @@ export default async function Materials({
+               >
+                 ⚡ Быстрая заявка
+               </a>
++              <a className={c.btnGhost} href={CABINET.applications}>
++                Пакеты заявок
++              </a>
+               <a
+                 className={c.btn}
+                 href={`${path}?new=${
+@@ -292,6 +337,17 @@ export default async function Materials({
+                     </p>
+                   )}
+                   <History value={item.reviewLog} />
++                  {bundle && (
++                    <p>
++                      Запись входит в пакет заявок{" "}
++                      <a
++                        href={`${CABINET.applications}#package-${bundle.id}`}
++                      >
++                        «{bundle.title}»
++                      </a>{" "}
++                      — {bundleNote}. Пакет решается только целиком.
++                    </p>
++                  )}
+                 </>
+               )}
+               {edit && world ? (
+diff --git a/src/collections/Applications.ts b/src/collections/Applications.ts
+index 789215f..4963563 100644
+--- a/src/collections/Applications.ts
++++ b/src/collections/Applications.ts
+@@ -27,9 +27,9 @@ const idsOf = (value: unknown): number[] => [
+ ];
+ 
+ /**
+- * Состав заявки: только черновики и записи на доработке того же мира и того
+- * же автора. Запись не может входить в две заявки — иначе её решения
+- * разъедутся между контейнерами.
++ * Состав пакета: только черновики и записи на доработке того же мира и того
++ * же автора. Запись не может входить в два пакета — иначе её решения
++ * разъедутся между пакетами.
+  */
+ async function checkChanges(
+   req: PayloadRequest,
+@@ -51,18 +51,18 @@ async function checkChanges(
+     select: { world: true, author: true, _status: true, needsChanges: true },
+   });
+   if (found.docs.length !== ids.length)
+-    throw new APIError("Часть изменений не найдена.", 400);
++    throw new APIError("Часть заявок не найдена.", 400);
+   for (const entity of found.docs as any[]) {
+     if (String(worldIdOf(entity)) !== String(world))
+       throw new APIError(
+-        "Изменения должны быть из того же мира, что и заявка.",
++        "Заявки пакета должны быть из того же мира, что и пакет.",
+         400,
+       );
+     if (refId(entity.author) !== authorId)
+-      throw new APIError("В заявку входят только записи её автора.", 400);
++      throw new APIError("В пакет входят только записи автора пакета.", 400);
+     if (!editableEntity(entity))
+       throw new APIError(
+-        "В заявку входят только черновики и записи на доработке.",
++        "В пакет входят только черновики и записи на доработке.",
+         400,
+       );
+   }
+@@ -83,33 +83,33 @@ async function checkChanges(
+   });
+   if (busy.docs.length)
+     throw new APIError(
+-      `Запись уже входит в заявку «${String(busy.docs[0].title ?? "")}». Одна запись — одна заявка.`,
++      `Запись уже входит в пакет «${String(busy.docs[0].title ?? "")}». Одна запись — один пакет.`,
+       400,
+     );
+   return ids;
+ }
+ 
+ /**
+- * Заявка-контейнер (v0.5.1): несколько изменений канона одним пакетом.
++ * Пакет заявок (v0.5.1): несколько заявок одним пакетом.
+  *
+  * Автор (Мастер, ведущий Куратор, Администратор) собирает свои черновики и
+- * записи на доработке в одну заявку и отправляет её Куратору. Куратор видит
+- * одну карточку со списком изменений и решает судьбу всей заявки сразу:
+- * «Канонизировать» переводит в канон все изменения, «Вернуть на доработку» —
+- * возвращает автору все изменения с одним общим комментарием.
++ * записи на доработке в один пакет и отправляет его Куратору. Куратор видит
++ * одну карточку, раскрывает каждую заявку пакета и решает судьбу всего пакета
++ * сразу: «Канонизировать» переводит в канон все заявки, «Вернуть на
++ * доработку» — возвращает автору все заявки с одним общим комментарием.
+  *
+- * Состав заявки фиксируется при отправке: пока заявка на рассмотрении,
+- * менять её нельзя. Одиночные записи (без заявки) по-прежнему рассматриваются
+- * по одной.
++ * Состав пакета фиксируется при отправке: пока пакет на рассмотрении,
++ * менять его нельзя. Одиночные записи (без пакета) по-прежнему
++ * рассматриваются по одной.
+  */
+ export const Applications: CollectionConfig = {
+   slug: "applications",
+-  labels: { singular: "Заявка-контейнер", plural: "Заявки-контейнеры" },
++  labels: { singular: "Пакет заявок", plural: "Пакеты заявок" },
+   admin: {
+     useAsTitle: "title",
+     defaultColumns: ["title", "world", "author", "stage", "needsChanges"],
+     description:
+-      "Заявки-контейнеры: несколько изменений канона в одном пакете. Куратор рассматривает и канонизирует заявку целиком, одной карточкой.",
++      "Пакет заявок: несколько заявок одним решением. Куратор раскрывает каждую заявку пакета и канонизирует все или возвращает пакет на доработку с одним комментарием.",
+   },
+   access: {
+     read: readApplications,
+@@ -123,7 +123,7 @@ export const Applications: CollectionConfig = {
+         const doc = data as Record<string, any>;
+         const old = originalDoc as Record<string, any> | undefined;
+         const u = req.user;
+-        if (!u) throw new APIError("Нужны права на заявки.", 403);
++        if (!u) throw new APIError("Нужны права на пакеты заявок.", 403);
+ 
+         const history: any[] = Array.isArray(old?.reviewLog)
+           ? [...old.reviewLog]
+@@ -139,16 +139,16 @@ export const Applications: CollectionConfig = {
+         if (operation === "create") {
+           const world = Number(worldIdOf({ world: doc.world }));
+           if (!Number.isSafeInteger(world) || world < 1)
+-            throw new APIError("Выберите мир заявки.", 400);
++            throw new APIError("Выберите мир пакета.", 400);
+           const title = String(doc.title ?? "").trim();
+           if (!title || title.length > 200)
+-            throw new APIError("Укажите название заявки (до 200 знаков).", 400);
++            throw new APIError("Укажите название пакета (до 200 знаков).", 400);
+           const note = String(doc.note ?? "").trim();
+           if (note.length > 2000)
+             throw new APIError("Пояснение длиннее 2000 знаков.", 400);
+           const changes = await checkChanges(req, doc.changes, u.id, world, 0);
+           if (!changes.length)
+-            throw new APIError("Включите в заявку хотя бы одно изменение.", 400);
++            throw new APIError("Включите в пакет хотя бы одну заявку.", 400);
+           doc.title = title;
+           doc.note = note || null;
+           doc.world = world;
+@@ -188,10 +188,10 @@ export const Applications: CollectionConfig = {
+         }
+ 
+         if (req.context.submitted === true) {
+-          // Отправка Куратору: состав заявки зафиксирован, изменения уже
++          // Отправка Куратору: состав пакета зафиксирован, изменения уже
+           // опубликованы тем же действием.
+           if (old?.submittedAt && old?.needsChanges !== true)
+-            throw new APIError("Заявка уже на рассмотрении.", 400);
++            throw new APIError("Пакет уже на рассмотрении.", 400);
+           doc.title = old?.title;
+           doc.note = old?.note;
+           doc.world = old?.world;
+@@ -205,22 +205,22 @@ export const Applications: CollectionConfig = {
+           return doc;
+         }
+ 
+-        // Правка автором: только пока заявка не отправлена или возвращена.
++        // Правка автором: только пока пакет не отправлен или возвращён.
+         if (old?.submittedAt && old?.needsChanges !== true)
+           throw new APIError(
+-            "Отправленную заявку рассматривает Куратор — менять её нельзя.",
++            "Отправленный пакет рассматривает Куратор — менять его нельзя.",
+             400,
+           );
+         const title = String(doc.title ?? old?.title ?? "").trim();
+         if (!title || title.length > 200)
+-          throw new APIError("Укажите название заявки (до 200 знаков).", 400);
++          throw new APIError("Укажите название пакета (до 200 знаков).", 400);
+         const authorId = refId(old?.author) ?? Number(u.id);
+         const changes =
+           doc.changes === undefined
+             ? idsOf(old?.changes)
+             : await checkChanges(req, doc.changes, authorId, world, refId(old?.id) ?? 0);
+         if (!changes.length)
+-          throw new APIError("Включите в заявку хотя бы одно изменение.", 400);
++          throw new APIError("Включите в пакет хотя бы одну заявку.", 400);
+         doc.title = title;
+         doc.changes = changes;
+         doc.author = old?.author;
+@@ -261,7 +261,7 @@ export const Applications: CollectionConfig = {
+     {
+       name: "title",
+       type: "text",
+-      label: "Название заявки",
++      label: "Название пакета",
+       required: true,
+       maxLength: 200,
+     },
+@@ -285,11 +285,11 @@ export const Applications: CollectionConfig = {
+     {
+       name: "note",
+       type: "textarea",
+-      label: "Что меняется",
++      label: "Что меняется в пакете",
+       maxLength: 2000,
+       admin: {
+         description:
+-          "Общее пояснение для Куратора: зачем нужна заявка и что в ней главное.",
++          "Общее пояснение для Куратора: зачем нужен пакет и что в нём главное.",
+       },
+     },
+     {
+@@ -297,10 +297,10 @@ export const Applications: CollectionConfig = {
+       type: "relationship",
+       relationTo: "entities",
+       hasMany: true,
+-      label: "Изменения",
++      label: "Заявки в пакете",
+       admin: {
+         description:
+-          "Черновики и записи на доработке этого же мира и этого же автора. Одна запись может входить только в одну заявку.",
++          "Черновики и записи на доработке этого же мира и этого же автора. Одна запись может входить только в один пакет.",
+       },
+     },
+     {
+@@ -318,7 +318,7 @@ export const Applications: CollectionConfig = {
+       admin: {
+         position: "sidebar",
+         description:
+-          "Заявку-контейнер целиком переводит в канон Куратор этого мира, Администратор или Хранитель.",
++          "Пакет целиком переводит в канон Куратор этого мира, Администратор или Хранитель.",
+       },
+     },
+     {
+diff --git a/src/lib/applications.ts b/src/lib/applications.ts
+index 44226ca..1059bab 100644
+--- a/src/lib/applications.ts
++++ b/src/lib/applications.ts
+@@ -1,7 +1,7 @@
+ import type { Payload } from "payload";
+ import type { Application } from "@/payload-types";
+ 
+-/** Состояния заявки-контейнера в кабинете: одно слово — один экран. */
++/** Состояния пакета заявок в кабинете: одно слово — один экран. */
+ export type ApplicationState =
+   | "draft"
+   | "waiting"
+@@ -18,7 +18,7 @@ export const applicationStateLabels: Record<ApplicationState, string> = {
+ };
+ 
+ /**
+- * Состояние заявки-контейнера:
++ * Состояние пакета заявок:
+  * черновик → на рассмотрении → канон либо на доработке (и снова на рассмотрении).
+  */
+ export function applicationState(
+@@ -54,7 +54,7 @@ export const changeIds = (value: unknown): number[] => [
+   ),
+ ];
+ 
+-/** Запись входит в заявку-контейнер, которая ждёт решения Куратора? */
++/** Запись входит в пакет заявок, который ждёт решения Куратора? */
+ export async function inBundle(
+   payload: Payload,
+   entityId: number,
+@@ -141,7 +141,7 @@ export async function submitBundle(
+ }
+ 
+ /**
+- * Решение по заявке-контейнеру: одна судьба на все её изменения.
++ * Решение по пакету заявок: одна судьба на все его заявки.
+  * Сначала проверяем, что все изменения ещё ждут решения, и только потом
+  * переводим их — чтобы заявка не распалась на половину.
+  */
+diff --git a/src/lib/cabinet.ts b/src/lib/cabinet.ts
+index 2a9a344..746ff98 100644
+--- a/src/lib/cabinet.ts
++++ b/src/lib/cabinet.ts
+@@ -18,7 +18,7 @@ export const TITLES = {
+   worlds: "Мои миры",
+   materials: "Мои материалы",
+   quick: "Быстрая заявка",
+-  applications: "Заявки",
++  applications: "Пакеты заявок",
+   openings: "Открытия",
+   received: "Открытия · Полученные",
+   issued: "Открытия · Выданные",

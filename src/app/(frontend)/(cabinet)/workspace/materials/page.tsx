@@ -3,6 +3,7 @@ import { RichText } from "@payloadcms/richtext-lexical/react";
 import { atLeast } from "@/access";
 import { entityType, visibilityLabels } from "@/lib/entities";
 import { CABINET } from "@/lib/cabinet";
+import { applicationState } from "@/lib/applications";
 import { mediaAlt, mediaUrl } from "@/lib/media";
 import { session } from "../../../session";
 import { Editor } from "./Editor";
@@ -150,6 +151,42 @@ export default async function Materials({
   if (q.new && q.new !== "choose" && !world) notFound();
   const edit = world && (!item || ["draft", "revision"].includes(state(item)));
 
+  // Запись может входить в пакет заявок: тогда она уходит Куратору и решается
+  // только вместе с пакетом — предупреждаем об этом прямо в карточке.
+  const bundle = item
+    ? await payload
+        .find({
+          collection: "applications",
+          user,
+          overrideAccess: false,
+          draft: false,
+          depth: 0,
+          limit: 1,
+          where: { changes: { in: [item.id] } },
+          select: {
+            title: true,
+            stage: true,
+            needsChanges: true,
+            submittedAt: true,
+          },
+        })
+        .then((r) => r.docs[0] ?? null)
+        .catch(() => null)
+    : null;
+  const bundleNote = bundle
+    ? {
+        draft:
+          "пакет ещё не отправлен — отправьте его целиком в «Пакетах заявок»",
+        waiting:
+          "пакет ждёт решения Куратора — оно принимается сразу по всем его заявкам",
+        approved:
+          "пакет ждёт решения Куратора — оно принимается сразу по всем его заявкам",
+        revision:
+          "пакет на доработке — поправьте записи и отправьте пакет снова",
+        canon: "пакет уже в каноне",
+      }[applicationState(bundle as any)]
+    : "";
+
   // Связанные записи: выбирают из канона этого мира, доступного автору.
   // В просмотре показываем только те связанные записи, что автору видны.
   const linkedIds = (item?.related ?? [])
@@ -213,6 +250,11 @@ export default async function Materials({
               ? "Новая запись"
               : "Мои материалы"
         }
+        lead={
+          !q.new && !item
+            ? "Ваши записи и одиночные заявки: черновик можно дописать и отправить Куратору по одной. Несколько заявок сразу собирает пакет заявок — Куратор решает его целиком."
+            : undefined
+        }
         actions={
           !q.new && worlds.length > 0 ? (
             <>
@@ -223,6 +265,9 @@ export default async function Materials({
                 }`}
               >
                 ⚡ Быстрая заявка
+              </a>
+              <a className={c.btnGhost} href={CABINET.applications}>
+                Пакеты заявок
               </a>
               <a
                 className={c.btn}
@@ -292,6 +337,17 @@ export default async function Materials({
                     </p>
                   )}
                   <History value={item.reviewLog} />
+                  {bundle && (
+                    <p>
+                      Запись входит в пакет заявок{" "}
+                      <a
+                        href={`${CABINET.applications}#package-${bundle.id}`}
+                      >
+                        «{bundle.title}»
+                      </a>{" "}
+                      — {bundleNote}. Пакет решается только целиком.
+                    </p>
+                  )}
                 </>
               )}
               {edit && world ? (

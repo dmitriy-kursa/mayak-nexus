@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import type { Where } from "payload";
 import { atLeast } from "@/access";
+import { changeIds } from "@/lib/applications";
 import { entityType, stageLabels } from "@/lib/entities";
 import { teamHref } from "@/lib/cabinet";
 import { decide } from "../../review/actions";
@@ -17,12 +18,15 @@ export const dynamic = "force-dynamic";
 const messages = {
   canon: "Запись переведена в «Канон».",
   returned: "Заявка возвращена автору. Комментарий сохранён.",
+  "bundle-canon": "Пакет заявок канонизирован целиком: все заявки пакета вошли в канон.",
+  "bundle-returned": "Пакет заявок возвращён автору целиком. Комментарий сохранён.",
 } as const;
 
 const errors = {
   rights: "Для этого действия нужны права Куратора.",
   invalid: "Запрос не распознан. Обновите страницу и повторите.",
   denied: "Изменения не применены: запись вне ваших миров или уже недоступна.",
+  bundle: "Запись входит в пакет заявок: решение принимается по пакету целиком.",
 } as const;
 
 /** Сколько заявок показываем в сводке мира до перехода в общую очередь. */
@@ -90,15 +94,44 @@ export default async function CuratorWorkspace({
       ).docs
     : [];
 
-  const worldOf = (e: (typeof rows)[number]) =>
-    typeof e.world === "object" && e.world ? e.world.id : Number(e.world);
+  const worldOf = (e: { world?: unknown }) =>
+    typeof e.world === "object" && e.world
+      ? (e.world as { id: number }).id
+      : Number(e.world);
 
   // Очередь: отправленные заявки и одобренные, ждущие канонизации.
   // Возвращённые на доработку Куратору не показываем — он с ними ничего не делает.
+  // Пакеты заявок: их заявки решаются только целиком, поэтому в одиночной
+  // очереди они не показываются — только счётчик пакетов.
+  const bundles = ids.length
+    ? (
+        await payload.find({
+          collection: "applications",
+          user,
+          overrideAccess: false,
+          draft: false,
+          depth: 0,
+          pagination: false,
+          limit: 0,
+          sort: "-submittedAt",
+          where: {
+            and: [
+              { submittedAt: { not_equals: null } },
+              { needsChanges: { not_equals: true } },
+              { stage: { in: ["draft", "approved"] } },
+              { world: { in: ids } },
+            ],
+          },
+          select: { title: true, world: true, changes: true },
+        })
+      ).docs
+    : [];
+  const bundledIds = new Set<number>(bundles.flatMap((b) => changeIds(b.changes)));
   const pending = rows.filter(
     (e) =>
       e.needsChanges !== true &&
-      (e.stage === "draft" || e.stage === "approved"),
+      (e.stage === "draft" || e.stage === "approved") &&
+      !bundledIds.has(e.id),
   );
   const canon = rows.filter(
     (e) => e.needsChanges !== true && e.stage === "canon",
@@ -139,6 +172,7 @@ export default async function CuratorWorkspace({
       approved: queue.filter((e) => e.stage === "approved").length,
       flagged: queue.filter((e) => e.affectsWorlds === true).length,
       canon: canon.filter((e) => worldOf(e) === id).length,
+      bundles: bundles.filter((b) => worldOf(b) === id).length,
     };
   };
   const total = {
@@ -232,6 +266,11 @@ export default async function CuratorWorkspace({
                   <span>
                     Затрагивают другие миры <b>{c.flagged}</b>
                   </span>
+                  {c.bundles > 0 && (
+                    <a href={queueHref}>
+                      Пакетов заявок <b>{c.bundles}</b>
+                    </a>
+                  )}
                 </div>
 
                 {c.queue.length > 0 && (

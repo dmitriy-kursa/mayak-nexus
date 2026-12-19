@@ -239,6 +239,82 @@ export const canEditWorld: Access = async ({ req }) => {
  * Кто выдаёт Открытия: команда мира (Куратор и Мастер), Администратор и Хранитель.
  * Создание проверяет мир открытия, изменение и удаление — через Where по мирам команды.
  */
+/* ---------- Пакеты заявок (v0.5.1) ---------- */
+
+/**
+ * Пакет заявок видит её автор, команда мира (Куратор и Мастер) и Хранитель.
+ * Остальным она не нужна: заявка — рабочий документ автора и Куратора.
+ */
+export const readApplications: Access = async ({ req }) => {
+  const u = req.user;
+  if (!u) return false;
+  if (atLeast(u, "lorekeeper")) return true;
+  const rules: Where[] = [{ author: { equals: u.id } }];
+  if (atLeast(u, "gm")) {
+    const { team } = await assignments(req);
+    if (team.length) rules.push({ world: { in: team } });
+  }
+  return { or: rules };
+};
+/** Создаёт заявку участник команды мира, Администратор или Хранитель. */
+export const createApplications: Access = async ({ req, data }) => {
+  const u = req.user;
+  if (!u) return false;
+  if (atLeast(u, "lorekeeper")) return true;
+  if (!atLeast(u, "gm")) return false;
+  const { team } = await assignments(req);
+  const world = worldIdOf(data);
+  return world !== null && hasID(team, world);
+};
+/**
+ * Меняет заявку Куратор этого мира (и выше), а автор — только пока она
+ * черновик или возвращена на доработку.
+ */
+export const updateApplications: Access = async ({ req }) => {
+  const u = req.user;
+  if (!u) return false;
+  if (atLeast(u, "lorekeeper")) return true;
+  if (!atLeast(u, "gm")) return false;
+  const { lead } = await assignments(req);
+  const rules: Where[] = [];
+  if (lead.length) rules.push({ world: { in: lead } });
+  rules.push({
+    and: [
+      { author: { equals: u.id } },
+      {
+        or: [
+          { submittedAt: { equals: null } },
+          { needsChanges: { equals: true } },
+        ],
+      },
+    ],
+  });
+  return { or: rules };
+};
+/** Удалить заявку может команда мира, а автор — пока она не на рассмотрении. */
+export const deleteApplications: Access = async ({ req }) => {
+  const u = req.user;
+  if (!u) return false;
+  if (atLeast(u, "lorekeeper")) return true;
+  if (!atLeast(u, "gm")) return false;
+  const { lead } = await assignments(req);
+  const rules: Where[] = [
+    {
+      and: [
+        { author: { equals: u.id } },
+        {
+          or: [
+            { submittedAt: { equals: null } },
+            { needsChanges: { equals: true } },
+          ],
+        },
+      ],
+    },
+  ];
+  if (lead.length) rules.push({ world: { in: lead } });
+  return { or: rules };
+};
+
 export const canCreateOpening: Access = async ({ req, data }) => {
   const u = req.user;
   if (!u) return false;

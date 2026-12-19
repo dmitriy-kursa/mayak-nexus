@@ -114,6 +114,29 @@ export async function send(id: number): Promise<{ error?: string }> {
   if (!doc.needsChanges && doc._status !== "draft")
     return { error: "Материал уже на рассмотрении." };
 
+  // Запись из пакета заявок уходит Куратору только вместе с пакетом.
+  const bundle = await payload
+    .find({
+      collection: "applications",
+      overrideAccess: true,
+      draft: false,
+      depth: 0,
+      limit: 1,
+      pagination: false,
+      where: {
+        and: [
+          { changes: { in: [doc.id] } },
+          { needsChanges: { not_equals: true } },
+        ],
+      },
+      select: { title: true },
+    })
+    .catch(() => null);
+  if (bundle?.docs?.length)
+    return {
+      error: `Запись входит в заявку «${String(bundle.docs[0].title ?? "")}» — отправьте заявку целиком в разделе «Заявки».`,
+    };
+
   const text = plain(doc.body);
   if (text !== null && !text.trim())
     return { error: "Добавьте основной текст перед отправкой." };

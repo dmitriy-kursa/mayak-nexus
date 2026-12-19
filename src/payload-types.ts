@@ -73,6 +73,7 @@ export interface Config {
     entities: Entity;
     openings: Opening;
     grants: Grant;
+    applications: Application;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -90,6 +91,7 @@ export interface Config {
     entities: EntitiesSelect<false> | EntitiesSelect<true>;
     openings: OpeningsSelect<false> | OpeningsSelect<true>;
     grants: GrantsSelect<false> | GrantsSelect<true>;
+    applications: ApplicationsSelect<false> | ApplicationsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -511,6 +513,43 @@ export interface Grant {
   createdAt: string;
 }
 /**
+ * Пакет заявок: несколько заявок одним решением. Куратор раскрывает каждую заявку пакета и канонизирует все или возвращает пакет на доработку с одним комментарием.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "applications".
+ */
+export interface Application {
+  id: number;
+  needsChanges?: boolean | null;
+  reviewLog?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  title: string;
+  world: number | World;
+  author?: (number | null) | User;
+  /**
+   * Общее пояснение для Куратора: зачем нужен пакет и что в нём главное.
+   */
+  note?: string | null;
+  /**
+   * Черновики и записи на доработке этого же мира и этого же автора. Одна запись может входить только в один пакет.
+   */
+  changes?: (number | Entity)[] | null;
+  /**
+   * Пакет целиком переводит в канон Куратор этого мира, Администратор или Хранитель.
+   */
+  stage: 'draft' | 'approved' | 'canon';
+  submittedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -557,6 +596,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'grants';
         value: number | Grant;
+      } | null)
+    | ({
+        relationTo: 'applications';
+        value: number | Application;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -756,6 +799,23 @@ export interface GrantsSelect<T extends boolean = true> {
   revoked?: T;
   revokedAt?: T;
   revokedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "applications_select".
+ */
+export interface ApplicationsSelect<T extends boolean = true> {
+  needsChanges?: T;
+  reviewLog?: T;
+  title?: T;
+  world?: T;
+  author?: T;
+  note?: T;
+  changes?: T;
+  stage?: T;
+  submittedAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }

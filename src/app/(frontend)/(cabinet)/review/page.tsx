@@ -1,12 +1,12 @@
 import { History } from "../workspace/materials/History";
 import { atLeast } from "@/access";
 import { notFound, redirect } from "next/navigation";
-import { RichText } from "@payloadcms/richtext-lexical/react";
 import type { Where } from "payload";
-import { entityType, stageLabels, visibilityLabels } from "@/lib/entities";
+import { changeIds } from "@/lib/applications";
+import { entityType, stageLabels } from "@/lib/entities";
 import { session } from "../../session";
-import { mediaAlt, mediaUrl } from "@/lib/media";
 import { decide } from "./actions";
+import { EntityView } from "./EntityView";
 import s from "./review.module.css";
 import { Chips, Crumbs, PageHead } from "../_ui/parts";
 
@@ -20,13 +20,22 @@ const messages = {
   returned: "Материал возвращён автору. Комментарий сохранён.",
   approved: "Заявка переведена в «Одобрено».",
   canon: "Запись переведена в «Канон».",
+  "bundle-canon": "Пакет заявок канонизирован целиком: все заявки пакета вошли в канон.",
+  "bundle-returned": "Пакет заявок возвращён автору целиком. Комментарий сохранён.",
 } as const;
 
 const errors = {
   rights: "Для этого действия нужны права Администратора или Хранителя.",
   invalid: "Запрос не распознан. Обновите страницу и повторите.",
   denied: "Изменения не применены: запись вне ваших миров или уже недоступна.",
+  bundle:
+    "Запись входит в пакет заявок: решение принимается по пакету целиком, одной карточкой.",
 } as const;
+
+const numId = (value: unknown): number =>
+  typeof value === "object" && value
+    ? Number((value as { id?: unknown }).id ?? 0)
+    : Number(value);
 
 export default async function Review({
   searchParams,
@@ -68,11 +77,71 @@ export default async function Review({
   const world = worlds.docs.find((item) => item.slug === worldSlug);
 
   if (worldSlug && !world) notFound();
+  const worldIds = worlds.docs.length ? worlds.docs.map((w) => w.id) : [-1];
+
+  // Пакеты заявок: несколько заявок одним пакетом. Их заявки отдельными
+  // карточками не показываем — решение одно на весь пакет.
+  const bundles = await payload.find({
+    collection: "applications",
+    user,
+    overrideAccess: false,
+    draft: false,
+    depth: 0,
+    pagination: false,
+    limit: 0,
+    sort: "-submittedAt",
+    where: {
+      and: [
+        { submittedAt: { not_equals: null } },
+        { needsChanges: { not_equals: true } },
+        { stage: { in: ["draft", "approved"] } },
+        { world: { in: world ? [world.id] : worldIds } },
+      ],
+    },
+    select: {
+      title: true,
+      note: true,
+      world: true,
+      author: true,
+      changes: true,
+      stage: true,
+      submittedAt: true,
+      createdAt: true,
+      reviewLog: true,
+    },
+  });
+  const bundledIds = bundles.docs.flatMap((row) => changeIds(row.changes));
+
+  // Один набор полей на карточку: одиночная заявка и заявка внутри пакета
+  // показываются одинаково.
+  const cardSelect = {
+    name: true,
+    slug: true,
+    type: true,
+    stage: true,
+    needsChanges: true,
+    visibility: true,
+    code: true,
+    summary: true,
+    image: true,
+    body: true,
+    gameDate: true,
+    affectsWorlds: true,
+    reviewLog: true,
+    tags: true,
+    related: true,
+    world: true,
+    author: true,
+    updatedAt: true,
+    createdAt: true,
+  } as const;
+
   const conditions: Where[] = [
     { _status: { equals: "published" } },
     { needsChanges: { equals: false } },
     { stage: { in: ["draft", "approved"] } },
-    { world: { in: worlds.docs.length ? worlds.docs.map((w) => w.id) : [-1] } },
+    { world: { in: worldIds } },
+    { id: { not_in: bundledIds.length ? bundledIds : [-1] } },
   ];
   if (world) conditions.push({ world: { equals: world.id } });
 
@@ -86,26 +155,7 @@ export default async function Review({
     depth: 1,
     limit: 10,
     page,
-    select: {
-      name: true,
-      slug: true,
-      type: true,
-      stage: true,
-      visibility: true,
-      code: true,
-      summary: true,
-      image: true,
-      body: true,
-      gameDate: true,
-      affectsWorlds: true,
-      reviewLog: true,
-      tags: true,
-      related: true,
-      world: true,
-      author: true,
-      updatedAt: true,
-      createdAt: true,
-    },
+    select: cardSelect,
   });
 
   // При выборочных полях связанный автор приходит без имени. Дочитываем
@@ -121,6 +171,10 @@ export default async function Review({
         .filter((value): value is number => typeof value === "number"),
     ),
   ];
+  for (const row of bundles.docs) {
+    const id = numId(row.author);
+    if (Number.isSafeInteger(id) && id > 0) authorIds.push(id);
+  }
   const authorNames = new Map<number, string>(
     authorIds.length
       ? (
@@ -137,13 +191,36 @@ export default async function Review({
       : [],
   );
 
+  // Заявки, собранные в пакеты: полные документы — Куратор раскрывает каждую
+  // заявку пакета и читает её так же, как одиночную.
+  const bundledChangeIds = [
+    ...new Set(bundles.docs.flatMap((row) => changeIds(row.changes))),
+  ];
+  const changeById = new Map<number, any>(
+    bundledChangeIds.length
+      ? (
+          await payload.find({
+            collection: "entities",
+            user,
+            overrideAccess: false,
+            draft: false,
+            depth: 1,
+            limit: 0,
+            pagination: false,
+            where: { id: { in: bundledChangeIds } },
+            select: cardSelect,
+          })
+        ).docs.map((doc) => [doc.id, doc])
+      : [],
+  );
+
   // Связанные записи заявок: показываем только те, что проверяющему доступны.
   // Названия читаем отдельным запросом — при выборке с depth они приходят без имён.
   const relatedIds = [
     ...new Set(
-      queue.docs
+      [...queue.docs, ...changeById.values()]
         .flatMap((row) => row.related ?? [])
-        .map((row) =>
+        .map((row: any) =>
           typeof row.entity === "number" ? row.entity : row.entity?.id,
         )
         .filter((id): id is number => typeof id === "number"),
@@ -179,8 +256,8 @@ export default async function Review({
     return search ? `/review?${search}` : "/review";
   };
 
-  const pending = queue.totalDocs;
   const admin = atLeast(user, "admin");
+  const pending = queue.totalDocs + (page === 1 ? bundles.totalDocs : 0);
 
   return (
     <main className={s.main}>
@@ -227,10 +304,118 @@ export default async function Review({
         )}
       </div>
 
+      {page === 1 &&
+        bundles.docs.map((app) => {
+          const ids = changeIds(app.changes);
+          const appWorld = worlds.docs.find(
+            (item) => item.id === numId(app.world),
+          );
+          const author = authorNames.get(numId(app.author)) ?? "Автор не указан";
+          const created = new Date(app.submittedAt ?? app.createdAt).toLocaleDateString(
+            "ru-RU",
+            { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" },
+          );
+          return (
+            <article
+              className={s.card}
+              key={`bundle-${app.id}`}
+              id={`application-${app.id}`}
+            >
+              <div className={s.meta}>
+                <span>
+                  <b aria-hidden="true">▤</b> Пакет заявок
+                </span>
+                <span>{appWorld?.name ?? "Мир не указан"}</span>
+                <span>Заявок в пакете: {ids.length}</span>
+                <span className={s.stage} data-stage={app.stage}>
+                  {stageLabels[app.stage]}
+                </span>
+              </div>
+
+              <h2>{app.title}</h2>
+              <p className={s.by}>
+                {author} · {created}
+              </p>
+              {app.note && <p className={s.summary}>{app.note}</p>}
+
+              <div className={s.changes}>
+                <small>Заявки в пакете · раскройте, чтобы прочитать</small>
+                {ids.map((entityId) => {
+                  const entity = changeById.get(entityId);
+                  if (!entity)
+                    return (
+                      <p key={entityId} className={s.summary}>
+                        Заявка №{entityId} недоступна.
+                      </p>
+                    );
+                  const info = entityType(entity.type);
+                  return (
+                    <details key={entityId} className={s.change}>
+                      <summary>
+                        <span aria-hidden="true">{info?.glyph ?? "·"}</span>{" "}
+                        {entity.name} <i>· {info?.singular ?? "Запись"}</i>
+                      </summary>
+                      <div className={s.changeBody}>
+                        <EntityView
+                          entity={entity}
+                          author={
+                            authorNames.get(numId(entity.author)) ?? author
+                          }
+                          relatedNames={relatedNames}
+                        />
+                        <History value={entity.reviewLog} />
+                        {admin && (
+                          <a
+                            className={s.link}
+                            href={`/admin/collections/entities/${entity.id}`}
+                          >
+                            Открыть в админ-панели ↗
+                          </a>
+                        )}
+                      </div>
+                    </details>
+                  );
+                })}
+              </div>
+
+              <History value={app.reviewLog} />
+              <details className={s.body}>
+                <summary>Вернуть пакет на доработку</summary>
+                <form action={decide} className={s.feedback}>
+                  <input type="hidden" name="application" value={app.id} />
+                  <input type="hidden" name="back" value={back()} />
+                  <input type="hidden" name="intent" value="return" />
+                  <label>
+                    Что нужно исправить во всём пакете?
+                    <textarea name="reason" rows={4} required maxLength={2000} />
+                  </label>
+                  <button className={s.secondary}>Отправить автору</button>
+                </form>
+              </details>
+              <div className={s.actions}>
+                <form action={decide}>
+                  <input type="hidden" name="application" value={app.id} />
+                  <input type="hidden" name="back" value={back()} />
+                  <button className={s.primary}>
+                    {admin
+                      ? "Одобрить и канонизировать пакет"
+                      : "Канонизировать пакет"}
+                  </button>
+                </form>
+                {admin && (
+                  <a
+                    className={s.link}
+                    href={`/admin/collections/applications/${app.id}`}
+                  >
+                    Открыть в админ-панели ↗
+                  </a>
+                )}
+              </div>
+            </article>
+          );
+        })}
+
       {queue.docs.map((entity) => {
-        const info = entityType(entity.type);
-        const entityWorld =
-          typeof entity.world === "object" ? entity.world : null;
         const authorId =
           typeof entity.author === "object" && entity.author
             ? entity.author.id
@@ -242,98 +427,17 @@ export default async function Review({
           "displayName" in entity.author
             ? entity.author.displayName
             : "Автор не указан");
-        const created = new Date(entity.createdAt).toLocaleDateString("ru-RU", {
-          timeZone: "UTC",
-          day: "numeric",
-          month: "long",
-          year: "numeric",
-        });
         return (
           <article
             className={s.card}
             key={entity.id}
             id={`entity-${entity.id}`}
           >
-            <div className={s.meta}>
-              <span>
-                <b aria-hidden="true">{info?.glyph}</b>{" "}
-                {info?.singular ?? "Запись"}
-                {entity.code && <i className={s.code}>{entity.code}</i>}
-              </span>
-              <span>{entityWorld?.name ?? "Мир не указан"}</span>
-              <span>
-                {entity.visibility !== "public"
-                  ? visibilityLabels[entity.visibility]
-                  : "Открытая"}
-                {entity.gameDate
-                  ? ` · игра ${new Date(entity.gameDate).toLocaleDateString("ru-RU")}`
-                  : ""}
-              </span>
-              {entity.affectsWorlds && (
-                <span className={s.flag}>Затрагивает другие миры</span>
-              )}
-              <span className={s.stage} data-stage={entity.stage}>
-                {stageLabels[entity.stage]}
-              </span>
-            </div>
-
-            <h2>{entity.name}</h2>
-            <p className={s.by}>
-              {author} · {created}
-            </p>
-
-            {entity.summary && <p className={s.summary}>{entity.summary}</p>}
-            {entity.related?.length ? (
-              <div className={s.links}>
-                <small>Связанные записи</small>
-                <ul>
-                  {entity.related.map((row, index) => {
-                    const id =
-                      typeof row.entity === "number"
-                        ? row.entity
-                        : (row.entity?.id ?? 0);
-                    const found = relatedNames.get(id);
-                    return (
-                      <li key={row.id ?? index}>
-                        <span aria-hidden="true">
-                          {entityType(found?.type)?.glyph ?? "·"}
-                        </span>
-                        <span>
-                          {found?.name ?? `Запись №${id}`}
-                          {row.label && <i> · {row.label}</i>}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ) : null}
-            {mediaUrl(entity.image) && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                className={s.preview}
-                src={mediaUrl(entity.image)}
-                alt={mediaAlt(entity.image)}
-              />
-            )}
-            {entity.body?.root?.children?.length ? (
-              <details className={s.body}>
-                <summary>Показать текст заявки</summary>
-                <div className={s.rich}>
-                  <RichText data={entity.body} />
-                </div>
-              </details>
-            ) : (
-              <p className={s.summary}>Автор не добавил основной текст.</p>
-            )}
-
-            {entity.tags?.length ? (
-              <div className={s.tags}>
-                {entity.tags.map((tag) => (
-                  <span key={tag.id ?? tag.tag}>{tag.tag}</span>
-                ))}
-              </div>
-            ) : null}
+            <EntityView
+              entity={entity}
+              author={author}
+              relatedNames={relatedNames}
+            />
 
             <History value={entity.reviewLog} />
             <details className={s.body}>
@@ -372,7 +476,7 @@ export default async function Review({
         );
       })}
 
-      {!queue.docs.length && (
+      {!queue.docs.length && !(page === 1 && bundles.totalDocs > 0) && (
         <p className={s.empty}>
           {world
             ? "В этом мире нет заявок, ожидающих решения."

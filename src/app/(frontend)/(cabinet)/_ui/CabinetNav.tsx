@@ -22,7 +22,13 @@ export function CabinetNav({
   counts,
 }: {
   role: string;
-  counts: { worlds: number; materials: number; received: number; queue: number };
+  counts: {
+    worlds: number;
+    materials: number;
+    received: number;
+    queue: number;
+    applications: number;
+  };
 }) {
   const path = usePathname();
   const rank = RANK[role] ?? 0;
@@ -47,6 +53,12 @@ export function CabinetNav({
         href: "/workspace/quick",
         label: "⚡ Быстрая заявка",
         match: (p) => p.startsWith("/workspace/quick"),
+      },
+      {
+        href: "/workspace/applications",
+        label: "Пакеты заявок",
+        count: counts.applications,
+        match: (p) => p.startsWith("/workspace/applications"),
       },
     );
   mine.push({

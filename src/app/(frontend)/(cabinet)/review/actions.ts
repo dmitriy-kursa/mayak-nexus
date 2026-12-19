@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { atLeast } from "@/access";
+import { decideApplication, inBundle } from "@/lib/applications";
 import { session } from "../../session";
 
 function returnPath(value: FormDataEntryValue | null) {
@@ -22,23 +23,42 @@ function withParam(path: string, key: string, value: string) {
 }
 
 export async function decide(formData: FormData) {
-  const id = Number(formData.get("id"));
+  const bundleId = Number(formData.get("application") ?? 0);
+  const id = Number(formData.get("id") ?? 0);
   const revision = formData.get("intent") === "return";
   const reason = String(formData.get("reason") ?? "").trim();
-  const stage = "canon";
   const stamp = String(formData.get("stamp") ?? "");
   const back = returnPath(formData.get("back"));
   const { payload, user } = await session();
 
   if (!user) redirect("/login?next=/review");
   if (!atLeast(user, "curator")) redirect(withParam(back, "error", "rights"));
-  if (
-    !Number.isSafeInteger(id) ||
-    id <= 0 ||
-    !stamp ||
-    (revision && (!reason || reason.length > 2000))
-  )
+  if (revision && (!reason || reason.length > 2000))
     redirect(withParam(back, "error", "invalid"));
+
+  // Пакет заявок: решение принимается сразу по всем его заявкам.
+  if (Number.isSafeInteger(bundleId) && bundleId > 0) {
+    let outcome: "ok" | "invalid" | "denied" = "denied";
+    try {
+      outcome = await decideApplication(payload, user, bundleId, revision, reason);
+    } catch {
+      outcome = "denied";
+    }
+    revalidatePath("/review");
+    revalidatePath("/workspace/curator");
+    revalidatePath("/workspace/applications");
+    revalidatePath("/worlds");
+    redirect(
+      outcome === "ok"
+        ? withParam(back, "done", revision ? "bundle-returned" : "bundle-canon")
+        : withParam(back, "error", outcome === "invalid" ? "invalid" : "denied"),
+    );
+  }
+
+  if (!Number.isSafeInteger(id) || id <= 0 || !stamp)
+    redirect(withParam(back, "error", "invalid"));
+  // Запись из пакета заявок поодиночке не решается.
+  if (await inBundle(payload, id)) redirect(withParam(back, "error", "bundle"));
 
   let saved = true;
   try {
@@ -51,7 +71,7 @@ export async function decide(formData: FormData) {
       draft: false,
       overrideLock: false,
       context: { queueStamp: stamp, revision, reason },
-      data: { stage },
+      data: { stage: "canon" },
     });
   } catch {
     saved = false;
@@ -62,7 +82,7 @@ export async function decide(formData: FormData) {
   revalidatePath("/worlds");
   redirect(
     saved
-      ? withParam(back, "done", revision ? "returned" : stage)
+      ? withParam(back, "done", revision ? "returned" : "canon")
       : withParam(back, "error", "denied"),
   );
 }

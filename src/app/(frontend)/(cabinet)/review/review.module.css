@@ -303,3 +303,43 @@
   font-style: normal;
   font-size: 12.5px;
 }
+
+/* Заявки внутри пакета: каждая раскрывается и показывает своё содержимое. */
+.changes {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 4px;
+}
+.changes > small {
+  color: #96a2b1;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.change {
+  padding: 10px 14px;
+  border: 1px solid var(--b);
+  border-radius: 5px;
+  background: #10161c;
+}
+.change > summary {
+  width: fit-content;
+  color: #e6ddd0;
+  font-size: 15px;
+  cursor: pointer;
+}
+.change > summary i {
+  color: #8b96a4;
+  font-style: normal;
+  font-size: 13px;
+}
+.change[open] > summary {
+  margin-bottom: 10px;
+  color: var(--g);
+}
+.changeBody {
+  display: grid;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--b);
+}
