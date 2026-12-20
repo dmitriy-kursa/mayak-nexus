@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import type { Where } from "payload";
 import { changeIds } from "@/lib/applications";
 import {
+  approvesDirectly,
   canConfirm,
   entityScope,
   summarizeApprovals,
@@ -459,13 +460,18 @@ export default async function Review({
         const summary = summarizeApprovals(appRows);
         const targets = targetWorldIds(entity);
         const waitingFinal = cross && entity.stage === "approved";
+        // v0.6.2 — Администратор и Хранитель (мультивселенскую запись — только
+        // Хранитель) решают сами: согласование затронутых миров не обязательно.
+        const direct = cross && approvesDirectly(scope, user);
         let canDecide = true;
         let actionText = admin
           ? "Одобрить и канонизировать"
           : "Канонизировать";
         let waitText = "";
         if (cross && !waitingFinal) {
-          if (scope === "crossworld" && !targets.length) {
+          if (direct) {
+            actionText = "Одобрить и канонизировать";
+          } else if (scope === "crossworld" && !targets.length) {
             canDecide = false;
             waitText =
               "У записи не отмечены затронутые миры. Верните её автору на доработку или попросите дополнить в «Моих материалах».";
@@ -484,13 +490,11 @@ export default async function Review({
               waitText =
                 "Запись одобрена Куратором мира и ждёт утверждения Хранителя.";
             }
-          } else if (!summary.ready) {
-            canDecide = false;
-            waitText = `Запись одобрена Куратором мира, ждёт согласования Кураторов затронутых миров: согласовали ${summary.agreed} из ${summary.total}.`;
           } else if (!canConfirm(entity, user)) {
             canDecide = false;
-            waitText =
-              "Затронутые миры согласовали изменения — запись ждёт утверждения Администратора или Хранителя.";
+            waitText = !summary.ready
+              ? `Запись одобрена Куратором мира, ждёт согласования Кураторов затронутых миров: согласовали ${summary.agreed} из ${summary.total}.`
+              : "Затронутые миры согласовали изменения — запись ждёт утверждения Администратора или Хранителя.";
           } else {
             actionText = "Утвердить и канонизировать";
           }

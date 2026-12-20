@@ -33,6 +33,6 @@ export async function answer(formData: FormData) {
   redirect(
     outcome === "ok"
       ? `/workspace/approvals?done=${agree ? "agreed" : "returned"}`
-      : `/workspace/approvals?error=${outcome === "invalid" ? "invalid" : "denied"}`,
+      : `/workspace/approvals?error=${outcome === "invalid" ? "invalid" : outcome === "canon" ? "canon" : "denied"}`,
   );
 }

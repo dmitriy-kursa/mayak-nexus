@@ -15,14 +15,15 @@ export const metadata = {
 export const dynamic = "force-dynamic";
 
 const messages = {
-  agreed:
-    "Согласовано. Если это было последнее согласование, запись ждёт утверждения Администратора или Хранителя.",
+  agreed: "Согласовано. Решение записано в историю согласований.",
   returned:
     "Запись возвращена автору на доработку. Комментарий сохранён в истории.",
 } as const;
 
 const errors = {
   rights: "Для согласований нужны права Куратора.",
+  canon:
+    "Запись уже в каноне: вернуть её автору нельзя, можно только согласовать.",
   invalid: "Опишите, что нужно исправить: без комментария запись не вернуть.",
   denied: "Согласование уже решено или недоступно.",
 } as const;
@@ -37,8 +38,9 @@ export default async function ApprovalsPage({
   if (!user) redirect("/login?next=/workspace/approvals");
   if (!atLeast(user, "curator")) notFound();
 
-  // Согласования решает Куратор затронутого мира: показываем только миры,
-  // где пользователь — Куратор.
+  // v0.6.2 — Администратор и Хранитель отвечают по любому миру, даже не будучи
+  // его Куратором: им видны согласования всех опубликованных миров.
+  const admin = atLeast(user, "admin");
   const curated = await payload.find({
     collection: "worlds",
     user,
@@ -48,12 +50,14 @@ export default async function ApprovalsPage({
     pagination: false,
     limit: 0,
     sort: "name",
-    where: {
-      and: [
-        { _status: { equals: "published" } },
-        { curators: { in: [user.id] } },
-      ],
-    },
+    where: admin
+      ? { _status: { equals: "published" } }
+      : {
+          and: [
+            { _status: { equals: "published" } },
+            { curators: { in: [user.id] } },
+          ],
+        },
     select: { name: true },
   });
   const myWorldIds = curated.docs.map((w) => w.id);
@@ -195,9 +199,17 @@ export default async function ApprovalsPage({
     <main className={s.main}>
       <Crumbs items={[{ label: "Согласования" }]} />
       <PageHead
-        kicker="Рабочее пространство Куратора"
+        kicker={
+          admin
+            ? "Согласования миров"
+            : "Рабочее пространство Куратора"
+        }
         title="Согласования"
-        lead="Межмировые события, которые затрагивают ваши миры. Прочитайте запись и согласуйте изменения или верните автору на доработку с комментарием. Пока согласны не все затронутые миры, запись не уходит в канон."
+        lead={
+          admin
+            ? "Межмировые события во всех опубликованных мирах. Администратор и Хранитель отвечают по любому миру, даже не будучи его Куратором."
+            : "Межмировые события, которые затрагивают ваши миры. Прочитайте запись и согласуйте изменения или верните автору на доработку с комментарием. Пока согласны не все затронутые миры, запись не уходит в канон."
+        }
       />
 
       {typeof query.done === "string" &&
@@ -251,7 +263,12 @@ export default async function ApprovalsPage({
         const author = authorNames.get(authorId) ?? "Автор не указан";
         return (
           <article key={row.id} className={s.panel} id={`approval-${row.id}`}>
-            <small>Согласование · {worldName} · вопрос к Куратору мира</small>
+            <small>
+              Согласование · {worldName} ·{" "}
+              {entity.stage === "canon"
+                ? "запись уже в каноне: согласие покажет её в энциклопедии вашего мира"
+                : "вопрос к Куратору мира"}
+            </small>
             <EntityView
               entity={entity}
               author={author}
@@ -264,23 +281,25 @@ export default async function ApprovalsPage({
                 <input type="hidden" name="approval" value={row.id} />
                 <button>Согласовать</button>
               </form>
-              <details>
-                <summary>Вернуть на доработку</summary>
-                <form action={answer} className={s.fields}>
-                  <input type="hidden" name="approval" value={row.id} />
-                  <input type="hidden" name="intent" value="return" />
-                  <label className={s.field}>
-                    <span>Что нужно исправить?</span>
-                    <textarea
-                      name="note"
-                      rows={3}
-                      required
-                      maxLength={2000}
-                    />
-                  </label>
-                  <button className={s.ghost}>Отправить автору</button>
-                </form>
-              </details>
+              {entity.stage !== "canon" && (
+                <details>
+                  <summary>Вернуть на доработку</summary>
+                  <form action={answer} className={s.fields}>
+                    <input type="hidden" name="approval" value={row.id} />
+                    <input type="hidden" name="intent" value="return" />
+                    <label className={s.field}>
+                      <span>Что нужно исправить?</span>
+                      <textarea
+                        name="note"
+                        rows={3}
+                        required
+                        maxLength={2000}
+                      />
+                    </label>
+                    <button className={s.ghost}>Отправить автору</button>
+                  </form>
+                </details>
+              )}
             </div>
           </article>
         );

@@ -176,7 +176,7 @@ async function curatesWorld(
   return res.totalDocs > 0;
 }
 
-export type ApprovalOutcome = "ok" | "invalid" | "denied";
+export type ApprovalOutcome = "ok" | "invalid" | "denied" | "canon";
 
 /**
  * Решение Куратора затронутого мира по согласованию.
@@ -209,6 +209,22 @@ export async function decideApproval(
   if (!agree && !note) return "invalid";
   if (approval.decision === "returned") return "invalid";
 
+  const entityId = refId(approval.entity);
+  const entity = entityId
+    ? await payload
+        .findByID({
+          collection: "entities",
+          overrideAccess: true,
+          draft: false,
+          depth: 0,
+          id: entityId,
+        })
+        .catch(() => null)
+    : null;
+  // v0.6.2 — канонизированную запись Куратор затронутого мира уже не возвращает автору:
+  // согласование решает только, показывать ли её в энциклопедии этого мира.
+  if (!agree && entity?.stage === "canon") return "canon";
+
   await payload.update({
     collection: "approvals",
     overrideAccess: true,
@@ -223,18 +239,7 @@ export async function decideApproval(
     } as any,
   });
 
-  const entityId = refId(approval.entity);
-  if (!entityId) return "ok";
-  const entity = await payload
-    .findByID({
-      collection: "entities",
-      overrideAccess: true,
-      draft: false,
-      depth: 0,
-      id: entityId,
-    })
-    .catch(() => null);
-  if (!entity) return "ok";
+  if (!entityId || !entity) return "ok";
 
   if (!agree) {
     // Запись уходит автору; остальные согласования этой волны больше не нужны.
@@ -284,6 +289,16 @@ export async function decideApproval(
 export function canConfirm(entity: any, user: any): boolean {
   const scope = entityScope(entity);
   if (scope === "world") return true;
+  if (scope === "multiverse") return atLeast(user, "lorekeeper");
+  return atLeast(user, "admin");
+}
+
+/**
+ * Единоличное решение (v0.6.2). Администратор и Хранитель одобряют и канонизируют запись
+ * любого масштаба, даже если не назначены Куратором её мира и затронутые миры ещё не
+ * согласовали изменения. Мультивселенскую запись по-прежнему утверждает только Хранитель.
+ */
+export function approvesDirectly(scope: string, user: any): boolean {
   if (scope === "multiverse") return atLeast(user, "lorekeeper");
   return atLeast(user, "admin");
 }

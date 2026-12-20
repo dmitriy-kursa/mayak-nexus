@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { atLeast } from "@/access";
 import { decideApplication, inBundle } from "@/lib/applications";
 import {
+  approvesDirectly,
   clearApprovals,
   entityScope,
   openApprovals,
@@ -96,8 +97,11 @@ export async function decide(formData: FormData) {
   // Хранителя). Ветку считаем по состоянию до решения.
   const scope = entityScope(entity);
   const cross = scope !== "world";
-  const firstApproval = !revision && cross && entity.stage !== "approved";
-  const finalApproval = !revision && cross && entity.stage === "approved";
+  // v0.6.2 — Администратор и Хранитель (мультивселенскую запись — только Хранитель)
+  // одобряют и канонизируют запись сразу, без согласования затронутых миров.
+  const direct = cross && approvesDirectly(scope, user);
+  const firstApproval = !revision && cross && !direct && entity.stage !== "approved";
+  const finalApproval = !revision && cross && (direct || entity.stage === "approved");
 
   // Межмировой записи без затронутых миров согласование не открыть.
   if (
