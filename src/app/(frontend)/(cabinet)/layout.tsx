@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { atLeast } from "@/access";
 import { session } from "../session";
+import { pendingApprovals, queueCounts } from "@/lib/cabinetCounts";
 import { duty, includesUser } from "./workspace/team";
 import { CabinetNav } from "./_ui/CabinetNav";
 import c from "./cabinet.module.css";
@@ -21,135 +22,127 @@ export default async function CabinetLayout({
   const gm = atLeast(user, "gm");
   const curator = atLeast(user, "curator");
 
-  const { docs } = await payload.find({
-    collection: "worlds",
-    depth: 0,
-    overrideAccess: true,
-    draft: false,
-    pagination: false,
-    limit: 0,
-    sort: "name",
-    where: { _status: { equals: "published" } },
-    select: {
-      name: true,
-      slug: true,
-      curators: true,
-      masters: true,
-      closedAccess: true,
-    },
-  });
-  const worlds = docs
-    .map((w) => ({ ...w, job: duty(user, w) }))
-    .filter((w) => w.job || includesUser(w.closedAccess, user.id));
-  const curates = admin ? worlds : worlds.filter((w) => w.job === "Куратор");
-  // Согласования (v0.6.0): Куратор отвечает только за миры, где он Куратор.
-  const curatedIds = worlds
-    .filter((w) => includesUser(w.curators, user.id))
-    .map((w) => w.id);
+  const worldsRes = await payload
+    .find({
+      collection: "worlds",
+      depth: 0,
+      overrideAccess: true,
+      draft: false,
+      pagination: false,
+      limit: 0,
+      sort: "name",
+      where: { _status: { equals: "published" } },
+      select: {
+        name: true,
+        slug: true,
+        curators: true,
+        masters: true,
+        closedAccess: true,
+      },
+    })
+    .catch(() => null);
+  const allWorlds = (worldsRes?.docs ?? []).map((w: any) => ({
+    ...w,
+    job: duty(user, w),
+  }));
+  const worlds = allWorlds.filter(
+    (w: any) => w.job || includesUser(w.closedAccess, user.id),
+  );
+  const curates = admin
+    ? worlds
+    : worlds.filter((w: any) => w.job === "Куратор");
+  const curateIds = curates.map((w: any) => w.id);
+  // Согласования: Администратор и Хранитель видят все опубликованные миры,
+  // Куратор — только миры, где он назначен Куратором (как на /workspace/approvals).
+  const approvalWorldIds = admin
+    ? worlds.map((w: any) => w.id)
+    : worlds
+        .filter((w: any) => includesUser(w.curators, user.id))
+        .map((w: any) => w.id);
 
-  const [materials, received, queue, applications, approvals] = await Promise.all([
-    gm
-      ? payload
-          .find({
-            collection: "entities",
-            user,
-            overrideAccess: false,
-            draft: true,
-            depth: 0,
-            limit: 1,
-            where: { author: { equals: user.id } },
-            select: { stage: true },
-          })
-          .then((r) => r.totalDocs)
-      : 0,
-    payload
-      .find({
-        collection: "grants",
-        user,
-        overrideAccess: false,
-        depth: 0,
-        limit: 1,
-        where: {
-          and: [
-            { user: { equals: user.id } },
-            { revoked: { not_equals: true } },
-          ],
-        },
-        select: { revoked: true },
-      })
-      .then((r) => r.totalDocs),
-    curator && curates.length
-      ? payload
-          .find({
-            collection: "entities",
-            user,
-            overrideAccess: false,
-            draft: false,
-            depth: 0,
-            limit: 1,
-            where: {
-              and: [
-                { _status: { equals: "published" } },
-                { needsChanges: { equals: false } },
-                { stage: { in: ["draft", "approved"] } },
-                { world: { in: curates.map((w) => w.id) } },
-              ],
-            },
-            select: { stage: true },
-          })
-          .then((r) => r.totalDocs)
-      : 0,
-    gm
-      ? payload
-          .find({
-            collection: "applications",
-            user,
-            overrideAccess: false,
-            draft: false,
-            depth: 0,
-            limit: 1,
-            where: {
-              and: [
-                { author: { equals: user.id } },
-                {
-                  or: [
-                    { submittedAt: { equals: null } },
-                    { needsChanges: { equals: true } },
-                  ],
-                },
-              ],
-            },
-            select: { stage: true },
-          })
-          .then((r) => r.totalDocs)
-      : 0,
-    curator && curatedIds.length
-      ? payload
-          .find({
-            collection: "approvals",
-            user,
-            overrideAccess: false,
-            draft: false,
-            depth: 0,
-            limit: 1,
-            where: {
-              and: [
-                { decision: { equals: "pending" } },
-                { world: { in: curatedIds } },
-              ],
-            },
-            select: { decision: true },
-          })
-          .then((r) => r.totalDocs)
-      : 0,
-  ]);
+  const queuePromise: Promise<number | null> =
+    curator && curateIds.length
+      ? queueCounts(payload, curateIds)
+          .then((r) => r.single + r.bundles)
+          .catch(() => null)
+      : Promise.resolve(0);
+
+  const [materials, received, applications, approvalsRaw, queueRaw] =
+    await Promise.all([
+      gm
+        ? payload
+            .find({
+              collection: "entities",
+              user,
+              overrideAccess: false,
+              draft: true,
+              depth: 0,
+              limit: 1,
+              where: { author: { equals: user.id } },
+              select: { stage: true },
+            })
+            .then((r) => r.totalDocs)
+            .catch(() => null)
+        : Promise.resolve(0),
+      payload
+        .find({
+          collection: "grants",
+          user,
+          overrideAccess: false,
+          depth: 0,
+          limit: 1,
+          where: {
+            and: [
+              { user: { equals: user.id } },
+              { revoked: { not_equals: true } },
+            ],
+          },
+          select: { revoked: true },
+        })
+        .then((r) => r.totalDocs)
+        .catch(() => null),
+      gm
+        ? payload
+            .find({
+              collection: "applications",
+              user,
+              overrideAccess: false,
+              draft: false,
+              depth: 0,
+              limit: 1,
+              where: {
+                and: [
+                  { author: { equals: user.id } },
+                  {
+                    or: [
+                      { submittedAt: { equals: null } },
+                      { needsChanges: { equals: true } },
+                    ],
+                  },
+                ],
+              },
+              select: { stage: true },
+            })
+            .then((r) => r.totalDocs)
+            .catch(() => null)
+        : Promise.resolve(0),
+      curator && approvalWorldIds.length
+        ? pendingApprovals(payload, approvalWorldIds).catch(() => null)
+        : Promise.resolve(0),
+      queuePromise,
+    ]);
+
+  // Если список миров не загрузился, происхождение счётчиков очереди неизвестно:
+  // не показываем ложный ноль.
+  const queue = worldsRes === null ? null : queueRaw;
+  const approvals = worldsRes === null ? null : approvalsRaw;
 
   return (
     <div className={c.frame}>
       <CabinetNav
         role={user.role ?? "initiate"}
         counts={{
-          worlds: worlds.length,
+          worlds: worldsRes === null ? null : worlds.length,
           materials,
           received,
           queue,

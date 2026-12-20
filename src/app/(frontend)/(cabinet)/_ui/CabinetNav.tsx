@@ -13,7 +13,7 @@ const RANK: Record<string, number> = {
 type Item = {
   href: string;
   label: string;
-  count?: number;
+  count?: number | null;
   match: (path: string) => boolean;
 };
 
@@ -23,12 +23,12 @@ export function CabinetNav({
 }: {
   role: string;
   counts: {
-    worlds: number;
-    materials: number;
-    received: number;
-    queue: number;
-    applications: number;
-    approvals: number;
+    worlds: number | null;
+    materials: number | null;
+    received: number | null;
+    queue: number | null;
+    applications: number | null;
+    approvals: number | null;
   };
 }) {
   const path = usePathname();
@@ -37,9 +37,14 @@ export function CabinetNav({
   const mine: Item[] = [
     {
       href: "/workspace",
+      label: "Рабочий стол",
+      match: (p) => p === "/workspace",
+    },
+    {
+      href: "/workspace/worlds",
       label: "Мои миры",
       count: counts.worlds,
-      match: (p) => p === "/workspace" || p.startsWith("/workspace/worlds/"),
+      match: (p) => p.startsWith("/workspace/worlds"),
     },
   ];
   if (rank >= 2)
@@ -97,6 +102,7 @@ export function CabinetNav({
         ]
       : [];
 
+  // Профиль и админ-панель — в меню пользователя в шапке (Shell): дубли не нужны.
   const archive: Item[] = [
     {
       href: "/worlds",
@@ -104,24 +110,10 @@ export function CabinetNav({
       match: (p) => p === "/worlds" || p.startsWith("/worlds/"),
     },
   ];
-  if (rank >= 4)
-    archive.push({
-      href: "/admin",
-      label: "Админ-панель ↗",
-      match: (p) => p.startsWith("/admin"),
-    });
-
-  const account: Item[] = [
-    {
-      href: "/profile",
-      label: "Профиль",
-      match: (p) => p.startsWith("/profile"),
-    },
-  ];
 
   const group = (label: string, items: Item[]) =>
     items.length ? (
-      <div className={c.group} key={label || "account"}>
+      <div className={c.group} key={label}>
         {label && <small>{label}</small>}
         {items.map((it) => (
           <a
@@ -143,7 +135,6 @@ export function CabinetNav({
         {group("Моё", mine)}
         {group("Куратору", curation)}
         {group("Архив", archive)}
-        {group("Профиль", account)}
       </nav>
     </aside>
   );

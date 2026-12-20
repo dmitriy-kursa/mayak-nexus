@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { atLeast } from "@/access";
+import { CABINET } from "@/lib/cabinet";
 import { session } from "../../../session";
 import { worldsFor } from "../materials/model";
 import { QuickForm } from "./QuickForm";
@@ -32,7 +33,11 @@ export default async function Quick({
 
   const q = await searchParams;
   const worlds = await worldsFor(payload, user);
-  const picked = worlds.find((w) => String(w.id) === q.world) ?? worlds[0];
+  // Явно выбранный мир не подменяем первым доступным (QA U1).
+  const asked = typeof q.world === "string" ? q.world : "";
+  const picked = asked
+    ? worlds.find((w) => String(w.id) === asked)
+    : worlds[0];
   // Опубликованные миры для выбора затронутых (v0.6.0).
   const affected = (
     await payload.find({
@@ -72,12 +77,34 @@ export default async function Quick({
             canMultiverse={atLeast(user, "admin")}
           />
         </>
+      ) : asked && worlds.length > 0 ? (
+        <section className={s.card}>
+          <h2>Мир недоступен</h2>
+          <p>
+            Мир, на который вы перешли, больше не входит в ваши назначения.
+            Выберите доступный мир — форма откроется с ним.
+          </p>
+          <p>
+            {worlds.map((w, index) => (
+              <span key={w.id}>
+                {index > 0 && " · "}
+                <a href={`${CABINET.quick}?world=${w.id}`}>{w.name}</a>
+              </span>
+            ))}
+          </p>
+          <p>
+            <a href={CABINET.worlds}>← Мои миры</a>
+          </p>
+        </section>
       ) : (
         <section className={s.card}>
           <h2>Пока некуда подать заявку</h2>
           <p>
             Нужно назначение в опубликованном мире. Обратитесь к Куратору мира
             или к Администратору.
+          </p>
+          <p>
+            <a href={CABINET.catalog}>Каталог миров</a>
           </p>
         </section>
       )}

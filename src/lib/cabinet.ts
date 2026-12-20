@@ -1,6 +1,7 @@
 /** Справочник адресов и названий разделов кабинета. */
 export const CABINET = {
-  worlds: "/workspace",
+  desk: "/workspace",
+  worlds: "/workspace/worlds",
   materials: "/workspace/materials",
   quick: "/workspace/quick",
   applications: "/workspace/applications",
@@ -16,6 +17,7 @@ export const CABINET = {
 } as const;
 
 export const TITLES = {
+  desk: "Рабочий стол",
   worlds: "Мои миры",
   materials: "Мои материалы",
   quick: "Быстрая заявка",
@@ -35,4 +37,4 @@ export const TITLES = {
 
 /** Адрес страницы команды мира. */
 export const teamHref = (slug: string) =>
-  `${CABINET.worlds}/worlds/${encodeURIComponent(slug)}/team`;
+  `${CABINET.worlds}/${encodeURIComponent(slug)}/team`;
