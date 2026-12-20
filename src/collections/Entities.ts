@@ -18,6 +18,7 @@ import {
 import { slugify } from "../lib/slug";
 import { parseClosedFragments } from "../lib/closedFragments";
 import { storeEntityClosed } from "../lib/storeClosedEntity";
+import { approvesDirectly } from "../lib/approvals";
 
 export const Entities: CollectionConfig = {
   slug: "entities",
@@ -180,6 +181,19 @@ export const Entities: CollectionConfig = {
             data.needsChanges = true;
             data.stage = "draft";
             log("Возврат на доработку", text);
+          } else if (
+            scope !== "world" &&
+            old?.stage === "draft" &&
+            approvesDirectly(scope, u)
+          ) {
+            // v0.6.2 — Администратор и Хранитель канонизируют запись любого масштаба
+            // сразу: ни назначение Куратором мира, ни согласование затронутых миров
+            // для этого не нужны. Мультивселенскую запись — только Хранитель.
+            data.stage = "canon";
+            log(
+              "Одобрено и канонизировано",
+              "Решение Администратора или Хранителя.",
+            );
           } else if (scope !== "world" && old?.stage === "draft") {
             // Первое одобрение — Куратор домашнего мира. В канон запись ещё
             // не идёт: межмировую согласуют Кураторы затронутых миров, а
@@ -195,6 +209,9 @@ export const Entities: CollectionConfig = {
             // Финальное утверждение уже одобренной записи.
             const need = scope === "multiverse" ? "lorekeeper" : "admin";
             if (!atLeast(u, need)) return deny();
+            // v0.6.2 — Администратор и Хранитель не ждут согласования затронутых
+            // миров: запись входит в канон их решением.
+            let agreedByAll = true;
             if (scope === "crossworld") {
               const rows = await req.payload.find({
                 collection: "approvals",
@@ -205,13 +222,17 @@ export const Entities: CollectionConfig = {
                 where: { entity: { equals: old.id } },
                 select: { decision: true },
               });
-              const done =
+              agreedByAll =
                 rows.docs.length > 0 &&
                 rows.docs.every((row) => row.decision === "agreed");
-              if (!done) return deny();
             }
             data.stage = "canon";
-            log("Канонизировано");
+            log(
+              "Канонизировано",
+              scope === "crossworld" && !agreedByAll
+                ? "Согласование затронутых миров не завершено: решение Администратора или Хранителя."
+                : "",
+            );
           } else {
             data.stage = "canon";
             log("Канонизировано");
@@ -238,6 +259,22 @@ export const Entities: CollectionConfig = {
           log("Канонизировано");
         data.reviewLog = history;
         return data;
+      },
+    ],
+    beforeDelete: [
+      async ({ req, id }) => {
+        // v0.6.3 — согласования ссылаются на запись обязательной связью, а внешний
+        // ключ создан как ON DELETE set null: попытка обнулить entity_id роняет
+        // транзакцию (NOT NULL), и удаление записи из админ-панели падает с 500
+        // («current transaction is aborted»). Убираем согласования заранее, в той же
+        // транзакции: без записи они смысла не имеют.
+        await req.payload.delete({
+          collection: "approvals",
+          where: { entity: { equals: id } },
+          overrideAccess: true,
+          req,
+          depth: 0,
+        });
       },
     ],
   },
