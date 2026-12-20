@@ -148,6 +148,22 @@ export default async function Materials({
   const world = worlds.find((w) =>
     item ? w.id === item.world : String(w.id) === q.new,
   );
+  // Опубликованные миры для выбора затронутых (v0.6.0): нужны только в форме.
+  const scopeWorlds = worlds.length
+    ? (
+        await payload.find({
+          collection: "worlds",
+          overrideAccess: true,
+          draft: false,
+          depth: 0,
+          pagination: false,
+          limit: 0,
+          sort: "name",
+          where: { _status: { equals: "published" } },
+          select: { name: true },
+        })
+      ).docs.map((w) => ({ id: w.id, name: w.name }))
+    : [];
   if (q.new && q.new !== "choose" && !world) notFound();
   const edit = world && (!item || ["draft", "revision"].includes(state(item)));
 
@@ -357,6 +373,8 @@ export default async function Materials({
                   auto={world.job !== "Мастер"}
                   owner={user.role === "lorekeeper"}
                   canCode={atLeast(user, "curator")}
+                  canMultiverse={atLeast(user, "admin")}
+                  worlds={scopeWorlds}
                   choices={choices}
                   initial={
                     item
@@ -371,7 +389,13 @@ export default async function Materials({
                           gameDate: item.gameDate
                             ? item.gameDate.slice(0, 10)
                             : "",
-                          otherWorlds: Boolean(item.affectsWorlds),
+                          scope:
+                            item.scope ??
+                            (item.affectsWorlds ? "crossworld" : "world"),
+                          affectedWorlds: (item.affectedWorlds ?? []).map(
+                            (w: any) =>
+                              typeof w === "object" && w ? w.id : Number(w),
+                          ),
                           tags: (item.tags ?? [])
                             .map((t) => t.tag)
                             .join(", "),

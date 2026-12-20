@@ -33,6 +33,20 @@ export default async function Quick({
   const q = await searchParams;
   const worlds = await worldsFor(payload, user);
   const picked = worlds.find((w) => String(w.id) === q.world) ?? worlds[0];
+  // Опубликованные миры для выбора затронутых (v0.6.0).
+  const affected = (
+    await payload.find({
+      collection: "worlds",
+      overrideAccess: true,
+      draft: false,
+      depth: 0,
+      pagination: false,
+      limit: 0,
+      sort: "name",
+      where: { _status: { equals: "published" } },
+      select: { name: true },
+    })
+  ).docs.map((w) => ({ id: w.id, name: w.name }));
 
   return (
     <main className={s.main}>
@@ -54,6 +68,8 @@ export default async function Quick({
             initialWorld={picked.id}
             owner={user.role === "lorekeeper"}
             today={todayInMoscow()}
+            affected={affected}
+            canMultiverse={atLeast(user, "admin")}
           />
         </>
       ) : (

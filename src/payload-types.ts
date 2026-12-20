@@ -74,6 +74,7 @@ export interface Config {
     openings: Opening;
     grants: Grant;
     applications: Application;
+    approvals: Approval;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -92,6 +93,7 @@ export interface Config {
     openings: OpeningsSelect<false> | OpeningsSelect<true>;
     grants: GrantsSelect<false> | GrantsSelect<true>;
     applications: ApplicationsSelect<false> | ApplicationsSelect<true>;
+    approvals: ApprovalsSelect<false> | ApprovalsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -298,7 +300,6 @@ export interface Media {
    */
   unpublished?: boolean | null;
   uploadedBy?: (number | null) | User;
-  _objectKey?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -370,7 +371,15 @@ export interface Entity {
    */
   inWorldOrder?: number | null;
   /**
-   * Отметьте, если последствия выходят за пределы этого мира и требуют согласования с другими Кураторами.
+   * Внутримировое канонизирует Куратор мира. Межмировое: Куратор мира одобряет, затронутые миры согласуют, утверждает Администратор или Хранитель. Мультивселенское утверждает только Хранитель.
+   */
+  scope?: ('world' | 'crossworld' | 'multiverse') | null;
+  /**
+   * Для межмирового масштаба: миры, чьи Кураторы должны согласовать изменения. Домашний мир записи выбирать не нужно.
+   */
+  affectedWorlds?: (number | World)[] | null;
+  /**
+   * Служебное поле: заполняется по масштабу (межмировое или мультивселенское).
    */
   affectsWorlds?: boolean | null;
   summary?: string | null;
@@ -550,6 +559,34 @@ export interface Application {
   createdAt: string;
 }
 /**
+ * Согласования межмировых событий: Куратор затронутого мира отвечает, принимать ли изменения к себе в канон.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "approvals".
+ */
+export interface Approval {
+  id: number;
+  entity: number | Entity;
+  /**
+   * Мир, чьи Кураторы должны согласовать изменения.
+   */
+  world: number | World;
+  /**
+   * Мир, где запись создана: его Куратор видит ход согласований.
+   */
+  homeWorld?: (number | null) | World;
+  author?: (number | null) | User;
+  decision: 'pending' | 'agreed' | 'returned';
+  /**
+   * Для возврата на доработку обязателен: автор увидит этот текст в истории рассмотрения.
+   */
+  note?: string | null;
+  decidedBy?: (number | null) | User;
+  decidedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -600,6 +637,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'applications';
         value: number | Application;
+      } | null)
+    | ({
+        relationTo: 'approvals';
+        value: number | Approval;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -683,7 +724,6 @@ export interface MediaSelect<T extends boolean = true> {
   entity?: T;
   unpublished?: T;
   uploadedBy?: T;
-  _objectKey?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
@@ -742,6 +782,8 @@ export interface EntitiesSelect<T extends boolean = true> {
   era?: T;
   inWorldDate?: T;
   inWorldOrder?: T;
+  scope?: T;
+  affectedWorlds?: T;
   affectsWorlds?: T;
   summary?: T;
   body?: T;
@@ -816,6 +858,22 @@ export interface ApplicationsSelect<T extends boolean = true> {
   changes?: T;
   stage?: T;
   submittedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "approvals_select".
+ */
+export interface ApprovalsSelect<T extends boolean = true> {
+  entity?: T;
+  world?: T;
+  homeWorld?: T;
+  author?: T;
+  decision?: T;
+  note?: T;
+  decidedBy?: T;
+  decidedAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }

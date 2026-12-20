@@ -28,3 +28,31 @@ export const visibilityLabels = {
   secret: "Секретная",
   owner: "Тайна",
 } as const;
+
+/**
+ * Поля записи, которые нужны карточке заявки (очередь, согласования, пакеты).
+ * Один набор на все экраны — чтобы карточка везде показывала одно и то же.
+ */
+export const cardSelect = {
+  name: true,
+  slug: true,
+  type: true,
+  stage: true,
+  needsChanges: true,
+  visibility: true,
+  code: true,
+  summary: true,
+  image: true,
+  body: true,
+  gameDate: true,
+  affectsWorlds: true,
+  scope: true,
+  affectedWorlds: true,
+  reviewLog: true,
+  tags: true,
+  related: true,
+  world: true,
+  author: true,
+  updatedAt: true,
+  createdAt: true,
+} as const;

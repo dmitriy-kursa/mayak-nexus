@@ -18,7 +18,8 @@ type Initial = {
   summary: string;
   text: string | null;
   gameDate: string;
-  otherWorlds: boolean;
+  scope: string;
+  affectedWorlds: number[];
   tags: string;
   related: { entity: number; label: string }[];
   code: string;
@@ -30,10 +31,16 @@ export function Editor({
   auto,
   owner,
   canCode,
+  canMultiverse,
+  worlds,
   choices,
   initial,
 }: {
   world: number;
+  /** Можно ли завести мультивселенское событие (Администратор и Хранитель). */
+  canMultiverse: boolean;
+  /** Опубликованные миры для выбора затронутых (без домашнего мира записи). */
+  worlds: { id: number; name: string }[];
   auto: boolean;
   owner: boolean;
   /** Код записи ведёт Куратор и выше — Мастеру поле не показываем. */
@@ -51,7 +58,8 @@ export function Editor({
     summary: initial?.summary ?? "",
     text: initial?.text ?? "",
     gameDate: initial?.gameDate ?? "",
-    otherWorlds: initial?.otherWorlds ?? false,
+    scope: initial?.scope ?? "world",
+    affectedWorlds: initial?.affectedWorlds ?? [],
     tags: initial?.tags ?? "",
     related: initial?.related ?? [],
     code: initial?.code ?? "",
@@ -85,13 +93,6 @@ export function Editor({
       setValues({ ...values, [key]: event.target.value });
       setDone("");
     };
-
-  function flag(key: "otherWorlds") {
-    return (event: React.ChangeEvent<HTMLInputElement>) => {
-      setValues({ ...values, [key]: event.target.checked });
-      setDone("");
-    };
-  }
 
   function addLink() {
     if (locked || values.related.length >= MAX_LINKS) return;
@@ -284,21 +285,64 @@ export function Editor({
           placeholder="через запятую: хроники, север, артефакты"
         />
       </label>
-      <label className={s.check}>
-        <input
-          type="checkbox"
-          name="otherWorlds"
-          checked={values.otherWorlds}
-          onChange={flag("otherWorlds")}
-        />
-        <span>
-          Затрагивает другие миры
-          <small>
-            Последствия выходят за пределы этого мира — Куратор увидит отметку
-            в очереди заявок.
-          </small>
-        </span>
+      <label>
+        Масштаб события
+        <select name="scope" value={values.scope} onChange={field("scope")}>
+          <option value="world">Внутримировое — решает Куратор мира</option>
+          <option value="crossworld">
+            Межмировое — согласуют Кураторы затронутых миров
+          </option>
+          {canMultiverse && (
+            <option value="multiverse">
+              Мультивселенское — утверждает только Хранитель
+            </option>
+          )}
+        </select>
+        <small className={s.hint}>
+          {values.scope === "world"
+            ? "Последствия остаются в этом мире: заявку решает его Куратор."
+            : values.scope === "crossworld"
+              ? "Куратор этого мира одобряет заявку, затронутые миры согласуют, утверждает Администратор или Хранитель."
+              : "Куратор этого мира одобряет заявку, в канон её переводит только Хранитель."}
+        </small>
       </label>
+      {values.scope === "crossworld" && (
+        <fieldset className={s.links}>
+          <legend className={s.legend}>Затронутые миры</legend>
+          {!worlds.filter((item) => item.id !== world).length && (
+            <p className={s.hint}>
+              Других опубликованных миров пока нет — межмировое событие завести
+              некуда.
+            </p>
+          )}
+          {worlds
+            .filter((item) => item.id !== world)
+            .map((item) => (
+              <label key={item.id} className={s.check}>
+                <input
+                  type="checkbox"
+                  name="affectedWorlds"
+                  value={item.id}
+                  checked={values.affectedWorlds.includes(item.id)}
+                  onChange={(event) => {
+                    setValues({
+                      ...values,
+                      affectedWorlds: event.target.checked
+                        ? [...values.affectedWorlds, item.id]
+                        : values.affectedWorlds.filter((id) => id !== item.id),
+                    });
+                    setDone("");
+                  }}
+                />
+                <span>{item.name}</span>
+              </label>
+            ))}
+          <p className={s.hint}>
+            Отметьте миры, чьи Кураторы должны согласовать изменения. Пока
+            согласны не все, запись не уходит в канон.
+          </p>
+        </fieldset>
+      )}
       {initial?.text === null ? (
         <p>
           Текст этой записи содержит сложное форматирование и сохранится без

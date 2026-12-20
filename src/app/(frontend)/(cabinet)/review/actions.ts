@@ -4,6 +4,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { atLeast } from "@/access";
 import { decideApplication, inBundle } from "@/lib/applications";
+import {
+  clearApprovals,
+  entityScope,
+  openApprovals,
+  targetWorldIds,
+} from "@/lib/approvals";
 import { session } from "../../session";
 
 function returnPath(value: FormDataEntryValue | null) {
@@ -20,6 +26,22 @@ function withParam(path: string, key: string, value: string) {
   params.delete("error");
   params.set(key, value);
   return `${target}?${params}`;
+}
+
+const numId = (value: unknown): number => {
+  const id = Number(
+    typeof value === "object" && value ? (value as { id?: unknown }).id : value,
+  );
+  return Number.isSafeInteger(id) ? id : 0;
+};
+
+/** Обновить страницы, где видно решение по заявке. */
+function refresh() {
+  revalidatePath("/review");
+  revalidatePath("/workspace/curator");
+  revalidatePath("/workspace/applications");
+  revalidatePath("/workspace/approvals");
+  revalidatePath("/worlds");
 }
 
 export async function decide(formData: FormData) {
@@ -44,10 +66,7 @@ export async function decide(formData: FormData) {
     } catch {
       outcome = "denied";
     }
-    revalidatePath("/review");
-    revalidatePath("/workspace/curator");
-    revalidatePath("/workspace/applications");
-    revalidatePath("/worlds");
+    refresh();
     redirect(
       outcome === "ok"
         ? withParam(back, "done", revision ? "bundle-returned" : "bundle-canon")
@@ -60,9 +79,38 @@ export async function decide(formData: FormData) {
   // Запись из пакета заявок поодиночке не решается.
   if (await inBundle(payload, id)) redirect(withParam(back, "error", "bundle"));
 
+  const entity: any = await payload
+    .findByID({
+      collection: "entities",
+      id,
+      overrideAccess: true,
+      draft: false,
+      depth: 0,
+    })
+    .catch(() => null);
+  if (!entity) redirect(withParam(back, "error", "denied"));
+
+  // v0.6.0 — межмировые и мультивселенские записи идут своим порядком:
+  // одобрение Куратора домашнего мира → согласование затронутых миров →
+  // утверждение Администратора или Хранителя (мультивселенские — только
+  // Хранителя). Ветку считаем по состоянию до решения.
+  const scope = entityScope(entity);
+  const cross = scope !== "world";
+  const firstApproval = !revision && cross && entity.stage !== "approved";
+  const finalApproval = !revision && cross && entity.stage === "approved";
+
+  // Межмировой записи без затронутых миров согласование не открыть.
+  if (
+    firstApproval &&
+    scope === "crossworld" &&
+    !targetWorldIds(entity).length
+  )
+    redirect(withParam(back, "error", "targets"));
+
   let saved = true;
   try {
-    // overrideAccess: false — решение принимает сам Payload по правам куратора мира.
+    // overrideAccess: false — решение принимает сам Payload по правам
+    // куратора мира; порядок масштабов и согласования проверяет хук записи.
     await payload.update({
       collection: "entities",
       id,
@@ -77,12 +125,33 @@ export async function decide(formData: FormData) {
     saved = false;
   }
 
-  revalidatePath("/review");
-  revalidatePath("/workspace/curator");
-  revalidatePath("/worlds");
+  if (saved) {
+    if (revision) {
+      // Возврат на доработку снимает открытые согласования.
+      await clearApprovals(payload, id);
+    } else if (firstApproval && scope === "crossworld") {
+      // Открываем согласования затронутых миров (кроме домашнего).
+      await openApprovals(payload, entity);
+    }
+  }
+
+  refresh();
+
+  const done = !saved
+    ? null
+    : revision
+      ? "returned"
+      : finalApproval
+        ? "canon"
+        : firstApproval
+          ? scope === "multiverse"
+            ? "forwarded-keeper"
+            : "forwarded"
+          : "canon";
+
   redirect(
-    saved
-      ? withParam(back, "done", revision ? "returned" : "canon")
+    done
+      ? withParam(back, "done", done)
       : withParam(back, "error", "denied"),
   );
 }

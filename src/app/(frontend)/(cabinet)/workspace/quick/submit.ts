@@ -15,7 +15,10 @@ export type QuickInput = {
   happened: string;
   changed: string;
   visibility: string;
-  otherWorlds: boolean;
+  /** Масштаб события (v0.6.0): world | crossworld | multiverse. */
+  scope: string;
+  /** Затронутые миры для межмирового масштаба. */
+  affectedWorlds?: number[];
   send: boolean;
 };
 export type QuickResult = { error?: string; id?: number; stamp?: string };
@@ -67,6 +70,46 @@ export async function submitReport(
     };
   if (visibility === "owner" && user.role !== "lorekeeper")
     return { error: "Тайну ведёт только Хранитель." };
+  // v0.6.0 — масштаб: мультивселенское заводит только Администратор и
+  // Хранитель, межмировому нужен хотя бы один затронутый мир.
+  const scopeRaw = String(input?.scope ?? "world");
+  const scope: Entity["scope"] = ["crossworld", "multiverse"].includes(scopeRaw)
+    ? (scopeRaw as Entity["scope"])
+    : "world";
+  if (scope === "multiverse" && !atLeast(user, "admin"))
+    return { error: "Мультивселенские события заводит Администратор или Хранитель." };
+  let affected: number[] = [];
+  if (scope === "crossworld") {
+    const wanted = [
+      ...new Set(
+        (Array.isArray(input?.affectedWorlds) ? input.affectedWorlds : [])
+          .map((id) => Number(id))
+          .filter(
+            (id) => Number.isSafeInteger(id) && id > 0 && id !== world.id,
+          ),
+      ),
+    ];
+    if (!wanted.length)
+      return {
+        error:
+          "Отметьте затронутые миры: межмировое событие согласуют Кураторы этих миров.",
+      };
+    const found = await payload.find({
+      collection: "worlds",
+      overrideAccess: true,
+      draft: false,
+      depth: 0,
+      pagination: false,
+      limit: 0,
+      where: {
+        and: [{ id: { in: wanted } }, { _status: { equals: "published" } }],
+      },
+      select: { name: true },
+    });
+    affected = found.docs.map((row) => Number(row.id));
+    if (affected.length !== wanted.length)
+      return { error: "Часть затронутых миров не найдена. Обновите страницу." };
+  }
   if (visibility === "secret" && world.job === "Мастер")
     return { error: "Секретную информацию ведёт Куратор мира." };
 
@@ -103,7 +146,9 @@ export async function submitReport(
     summary: happened,
     world: world.id,
     gameDate: date || null,
-    affectsWorlds: Boolean(input.otherWorlds),
+    scope,
+    affectedWorlds: affected,
+    affectsWorlds: scope !== "world",
     body: rich(changed),
   };
   const context = { writerStamp: old?.updatedAt, keepRevision: !input.send };

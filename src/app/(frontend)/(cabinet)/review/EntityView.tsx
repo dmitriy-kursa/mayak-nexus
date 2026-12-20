@@ -1,32 +1,52 @@
 import { RichText } from "@payloadcms/richtext-lexical/react";
+import {
+  affectedWorldIds,
+  approvalDecisionLabels,
+  entityScope,
+  refId,
+  scopeLabels,
+} from "@/lib/approvals";
 import { entityType, stageLabels, visibilityLabels } from "@/lib/entities";
 import { mediaAlt, mediaUrl } from "@/lib/media";
 import s from "./review.module.css";
 
 /**
- * Содержимое заявки в очереди. Одинаково для одиночной заявки и для каждой
- * заявки внутри пакета: Куратору нужно прочитать всё, что он решает, —
- * тип, мир, видимость, автора, описание, связанные записи, картинку, текст
- * и теги.
+ * Содержимое заявки в очереди. Одинаково для одиночной заявки, для каждой
+ * заявки внутри пакета и для согласования: Куратору нужно прочитать всё, что
+ * он решает, — тип, мир, видимость, автора, описание, связанные записи,
+ * картинку, текст, теги, масштаб и ход согласований.
  */
 export function EntityView({
   entity,
   author,
   relatedNames,
+  worldNames,
+  approvals,
 }: {
   entity: any;
   author: string;
   relatedNames: Map<number, { name: string; type: string }>;
+  worldNames?: Map<number, string>;
+  approvals?: {
+    id: number;
+    world?: unknown;
+    decision?: string | null;
+    note?: string | null;
+  }[];
 }) {
   const info = entityType(entity.type);
   const world =
     typeof entity.world === "object" && entity.world ? entity.world : null;
+  const scope = entityScope(entity);
+  const targets = affectedWorldIds(entity);
   const created = new Date(entity.createdAt).toLocaleDateString("ru-RU", {
     timeZone: "UTC",
     day: "numeric",
     month: "long",
     year: "numeric",
   });
+  const worldName = (id: number | null) =>
+    (id ? worldNames?.get(id) : null) ?? `Мир №${id ?? "?"}`;
 
   return (
     <>
@@ -47,8 +67,10 @@ export function EntityView({
             ? ` · игра ${new Date(entity.gameDate).toLocaleDateString("ru-RU")}`
             : ""}
         </span>
-        {entity.affectsWorlds && (
-          <span className={s.flag}>Затрагивает другие миры</span>
+        {scope !== "world" && (
+          <span className={s.scope} data-scope={scope}>
+            {scopeLabels[scope]}
+          </span>
         )}
         <span className={s.stage} data-stage={entity.stage}>
           {stageLabels[entity.stage as keyof typeof stageLabels]}
@@ -61,6 +83,51 @@ export function EntityView({
       </p>
 
       {entity.summary && <p className={s.summary}>{entity.summary}</p>}
+
+      {scope !== "world" && targets.length > 0 && (
+        <div className={s.links}>
+          <small>Затронутые миры</small>
+          <ul>
+            {targets.map((id) => (
+              <li key={id}>
+                <span aria-hidden="true">◈</span>
+                <span>{worldName(id)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {approvals?.length ? (
+        <div className={s.links}>
+          <small>Согласование Кураторов затронутых миров</small>
+          <ul>
+            {approvals.map((row) => {
+              const decision = String(row.decision ?? "pending");
+              return (
+                <li key={row.id}>
+                  <span aria-hidden="true">
+                    {decision === "agreed"
+                      ? "✓"
+                      : decision === "returned"
+                        ? "↩"
+                        : "…"}
+                  </span>
+                  <span>
+                    {worldName(refId(row.world))}
+                    <i>
+                      {" "}
+                      · {approvalDecisionLabels[decision] ?? decision}
+                      {row.note ? ` — ${row.note}` : ""}
+                    </i>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
+
       {entity.related?.length ? (
         <div className={s.links}>
           <small>Связанные записи</small>

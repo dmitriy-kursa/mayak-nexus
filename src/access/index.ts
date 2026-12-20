@@ -173,6 +173,13 @@ export const readStaged: Access = async ({ req }) => {
         { or: editors },
       ],
     });
+    // Межмировая запись, которую согласует мой мир (v0.6.0): Куратору
+    // затронутого мира нужно прочитать её целиком, хотя она из другого мира.
+    const cross = await crossworldEntities(req, lead);
+    if (cross.length)
+      rules.push({
+        and: [live, { id: { in: cross } }],
+      });
     // Запись канона, выданная пользователю Открытием: видна, пока выдача не отозвана.
     const opened = await openedMaterials(req.payload, u.id, req);
     if (opened.entities.length)
@@ -239,6 +246,85 @@ export const canEditWorld: Access = async ({ req }) => {
  * Кто выдаёт Открытия: команда мира (Куратор и Мастер), Администратор и Хранитель.
  * Создание проверяет мир открытия, изменение и удаление — через Where по мирам команды.
  */
+/* ---------- Согласования (v0.6.0) ---------- */
+
+/**
+ * Согласования видит Куратор затронутого мира (решать), Куратор домашнего мира
+ * (следить за ходом), автор записи и все, кто выше Администратора.
+ */
+export const readApprovals: Access = async ({ req }) => {
+  const u = req.user;
+  if (!u) return false;
+  if (atLeast(u, "admin")) return true;
+  if (!atLeast(u, "gm")) return false;
+  const { lead } = await assignments(req);
+  const rules: Where[] = [{ author: { equals: u.id } }];
+  if (lead.length) rules.push({ world: { in: lead } }, { homeWorld: { in: lead } });
+  return { or: rules };
+};
+
+/**
+ * Решение по согласованию принимает Куратор затронутого мира; Администратор и
+ * Хранитель могут поправить документ в админ-панели.
+ */
+export const decideApprovals: Access = async ({ req }) => {
+  const u = req.user;
+  if (!u) return false;
+  if (atLeast(u, "admin")) return true;
+  if (!atLeast(u, "curator")) return false;
+  const { lead } = await assignments(req);
+  return lead.length ? { world: { in: lead } } : false;
+};
+
+/**
+ * Записи, которые ждут согласования в мирах пользователя: Куратору затронутого
+ * мира нужно читать саму запись, хотя она принадлежит другому миру.
+ * Результат кешируется на время запроса.
+ */
+const crossworldEntities = async (
+  req: PayloadRequest,
+  worldIds: (string | number)[],
+): Promise<number[]> => {
+  const ctx = req as any;
+  if (!(ctx.__crossCache instanceof Map)) ctx.__crossCache = new Map();
+  const key = worldIds.map(String).sort().join(",");
+  if (ctx.__crossCache.has(key)) return ctx.__crossCache.get(key);
+  let ids: number[] = [];
+  if (worldIds.length) {
+    const res = await req.payload
+      .find({
+        collection: "approvals",
+        overrideAccess: true,
+        depth: 0,
+        limit: 0,
+        pagination: false,
+        where: {
+          and: [
+            { world: { in: worldIds } },
+            { decision: { not_equals: "returned" } },
+          ],
+        },
+        select: { entity: true },
+      })
+      .catch(() => null);
+    ids = [
+      ...new Set(
+        (res?.docs ?? [])
+          .map((row: any) =>
+            Number(
+              typeof row.entity === "object" && row.entity
+                ? row.entity.id
+                : row.entity,
+            ),
+          )
+          .filter((id) => Number.isSafeInteger(id) && id > 0),
+      ),
+    ];
+  }
+  ctx.__crossCache.set(key, ids);
+  return ids;
+};
+
 /* ---------- Пакеты заявок (v0.5.1) ---------- */
 
 /**

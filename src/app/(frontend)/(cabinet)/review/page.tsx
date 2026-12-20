@@ -3,7 +3,17 @@ import { atLeast } from "@/access";
 import { notFound, redirect } from "next/navigation";
 import type { Where } from "payload";
 import { changeIds } from "@/lib/applications";
-import { entityType, stageLabels } from "@/lib/entities";
+import {
+  canConfirm,
+  entityScope,
+  summarizeApprovals,
+  targetWorldIds,
+} from "@/lib/approvals";
+import {
+  cardSelect,
+  entityType,
+  stageLabels,
+} from "@/lib/entities";
 import { session } from "../../session";
 import { decide } from "./actions";
 import { EntityView } from "./EntityView";
@@ -22,6 +32,9 @@ const messages = {
   canon: "Запись переведена в «Канон».",
   "bundle-canon": "Пакет заявок канонизирован целиком: все заявки пакета вошли в канон.",
   "bundle-returned": "Пакет заявок возвращён автору целиком. Комментарий сохранён.",
+  forwarded:
+    "Заявка одобрена и передана на согласование Кураторам затронутых миров.",
+  "forwarded-keeper": "Заявка одобрена и передана Хранителю.",
 } as const;
 
 const errors = {
@@ -30,6 +43,8 @@ const errors = {
   denied: "Изменения не применены: запись вне ваших миров или уже недоступна.",
   bundle:
     "Запись входит в пакет заявок: решение принимается по пакету целиком, одной карточкой.",
+  targets:
+    "У межмирового события не отмечены затронутые миры. Верните запись автору или попросите дополнить её в «Моих материалах».",
 } as const;
 
 const numId = (value: unknown): number =>
@@ -112,29 +127,6 @@ export default async function Review({
   });
   const bundledIds = bundles.docs.flatMap((row) => changeIds(row.changes));
 
-  // Один набор полей на карточку: одиночная заявка и заявка внутри пакета
-  // показываются одинаково.
-  const cardSelect = {
-    name: true,
-    slug: true,
-    type: true,
-    stage: true,
-    needsChanges: true,
-    visibility: true,
-    code: true,
-    summary: true,
-    image: true,
-    body: true,
-    gameDate: true,
-    affectsWorlds: true,
-    reviewLog: true,
-    tags: true,
-    related: true,
-    world: true,
-    author: true,
-    updatedAt: true,
-    createdAt: true,
-  } as const;
 
   const conditions: Where[] = [
     { _status: { equals: "published" } },
@@ -243,6 +235,49 @@ export default async function Review({
         ).docs.map((doc) => [doc.id, { name: doc.name, type: doc.type ?? "" }])
       : [],
   );
+
+  // Названия всех миров: в карточке межмировой записи видны затронутые миры,
+  // а они могут быть не из числа миров, которые курирует проверяющий.
+  const allWorlds = await payload.find({
+    collection: "worlds",
+    overrideAccess: true,
+    draft: false,
+    depth: 0,
+    pagination: false,
+    limit: 0,
+    select: { name: true },
+  });
+  const worldNames = new Map<number, string>(
+    allWorlds.docs.map((w) => [w.id, w.name]),
+  );
+
+  // Ход согласований межмировых записей очереди (v0.6.0): Куратору нужно
+  // видеть, кто из затронутых миров уже согласился, а кто ещё думает.
+  const crossIds = queue.docs
+    .filter((entity) => entityScope(entity) === "crossworld")
+    .map((entity) => entity.id);
+  const approvalRows = crossIds.length
+    ? (
+        await payload.find({
+          collection: "approvals",
+          overrideAccess: true,
+          draft: false,
+          depth: 0,
+          pagination: false,
+          limit: 0,
+          where: { entity: { in: crossIds } },
+          sort: "createdAt",
+        })
+      ).docs
+    : [];
+  const approvalsByEntity = new Map<number, any[]>();
+  for (const row of approvalRows) {
+    const target = numId(row.entity);
+    approvalsByEntity.set(target, [
+      ...(approvalsByEntity.get(target) ?? []),
+      row,
+    ]);
+  }
 
   const back = (changes: Record<string, string | number> = {}) => {
     const params = new URLSearchParams();
@@ -362,6 +397,7 @@ export default async function Review({
                             authorNames.get(numId(entity.author)) ?? author
                           }
                           relatedNames={relatedNames}
+                          worldNames={worldNames}
                         />
                         <History value={entity.reviewLog} />
                         {admin && (
@@ -416,6 +452,49 @@ export default async function Review({
         })}
 
       {queue.docs.map((entity) => {
+        // v0.6.0 — порядок решения зависит от масштаба записи.
+        const scope = entityScope(entity);
+        const cross = scope !== "world";
+        const appRows = approvalsByEntity.get(entity.id) ?? [];
+        const summary = summarizeApprovals(appRows);
+        const targets = targetWorldIds(entity);
+        const waitingFinal = cross && entity.stage === "approved";
+        let canDecide = true;
+        let actionText = admin
+          ? "Одобрить и канонизировать"
+          : "Канонизировать";
+        let waitText = "";
+        if (cross && !waitingFinal) {
+          if (scope === "crossworld" && !targets.length) {
+            canDecide = false;
+            waitText =
+              "У записи не отмечены затронутые миры. Верните её автору на доработку или попросите дополнить в «Моих материалах».";
+          } else {
+            actionText =
+              scope === "multiverse"
+                ? "Одобрить и передать Хранителю"
+                : "Одобрить и передать на согласование";
+          }
+        } else if (waitingFinal) {
+          if (scope === "multiverse") {
+            if (atLeast(user, "lorekeeper")) {
+              actionText = "Утвердить и канонизировать";
+            } else {
+              canDecide = false;
+              waitText =
+                "Запись одобрена Куратором мира и ждёт утверждения Хранителя.";
+            }
+          } else if (!summary.ready) {
+            canDecide = false;
+            waitText = `Запись одобрена Куратором мира, ждёт согласования Кураторов затронутых миров: согласовали ${summary.agreed} из ${summary.total}.`;
+          } else if (!canConfirm(entity, user)) {
+            canDecide = false;
+            waitText =
+              "Затронутые миры согласовали изменения — запись ждёт утверждения Администратора или Хранителя.";
+          } else {
+            actionText = "Утвердить и канонизировать";
+          }
+        }
         const authorId =
           typeof entity.author === "object" && entity.author
             ? entity.author.id
@@ -437,6 +516,8 @@ export default async function Review({
               entity={entity}
               author={author}
               relatedNames={relatedNames}
+              worldNames={worldNames}
+              approvals={appRows}
             />
 
             <History value={entity.reviewLog} />
@@ -455,14 +536,16 @@ export default async function Review({
               </form>
             </details>
             <div className={s.actions}>
-              <form action={decide}>
-                <input type="hidden" name="id" value={entity.id} />
-                <input type="hidden" name="stamp" value={entity.updatedAt} />
-                <input type="hidden" name="back" value={back()} />
-                <button className={s.primary}>
-                  {admin ? "Одобрить и канонизировать" : "Канонизировать"}
-                </button>
-              </form>
+              {canDecide ? (
+                <form action={decide}>
+                  <input type="hidden" name="id" value={entity.id} />
+                  <input type="hidden" name="stamp" value={entity.updatedAt} />
+                  <input type="hidden" name="back" value={back()} />
+                  <button className={s.primary}>{actionText}</button>
+                </form>
+              ) : (
+                <p className={s.summary}>{waitText}</p>
+              )}
               {admin && (
                 <a
                   className={s.link}

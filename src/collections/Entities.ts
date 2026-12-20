@@ -78,6 +78,40 @@ export const Entities: CollectionConfig = {
           );
         };
         if (!u || !atLeast(u, "gm")) return deny();
+        // v0.6.0 — решения по согласованиям приходят из «Согласований» Куратора
+        // затронутого мира: запись возвращается автору либо в историю пишется,
+        // что все затронутые миры согласовали изменения. Больше ничего не
+        // меняем: стадию и текст записи ведёт её домашний мир.
+        if (
+          req.context.approvalReturn === true ||
+          typeof req.context.approvalLog === "string"
+        ) {
+          if (!atLeast(u, "curator")) return deny();
+          const logRows = Array.isArray(originalDoc?.reviewLog)
+            ? [...originalDoc.reviewLog]
+            : [];
+          if (req.context.approvalReturn === true) {
+            const text = String(req.context.reason ?? "").trim();
+            if (!text || text.length > 2000) return deny();
+            data.needsChanges = true;
+            data.stage = "draft";
+            logRows.push({
+              action: "Возврат на доработку",
+              note: text,
+              by: u.displayName,
+              at: new Date().toISOString(),
+            });
+          } else {
+            logRows.push({
+              action: "Согласовано",
+              note: String(req.context.approvalLog),
+              by: u.displayName,
+              at: new Date().toISOString(),
+            });
+          }
+          data.reviewLog = logRows;
+          return data;
+        }
         const admin = atLeast(u, "admin"),
           owner = atLeast(u, "lorekeeper");
         const world = worldIdOf({ world: data.world ?? originalDoc?.world });
@@ -98,6 +132,17 @@ export const Entities: CollectionConfig = {
         if (!fresh && !owner && String(world) !== String(worldIdOf(old)))
           return deny();
         data.author = fresh ? u.id : old?.author;
+        // v0.6.0 — масштаб события. Старое поле «затрагивает другие миры»
+        // остаётся производным, чтобы прежние выборки и подписи не разъехались.
+        const scope = String(
+          data.scope ?? old?.scope ?? (old?.affectsWorlds ? "crossworld" : "world"),
+        );
+        // Мультивселенский масштаб задаёт только Администратор и Хранитель. Уже заведённую
+        // мультивселенскую запись Куратор домашнего мира одобряет в общей очереди: в канон её
+        // переводит Хранитель.
+        const scopeChanged = fresh || scope !== String(old?.scope ?? "world");
+        if (scope === "multiverse" && !admin && scopeChanged) return deny();
+        data.affectsWorlds = scope !== "world";
         const mine = data.author === u.id;
         const privateCopy =
           old?._status === "draft" || old?.needsChanges === true;
@@ -135,6 +180,38 @@ export const Entities: CollectionConfig = {
             data.needsChanges = true;
             data.stage = "draft";
             log("Возврат на доработку", text);
+          } else if (scope !== "world" && old?.stage === "draft") {
+            // Первое одобрение — Куратор домашнего мира. В канон запись ещё
+            // не идёт: межмировую согласуют Кураторы затронутых миров, а
+            // утверждает Администратор или Хранитель; мультивселенскую —
+            // только Хранитель.
+            data.stage = "approved";
+            log(
+              scope === "multiverse"
+                ? "Одобрено; передано Хранителю"
+                : "Одобрено; передано на согласование Кураторам затронутых миров",
+            );
+          } else if (scope !== "world") {
+            // Финальное утверждение уже одобренной записи.
+            const need = scope === "multiverse" ? "lorekeeper" : "admin";
+            if (!atLeast(u, need)) return deny();
+            if (scope === "crossworld") {
+              const rows = await req.payload.find({
+                collection: "approvals",
+                overrideAccess: true,
+                depth: 0,
+                limit: 0,
+                pagination: false,
+                where: { entity: { equals: old.id } },
+                select: { decision: true },
+              });
+              const done =
+                rows.docs.length > 0 &&
+                rows.docs.every((row) => row.decision === "agreed");
+              if (!done) return deny();
+            }
+            data.stage = "canon";
+            log("Канонизировано");
           } else {
             data.stage = "canon";
             log("Канонизировано");
@@ -146,8 +223,16 @@ export const Entities: CollectionConfig = {
           data.stage = "draft";
         } else if (fresh || privateCopy) {
           data.needsChanges = false;
-          data.stage = editor ? "canon" : "draft";
-          log(editor ? "Канонизировано" : "Отправлено на рассмотрение");
+          // Межмировую запись утверждает Администратор или Хранитель после согласия затронутых
+          // миров, мультивселенскую — только Хранитель (решения 11–12). Поэтому сразу в канон
+          // такая запись не уходит даже у Администратора: она встаёт в очередь.
+          const needsQueue = scope !== "world";
+          data.stage = editor && !needsQueue ? "canon" : "draft";
+          log(
+            editor && !needsQueue
+              ? "Канонизировано"
+              : "Отправлено на рассмотрение",
+          );
         } else if (!editor) return deny();
         else if (data.stage === "canon" && old.stage !== "canon")
           log("Канонизировано");
@@ -324,14 +409,45 @@ export const Entities: CollectionConfig = {
       },
     },
     {
+      name: "scope",
+      type: "select",
+      label: "Масштаб",
+      defaultValue: "world",
+      index: true,
+      options: [
+        { label: "Внутримировое", value: "world" },
+        { label: "Межмировое", value: "crossworld" },
+        { label: "Мультивселенское", value: "multiverse" },
+      ],
+      admin: {
+        position: "sidebar",
+        description:
+          "Внутримировое канонизирует Куратор мира. Межмировое: Куратор мира одобряет, затронутые миры согласуют, утверждает Администратор или Хранитель. Мультивселенское утверждает только Хранитель.",
+      },
+    },
+    {
+      name: "affectedWorlds",
+      type: "relationship",
+      relationTo: "worlds",
+      hasMany: true,
+      label: "Затронутые миры",
+      index: true,
+      admin: {
+        position: "sidebar",
+        description:
+          "Для межмирового масштаба: миры, чьи Кураторы должны согласовать изменения. Домашний мир записи выбирать не нужно.",
+      },
+    },
+    {
       name: "affectsWorlds",
       type: "checkbox",
       label: "Затрагивает другие миры",
       defaultValue: false,
       admin: {
         position: "sidebar",
+        readOnly: true,
         description:
-          "Отметьте, если последствия выходят за пределы этого мира и требуют согласования с другими Кураторами.",
+          "Служебное поле: заполняется по масштабу (межмировое или мультивселенское).",
       },
     },
 

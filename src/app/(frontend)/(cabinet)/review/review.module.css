@@ -343,3 +343,22 @@
   padding-top: 10px;
   border-top: 1px solid var(--b);
 }
+
+/* Масштаб события (v0.6.0): межмировое и мультивселенское выделяются цветом. */
+.scope {
+  padding: 2px 9px;
+  border: 1px solid var(--b);
+  border-radius: 20px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: none;
+  color: #c3cbd6;
+}
+.scope[data-scope="crossworld"] {
+  border-color: #4a5f7a;
+  color: #a9c4e4;
+}
+.scope[data-scope="multiverse"] {
+  border-color: #5c4a2e;
+  color: #e0b26a;
+}

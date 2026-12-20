@@ -28,6 +28,7 @@ export function CabinetNav({
     received: number;
     queue: number;
     applications: number;
+    approvals: number;
   };
 }) {
   const path = usePathname();
@@ -76,6 +77,12 @@ export function CabinetNav({
             label: "Очередь заявок",
             count: counts.queue,
             match: (p) => p === "/review" || p.startsWith("/review/"),
+          },
+          {
+            href: "/workspace/approvals",
+            label: "Согласования",
+            count: counts.approvals,
+            match: (p) => p.startsWith("/workspace/approvals"),
           },
           {
             href: "/workspace/curator",

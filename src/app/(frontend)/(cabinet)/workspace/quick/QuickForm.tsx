@@ -16,11 +16,17 @@ export function QuickForm({
   initialWorld,
   owner,
   today,
+  affected,
+  canMultiverse,
 }: {
   worlds: World[];
   initialWorld: number;
   owner: boolean;
   today: string;
+  /** Опубликованные миры для выбора затронутых (v0.6.0). */
+  affected: { id: number; name: string }[];
+  /** Мультивселенское событие доступно Администратору и Хранителю. */
+  canMultiverse: boolean;
 }) {
   const [world, setWorld] = useState(String(initialWorld));
   const [name, setName] = useState("");
@@ -28,7 +34,8 @@ export function QuickForm({
   const [happened, setHappened] = useState("");
   const [changed, setChanged] = useState("");
   const [visibility, setVisibility] = useState("gm");
-  const [other, setOther] = useState(false);
+  const [scope, setScope] = useState("world");
+  const [affectedWorlds, setAffectedWorlds] = useState<number[]>([]);
   const [saved, setSaved] = useState<{ id: number; stamp: string } | null>(
     null,
   );
@@ -84,7 +91,8 @@ export function QuickForm({
       happened,
       changed,
       visibility,
-      otherWorlds: other,
+      scope,
+      affectedWorlds,
       send,
     });
     setBusy(false);
@@ -186,25 +194,59 @@ export function QuickForm({
               ))}
             </select>
           </label>
-          <label className={s.check}>
-            <input
-              type="checkbox"
-              name="otherWorlds"
-              checked={other}
+          <label>
+            Масштаб события
+            <select
+              name="scope"
+              value={scope}
               onChange={(event) => {
-                setOther(event.target.checked);
+                setScope(event.target.value);
                 setDone("");
               }}
-            />
-            <span>
-              Затрагивает другие миры
-              <small>
-                Последствия выходят за пределы этого мира — Куратор увидит
-                отметку.
-              </small>
-            </span>
+            >
+              <option value="world">Внутримировое</option>
+              <option value="crossworld">Межмировое</option>
+              {canMultiverse && (
+                <option value="multiverse">Мультивселенское</option>
+              )}
+            </select>
           </label>
         </div>
+
+        {scope === "crossworld" && (
+          <div>
+            <span className={s.legend}>Затронутые миры</span>
+            {!affected.filter((item) => String(item.id) !== world).length && (
+              <p className={s.hint}>
+                Других опубликованных миров пока нет — межмировое событие
+                завести некуда.
+              </p>
+            )}
+            {affected
+              .filter((item) => String(item.id) !== world)
+              .map((item) => (
+                <label key={item.id} className={s.check}>
+                  <input
+                    type="checkbox"
+                    checked={affectedWorlds.includes(item.id)}
+                    onChange={(event) => {
+                      setAffectedWorlds(
+                        event.target.checked
+                          ? [...affectedWorlds, item.id]
+                          : affectedWorlds.filter((id) => id !== item.id),
+                      );
+                      setDone("");
+                    }}
+                  />
+                  <span>{item.name}</span>
+                </label>
+              ))}
+            <p className={s.hint}>
+              Кураторы этих миров согласуют изменения, а утверждает их
+              Администратор или Хранитель.
+            </p>
+          </div>
+        )}
 
         <p>
           Черновик виден только вам. Отправленная заявка попадёт Куратору мира

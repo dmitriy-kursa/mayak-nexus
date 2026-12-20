@@ -13,7 +13,10 @@ export type Values = {
   summary: string;
   text: string;
   gameDate: string;
-  otherWorlds: boolean;
+  /** Масштаб записи (v0.6.0): world | crossworld | multiverse. */
+  scope: string;
+  /** Затронутые миры для межмирового масштаба. */
+  affectedWorlds: number[];
   tags: string;
   /** Связанные записи: сущность этого мира и подпись связи. */
   related: { entity: number; label: string }[];
@@ -116,7 +119,10 @@ export async function saveEntity(
   const type = entityType(input.values?.type)?.value;
   const visibility = input.values?.visibility as Entity["visibility"];
   const gameDate = String(input.values?.gameDate ?? "").trim();
-  const otherWorlds = Boolean(input.values?.otherWorlds);
+  const scopeRaw = String(input.values?.scope ?? "world");
+  const scope: Entity["scope"] = ["crossworld", "multiverse"].includes(scopeRaw)
+    ? (scopeRaw as Entity["scope"])
+    : "world";
   const tags = parseTags(input.values?.tags);
   // Код записи — архивный номер, его ведёт Куратор и выше. Мастер поле не присылает и не затирает.
   const code = atLeast(user, "curator")
@@ -148,6 +154,54 @@ export async function saveEntity(
     return { error: "Тайну ведёт только Хранитель." };
   if (visibility === "secret" && world.job === "Мастер")
     return { error: "Секретную информацию ведёт Куратор мира." };
+  // v0.6.0 — масштаб события. Мультивселенское заводит только Администратор и
+  // Хранитель; межмировому нужен хотя бы один затронутый мир, чьи Кураторы
+  // будут согласовывать изменения.
+  if (scope === "multiverse" && !atLeast(user, "admin"))
+    return {
+      error: "Мультивселенские события заводит Администратор или Хранитель.",
+    };
+  let affected: number[] = [];
+  if (scope === "crossworld") {
+    const wanted = [
+      ...new Set(
+        (Array.isArray(input.values?.affectedWorlds)
+          ? input.values.affectedWorlds
+          : []
+        )
+          .map((id) => Number(id))
+          .filter(
+            (id) => Number.isSafeInteger(id) && id > 0 && id !== world.id,
+          ),
+      ),
+    ];
+    if (!wanted.length)
+      return {
+        error:
+          "Отметьте затронутые миры: межмировое событие согласуют Кураторы этих миров.",
+      };
+    const found = await payload.find({
+      collection: "worlds",
+      overrideAccess: true,
+      draft: false,
+      depth: 0,
+      pagination: false,
+      limit: 0,
+      where: {
+        and: [
+          { id: { in: wanted } },
+          { _status: { equals: "published" } },
+        ],
+      },
+      select: { name: true },
+    });
+    affected = found.docs.map((w) => Number(w.id));
+    if (affected.length !== wanted.length)
+      return {
+        error:
+          "Часть затронутых миров не найдена. Обновите страницу и выберите миры заново.",
+      };
+  }
 
   const opts = {
     collection: "entities" as const,
@@ -212,7 +266,9 @@ export async function saveEntity(
     summary,
     world: world.id,
     gameDate: gameDate || null,
-    affectsWorlds: otherWorlds,
+    scope,
+    affectedWorlds: affected,
+    affectsWorlds: scope !== "world",
     tags: tags.map((tag) => ({ tag })),
     related: related.map((row) => ({ entity: row.entity, label: row.label })),
     ...(code === undefined ? {} : { code: code || null }),
