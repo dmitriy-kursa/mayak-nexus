@@ -1,6 +1,7 @@
 import type { Payload } from 'payload'
 import type { User } from '@/payload-types'
 import { entityType, entityTypes, stageLabels, visibilityLabels } from '@/lib/entities'
+import { agreedEntityIds, guestTypes } from '@/lib/approvals'
 import { mediaAlt, mediaUrl } from '@/lib/media'
 import styles from '../worlds.module.css'
 
@@ -20,7 +21,18 @@ export async function Encyclopedia({
   query: Query
 }) {
   const { type, q, page } = query
-  const conditions = [{stage:{equals:'canon'}},{ world: { equals: worldId } }, { _status: { equals: 'published' } }] as any[]
+  // v0.6.1 — межмировые персонажи и артефакты: записи, которые этот мир согласовал,
+  // показываются в его энциклопедии как гости из другого мира.
+  const guests = await agreedEntityIds(payload, worldId)
+  const inWorld: any = guests.length
+    ? {
+        or: [
+          { world: { equals: worldId } },
+          { and: [{ id: { in: guests } }, { type: { in: guestTypes } }] },
+        ],
+      }
+    : { world: { equals: worldId } }
+  const conditions = [{ stage: { equals: 'canon' } }, inWorld, { _status: { equals: 'published' } }] as any[]
   if (type) conditions.push({ type: { equals: type } })
   if (q) conditions.push({ or: [{ name: { contains: q } }, { summary: { contains: q } }] })
 
@@ -43,6 +55,7 @@ export async function Encyclopedia({
       code: true,
       summary: true,
       image: true,
+      world: true,
     },
   })
 
@@ -90,6 +103,11 @@ export async function Encyclopedia({
         {result.docs.map((entity) => {
           const typeInfo = entityType(entity.type)
           const image = mediaUrl(entity.image)
+          const home =
+            typeof entity.world === 'object' && entity.world
+              ? (entity.world as { id: number; name?: string | null; slug?: string | null })
+              : null
+          const guest = !!home && home.id !== worldId
           const href = entity.slug ? `${base}/${encodeURIComponent(entity.slug)}` : null
           return (
             <article className={styles.card} key={entity.id}>
@@ -118,6 +136,14 @@ export async function Encyclopedia({
                       {visibilityLabels[entity.visibility]}
                     </span>
                   )}
+                  {guest && home && (
+                    <a
+                      className={styles.guest}
+                      href={`/worlds/${encodeURIComponent(home.slug ?? '')}`}
+                    >
+                      Из мира {home.name}
+                    </a>
+                  )}
                 </div>
               </div>
             </article>
@@ -145,7 +171,7 @@ export async function Encyclopedia({
       )}
 
       <p className={styles.note}>
-        Записи с закрытым доступом видны только тем, кому они разрешены. Отсутствие записи не означает, что её нет в архиве.
+        Записи с закрытым доступом видны только тем, кому они разрешены. Межмировые персонажи и артефакты, согласованные этим миром, показаны с пометкой «Из мира»: их родной мир другой. Отсутствие записи не означает, что её нет в архиве.
       </p>
     </div>
   )

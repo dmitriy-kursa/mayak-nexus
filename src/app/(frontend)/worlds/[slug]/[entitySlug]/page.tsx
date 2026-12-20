@@ -5,6 +5,7 @@ import type { Entity } from "@/payload-types";
 import { entityType, stageLabels, visibilityLabels } from "@/lib/entities"
 import { mediaAlt, mediaUrl } from "@/lib/media";
 import { fragmentsSource, openedKeysFor, openedMaterials } from "@/lib/openings";
+import { agreedEntityIds, guestTypes } from "@/lib/approvals";
 import { WorldDescription } from "../../WorldDescription";
 import { session } from "../../../session";
 import styles from "../../worlds.module.css";
@@ -64,6 +65,17 @@ export default async function EntityPage({
   });
   if (!world) notFound();
 
+  // v0.6.1 — межмировые персонажи и артефакты: запись, согласованная этим миром,
+  // открывается и здесь, хотя её родной мир другой.
+  const guests = await agreedEntityIds(payload, world.id);
+  const inWorld: any = guests.length
+    ? {
+        or: [
+          { world: { equals: world.id } },
+          { and: [{ id: { in: guests } }, { type: { in: guestTypes } }] },
+        ],
+      }
+    : { world: { equals: world.id } };
   const {
     docs: [entity],
   } = await payload.find({
@@ -75,13 +87,20 @@ export default async function EntityPage({
     limit: 1,
     where: {
       and: [
-        { world: { equals: world.id } },{stage:{equals:"canon"}},
+        inWorld,
+        { stage: { equals: "canon" } },
         { slug: { equals: entitySlug } },
         { _status: { equals: "published" } },
       ],
     },
   });
   if (!entity) notFound();
+
+  const homeWorld =
+    typeof entity.world === "object" && entity.world
+      ? (entity.world as { id: number; name?: string | null; slug?: string | null })
+      : null;
+  const guest = !!homeWorld && homeWorld.id !== world.id;
 
   const relatedIds = (entity.related ?? [])
     .map((item) =>
@@ -99,7 +118,23 @@ export default async function EntityPage({
           limit: 50,
           where: {
             and: [
-              { id: { in: relatedIds } },{stage:{equals:"canon"}},{world:{equals:world.id}},
+              { id: { in: relatedIds } },
+              { stage: { equals: "canon" } },
+              {
+                or: [
+                  { world: { equals: world.id } },
+                  ...(guest && homeWorld && guests.length
+                    ? [
+                        {
+                          and: [
+                            { id: { in: guests } },
+                            { type: { in: guestTypes } },
+                          ],
+                        },
+                      ]
+                    : []),
+                ],
+              },
               { _status: { equals: "published" } },
             ],
           },
@@ -162,6 +197,14 @@ export default async function EntityPage({
               <span className={styles.access} data-access={entity.visibility}>
                 {visibilityLabels[entity.visibility]}
               </span>
+            )}
+            {guest && homeWorld && (
+              <a
+                className={styles.guest}
+                href={`/worlds/${encodeURIComponent(homeWorld.slug ?? "")}`}
+              >
+                Межмировая запись · родной мир: {homeWorld.name}
+              </a>
             )}
           </div>
           {entity.summary && <p>{entity.summary}</p>}

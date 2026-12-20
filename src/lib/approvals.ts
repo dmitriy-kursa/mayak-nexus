@@ -287,3 +287,40 @@ export function canConfirm(entity: any, user: any): boolean {
   if (scope === "multiverse") return atLeast(user, "lorekeeper");
   return atLeast(user, "admin");
 }
+
+/**
+ * Межмировые персонажи и артефакты (v0.6.1): запись, которую мир согласовал, показывается
+ * в его энциклопедии как гость из другого мира — с пометкой «Из мира …» и ссылкой на запись.
+ */
+export const guestTypes = ["character", "artifact"] as const;
+
+/** ID записей, согласованных этим миром (решение «Согласовано»). */
+export async function agreedEntityIds(
+  payload: Payload,
+  worldId: number | string,
+): Promise<number[]> {
+  const res = await payload
+    .find({
+      collection: "approvals",
+      overrideAccess: true,
+      draft: false,
+      depth: 0,
+      limit: 0,
+      pagination: false,
+      where: {
+        and: [
+          { world: { equals: worldId } },
+          { decision: { equals: "agreed" } },
+        ],
+      },
+      select: { entity: true },
+    })
+    .catch(() => null);
+  const ids: number[] = [];
+  for (const row of res?.docs ?? []) {
+    const id = refId((row as { entity?: unknown }).entity);
+    if (id !== null && !ids.includes(id)) ids.push(id);
+  }
+  return ids;
+}
+
