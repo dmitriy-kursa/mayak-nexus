@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { session } from "../../session";
 import { atLeast } from "@/access";
-import { CABINET, teamHref } from "@/lib/cabinet";
+import { CABINET, decisionsHref, teamHref } from "@/lib/cabinet";
 import { pendingApprovals, queueCounts } from "@/lib/cabinetCounts";
 import { duty, includesUser } from "./team";
 import { state } from "./materials/model";
@@ -166,7 +166,7 @@ export default async function Workspace({
       draft: false,
       depth: 0,
       pagination: false,
-      limit: 1,
+      limit: 0,
       where: {
         and: [
           { user: { equals: user.id } },
@@ -185,8 +185,8 @@ export default async function Workspace({
   if (curator && worldsRes && curateIds.length) {
     try {
       const [queue, approvals] = await Promise.all([
-        queueCounts(payload, curateIds),
-        pendingApprovals(payload, curateIds),
+        queueCounts(payload, user, curateIds),
+        pendingApprovals(payload, user, curateIds),
       ]);
       tasks = {
         single: queue.single,
@@ -259,17 +259,17 @@ export default async function Workspace({
           ) : (
             <div className={s.counters}>
               {tasks.single > 0 && (
-                <a href={CABINET.queue}>
+                <a href={decisionsHref(null, "single")}>
                   Заявки по одной <b>{tasks.single}</b>
                 </a>
               )}
               {tasks.bundles > 0 && (
-                <a href={CABINET.queue}>
+                <a href={decisionsHref(null, "bundles")}>
                   Пакеты заявок <b>{tasks.bundles}</b>
                 </a>
               )}
               {tasks.approvals > 0 && (
-                <a href={CABINET.approvals}>
+                <a href={decisionsHref(null, "approvals")}>
                   Согласования <b>{tasks.approvals}</b>
                 </a>
               )}

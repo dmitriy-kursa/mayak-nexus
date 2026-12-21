@@ -29,6 +29,7 @@ export function CabinetNav({
     queue: number | null;
     applications: number | null;
     approvals: number | null;
+    decisions: number | null;
   };
 }) {
   const path = usePathname();
@@ -77,6 +78,12 @@ export function CabinetNav({
   const curation: Item[] =
     rank >= 3
       ? [
+          {
+            href: "/workspace/decisions",
+            label: "Центр решений",
+            count: counts.decisions,
+            match: (p) => p.startsWith("/workspace/decisions"),
+          },
           {
             href: "/review",
             label: "Очередь заявок",

@@ -362,3 +362,10 @@
   border-color: #5c4a2e;
   color: #e0b26a;
 }
+
+/* Карточка, к которой ведёт адресная ссылка из «Центра решений» (UI-02). */
+.card:target,
+.panel:target {
+  border-color: var(--g);
+  box-shadow: 0 0 0 1px var(--g);
+}

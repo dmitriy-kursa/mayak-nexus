@@ -3,7 +3,7 @@ import type { Where } from "payload";
 import { atLeast } from "@/access";
 import { changeIds } from "@/lib/applications";
 import { entityType, stageLabels } from "@/lib/entities";
-import { teamHref } from "@/lib/cabinet";
+import { decisionsHref, teamHref } from "@/lib/cabinet";
 import { decide } from "../../review/actions";
 import { session } from "../../../session";
 import s from "../workspace.module.css";
@@ -215,10 +215,10 @@ export default async function CuratorWorkspace({
                 : "Всё рассмотрено"}
             </h2>
             <div className={s.counters}>
-              <a href="/review">
+              <a href={decisionsHref(null, "single")}>
                 Ждут рассмотрения <b>{total.draft}</b>
               </a>
-              <a href="/review">
+              <a href={decisionsHref(null, "single")}>
                 Ждут канонизации <b>{total.approved}</b>
               </a>
               <span>
@@ -254,10 +254,10 @@ export default async function CuratorWorkspace({
                 </h2>
                 <p>{[w.genre, w.system].filter(Boolean).join(" · ")}</p>
                 <div className={s.counters}>
-                  <a href={queueHref}>
+                  <a href={decisionsHref(slug, "single")}>
                     Ждут рассмотрения <b>{c.draft}</b>
                   </a>
-                  <a href={queueHref}>
+                  <a href={decisionsHref(slug, "single")}>
                     Ждут канонизации <b>{c.approved}</b>
                   </a>
                   <a href={`${base}?tab=encyclopedia`}>
@@ -267,7 +267,7 @@ export default async function CuratorWorkspace({
                     Затрагивают другие миры <b>{c.flagged}</b>
                   </span>
                   {c.bundles > 0 && (
-                    <a href={queueHref}>
+                    <a href={decisionsHref(slug, "bundles")}>
                       Пакетов заявок <b>{c.bundles}</b>
                     </a>
                   )}

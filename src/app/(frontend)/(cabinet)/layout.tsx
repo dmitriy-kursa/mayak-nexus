@@ -62,7 +62,7 @@ export default async function CabinetLayout({
 
   const queuePromise: Promise<number | null> =
     curator && curateIds.length
-      ? queueCounts(payload, curateIds)
+      ? queueCounts(payload, user, curateIds)
           .then((r) => r.single + r.bundles)
           .catch(() => null)
       : Promise.resolve(0);
@@ -127,7 +127,7 @@ export default async function CabinetLayout({
             .catch(() => null)
         : Promise.resolve(0),
       curator && approvalWorldIds.length
-        ? pendingApprovals(payload, approvalWorldIds).catch(() => null)
+        ? pendingApprovals(payload, user, approvalWorldIds).catch(() => null)
         : Promise.resolve(0),
       queuePromise,
     ]);
@@ -136,6 +136,13 @@ export default async function CabinetLayout({
   // не показываем ложный ноль.
   const queue = worldsRes === null ? null : queueRaw;
   const approvals = worldsRes === null ? null : approvalsRaw;
+  // Центр решений: те же задачи, что в очереди и согласованиях, одним числом.
+  const decisions =
+    worldsRes === null
+      ? null
+      : queue === null || approvals === null
+        ? null
+        : queue + approvals;
 
   return (
     <div className={c.frame}>
@@ -148,6 +155,7 @@ export default async function CabinetLayout({
           queue,
           applications,
           approvals,
+          decisions,
         }}
       />
       <div className={c.col}>{children}</div>

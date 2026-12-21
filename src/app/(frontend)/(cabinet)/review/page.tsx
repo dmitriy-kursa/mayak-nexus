@@ -27,6 +27,9 @@ export const metadata = {
 };
 export const dynamic = "force-dynamic";
 
+/** Сколько карточек очереди на странице (совпадает с limit выборки). */
+const PAGE_SIZE = 10;
+
 const messages = {
   returned: "Материал возвращён автору. Комментарий сохранён.",
   approved: "Заявка переведена в «Одобрено».",
@@ -59,6 +62,8 @@ export default async function Review({
   searchParams: Promise<{
     page?: string;
     world?: string;
+    entity?: string;
+    application?: string;
     done?: string;
     error?: string;
   }>;
@@ -68,12 +73,23 @@ export default async function Review({
   if (!user) redirect("/login?next=/review");
   if (!atLeast(user, "curator")) notFound();
 
-  const page =
+  const askedPage =
     typeof query.page === "string" && /^[1-9]\d{0,3}$/.test(query.page)
       ? Number(query.page)
       : 1;
   const worldSlug =
     typeof query.world === "string" ? query.world.slice(0, 80) : "";
+  // Адресный переход из «Центра решений» (UI-02): ?entity=ID или ?application=ID.
+  // Страница очереди вычисляется по месту карточки, якорь — в конце файла.
+  const focusEntity =
+    typeof query.entity === "string" && /^[1-9]\d{0,6}$/.test(query.entity)
+      ? Number(query.entity)
+      : 0;
+  const focusApplication =
+    typeof query.application === "string" &&
+    /^[1-9]\d{0,6}$/.test(query.application)
+      ? Number(query.application)
+      : 0;
 
   const scope = atLeast(user, "admin")
     ? {}
@@ -138,6 +154,43 @@ export default async function Review({
   ];
   if (world) conditions.push({ world: { equals: world.id } });
 
+  // Адресный переход из «Центра решений» (UI-02): ?entity=ID / ?application=ID.
+  // Пакеты показываются только на первой странице, поэтому для пакета — страница 1;
+  // для одиночной записи страницу ищем по её месту в том же порядке, что и очередь.
+  let page = askedPage;
+  let anchor = "";
+  if (focusApplication) {
+    page = 1;
+    anchor = `application-${focusApplication}`;
+  } else if (focusEntity) {
+    const ordered = await payload.find({
+      collection: "entities",
+      user,
+      overrideAccess: false,
+      draft: false,
+      where: { and: conditions },
+      sort: "-createdAt",
+      depth: 0,
+      pagination: false,
+      limit: 0,
+      select: { stage: true },
+    });
+    const position = ordered.docs.findIndex((row) => row.id === focusEntity);
+    if (position >= 0) {
+      page = Math.floor(position / PAGE_SIZE) + 1;
+      anchor = `entity-${focusEntity}`;
+    }
+  }
+  if (anchor) {
+    // Адрес без entity/application: повторного перенаправления не будет, а якорь
+    // останется в адресной строке и браузер прокрутит к карточке.
+    const to = new URLSearchParams();
+    if (worldSlug) to.set("world", worldSlug);
+    if (page > 1) to.set("page", String(page));
+    const search = to.toString();
+    redirect(`/review${search ? `?${search}` : ""}#${anchor}`);
+  }
+
   const queue = await payload.find({
     collection: "entities",
     user,
@@ -146,7 +199,7 @@ export default async function Review({
     where: { and: conditions },
     sort: "-createdAt",
     depth: 1,
-    limit: 10,
+    limit: PAGE_SIZE,
     page,
     select: cardSelect,
   });

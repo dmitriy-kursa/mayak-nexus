@@ -371,3 +371,9 @@
   padding: 6px 12px;
   font-size: 13px;
 }
+
+/* Карточка согласования, к которой ведёт адресная ссылка из «Центра решений» (UI-02). */
+.panel:target {
+  border-color: var(--g);
+  box-shadow: 0 0 0 1px var(--g);
+}

@@ -2,6 +2,18 @@
 
 Факты поставки отделены от требований, предположений и результатов приёмки.
 
+## 21.12.2026 · UI-02 · v0.6.4 — единый центр решений
+
+Реализовано в ветке `main` (коммит `01ed2b3`), ожидает приёмки пользователем; в GitHub не опубликовано. Схема, миграции, обработчики решений и очереди физически не менялись.
+
+- `/workspace/decisions` — «Центр решений»: заявки по одной (`#single`), пакеты заявок (`#bundles`) и согласования (`#approvals`) на одной странице; фильтр по мирам (`?world=<slug>`); доступ как у очереди (Куратор — свои миры, Администратор и Хранитель — все опубликованные; остальные роли получают 404).
+- Каждая строка ведёт к нужной карточке: `/review?world=<slug>&entity=ID` и `/review?world=<slug>&application=ID`. `/review` находит страницу очереди по месту карточки (`PAGE_SIZE = 10`) и перенаправляет на неё с якорем `#entity-ID` / `#application-ID`; карточка подсвечивается через `:target`. Согласования ведут на `/workspace/approvals#approval-ID`.
+- Счётчики: `src/lib/cabinetCounts.ts` (`queueCounts`, `pendingApprovals`, `decisionLists`) — один источник чисел для боковой панели, рабочего стола, «Сводки миров» и центра. В боковой панели появился пункт «Центр решений» (сумма очереди и согласований); ссылки рабочего стола и «Сводки миров» ведут в разделы центра (`decisionsHref` в `src/lib/cabinet.ts`).
+- Исправлено: `pagination: false` вместе с `limit: 1` возвращал `totalDocs = 1` — счётчики очереди, согласований и открытий при нескольких записях показывали «1». В `queueCounts`, `pendingApprovals` и счётчике открытий на рабочем столе — `limit: 0`.
+- Файлы: `src/app/(frontend)/(cabinet)/workspace/decisions/page.tsx` (новая), `src/app/(frontend)/(cabinet)/review/page.tsx`, `src/app/(frontend)/(cabinet)/review/review.module.css`, `src/app/(frontend)/(cabinet)/workspace/page.tsx`, `src/app/(frontend)/(cabinet)/workspace/curator/page.tsx`, `src/app/(frontend)/(cabinet)/workspace/workspace.module.css`, `src/app/(frontend)/(cabinet)/layout.tsx`, `src/app/(frontend)/(cabinet)/_ui/CabinetNav.tsx`, `src/lib/cabinet.ts`, `src/lib/cabinetCounts.ts`.
+
+Проверки: `npx tsc --noEmit` — чисто. В `next dev` (локальная тестовая БД): администратор — «Центр решений 16» = «Очередь заявок 9» + «Согласования 7», на `/workspace/decisions` те же 9 и 7, на `/review` — «Ожидают решения: 9»; куратор — «Центр решений 1» (пакет заявок №3), ссылка `/review?world=…&application=3` → 307 → `#application-3`; `/review?world=…&entity=26` → 307 → `/review?world=…&entity-26`; `?entity=33` → `#entity-33`; несуществующий id остаётся на странице; на временных 11 записях в мире 3 `?entity=1` → `/review?world=…&page=2#entity-1` (карточка на странице 2, на первой её нет; записи удалены); мастер и игрок на `/workspace/decisions` — 404, куратор на чужой мир — 404; ссылки рабочего стола и «Сводки миров» ведут на `#single` / `#bundles` / `#approvals`. Не проверено: браузерные клики и скриншоты 360/1280, `next build` (OOM песочницы), Vercel.
+
 ## 20.12.2026 · UI-01 · v0.6.4 — рабочий стол и навигация
 
 Реализовано в ветке `main` (коммит `23f00a8`), ожидает приёмки пользователем; в GitHub не опубликовано. Схема, миграции, обработчики решений и очереди физически не объединялись.
