@@ -368,7 +368,9 @@ export default async function Materials({
               )}
               {edit && world ? (
                 <Editor
-                  key={item ? `${item.id}:${item.updatedAt}` : world.id}
+                  // EDIT-01: ключ без updatedAt — штамп меняется при каждом автосохранении,
+                  // и пересборка страницы не должна пересоздавать редактор (значения и фокус остаются).
+                  key={item ? item.id : `new:${world.id}`}
                   world={world.id}
                   auto={world.job !== "Мастер"}
                   owner={user.role === "lorekeeper"}

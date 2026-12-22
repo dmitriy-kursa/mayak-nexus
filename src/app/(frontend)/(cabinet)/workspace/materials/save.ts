@@ -4,6 +4,7 @@ import type { Entity, User } from "@/payload-types";
 import type { Payload } from "payload";
 import { entityType, visibilityLabels } from "@/lib/entities";
 import { slugify } from "@/lib/slug";
+import { mediaUrl } from "@/lib/media";
 import { plain, rich, worldsFor } from "./model";
 
 export type Values = {
@@ -30,8 +31,35 @@ export type Save = {
   stamp: string;
   send: boolean;
   values: Values;
+  /** Ключ создания (EDIT-01): повтор первого запроса не заводит второй документ. */
+  token?: string;
 };
-export type Result = { error?: string; id?: number; stamp?: string };
+/** Снимок серверной версии при конфликте: показываем отличия, текст пользователя не теряем. */
+export type ConflictValues = {
+  name: string;
+  type: string;
+  visibility: string;
+  summary: string;
+  /** Пустая строка при complex: текстом эта форма не владеет. */
+  text: string;
+  complex: boolean;
+  gameDate: string;
+  scope: string;
+  affectedWorlds: number[];
+  tags: string;
+  code: string;
+  related: { entity: number; label: string }[];
+  picture: Picture | null;
+};
+export type Conflict = { stamp: string; values: ConflictValues };
+export type Result = {
+  error?: string;
+  id?: number;
+  stamp?: string;
+  /** conflict — версия на сервере новее; denied — нет прав или мир; invalid — проверьте поля. */
+  reason?: "conflict" | "denied" | "invalid";
+  conflict?: Conflict;
+};
 export type Picture = { id: number; url: string; alt: string };
 export type UpResult = { error?: string; picture?: Picture };
 
@@ -101,13 +129,85 @@ async function cleanRelated(
   return out;
 }
 
+/**
+ * Снимок записи для сравнения при конфликте версий (EDIT-01).
+ * Только то, что автор и так видит в своей форме; чужие закрытые поля сюда не попадают.
+ */
+async function conflictOf(
+  payload: Payload,
+  user: User,
+  old: Entity,
+): Promise<Conflict> {
+  const text = plain(old.body);
+  const imageRef = old.image as any;
+  const imageId =
+    typeof imageRef === "object" && imageRef ? imageRef.id : imageRef;
+  let picture: Picture | null = null;
+  if (imageId) {
+    const doc = await payload
+      .findByID({
+        collection: "media",
+        id: Number(imageId),
+        depth: 0,
+        user,
+        overrideAccess: false,
+        disableErrors: true,
+      })
+      .catch(() => null);
+    if (doc)
+      picture = {
+        id: doc.id,
+        url: mediaUrl(doc as any) ?? "",
+        alt: doc.alt ?? "",
+      };
+  }
+  const affected = Array.isArray(old.affectedWorlds)
+    ? old.affectedWorlds
+        .map((w: any) => (typeof w === "object" && w ? w.id : Number(w)))
+        .filter((id: number) => Number.isSafeInteger(id) && id > 0)
+    : [];
+  const related = Array.isArray(old.related)
+    ? old.related
+        .map((row: any) => ({
+          entity:
+            typeof row?.entity === "object" && row.entity
+              ? row.entity.id
+              : Number(row?.entity),
+          label: String(row?.label ?? ""),
+        }))
+        .filter((row) => Number.isSafeInteger(row.entity) && row.entity > 0)
+    : [];
+  return {
+    stamp: old.updatedAt,
+    values: {
+      name: old.name ?? "",
+      type: old.type ?? "event",
+      visibility: old.visibility ?? "gm",
+      summary: old.summary ?? "",
+      text: text ?? "",
+      complex: text === null,
+      gameDate: old.gameDate ? String(old.gameDate).slice(0, 10) : "",
+      scope:
+        old.scope ?? (old.affectsWorlds ? "crossworld" : "world"),
+      affectedWorlds: affected,
+      tags: (old.tags ?? []).map((row) => row.tag ?? "").join(", "),
+      code: atLeast(user, "curator") ? (old.code ?? "") : "",
+      related,
+      picture,
+    },
+  };
+}
+
 export async function saveEntity(
   payload: Payload,
   user: User | null,
   input: Save,
 ): Promise<Result> {
   if (!user || !atLeast(user, "gm"))
-    return { error: "Нужна учётная запись ведущего. Войдите заново." };
+    return {
+    error: "Нужна учётная запись ведущего. Войдите заново.",
+    reason: "denied",
+  };
 
   const name = String(input.values?.name ?? "")
     .trim()
@@ -129,12 +229,13 @@ export async function saveEntity(
     ? String(input.values?.code ?? "").trim().slice(0, 40)
     : undefined;
 
-  if (!name) return { error: "Укажите название записи." };
-  if (!type) return { error: "Выберите тип записи." };
+  if (!name)
+    return { error: "Укажите название записи.", reason: "invalid" };
+  if (!type) return { error: "Выберите тип записи.", reason: "invalid" };
   if (!Object.hasOwn(visibilityLabels, visibility))
-    return { error: "Выберите уровень видимости." };
+    return { error: "Выберите уровень видимости.", reason: "invalid" };
   if (gameDate && !DAY.test(gameDate))
-    return { error: "Дата игры — в формате ГГГГ-ММ-ДД." };
+    return { error: "Дата игры — в формате ГГГГ-ММ-ДД.", reason: "invalid" };
 
   const world = (await worldsFor(payload, user)).find(
     (item) => item.id === Number(input.world),
@@ -142,6 +243,7 @@ export async function saveEntity(
   if (!world)
     return {
       error: "Мир больше не входит в ваши назначения. Обновите страницу.",
+      reason: "denied",
     };
   const related = await cleanRelated(
     payload,
@@ -151,15 +253,16 @@ export async function saveEntity(
     input.values?.related,
   );
   if (visibility === "owner" && user.role !== "lorekeeper")
-    return { error: "Тайну ведёт только Хранитель." };
+    return { error: "Тайну ведёт только Хранитель.", reason: "denied" };
   if (visibility === "secret" && world.job === "Мастер")
-    return { error: "Секретную информацию ведёт Куратор мира." };
+    return { error: "Секретную информацию ведёт Куратор мира.", reason: "denied" };
   // v0.6.0 — масштаб события. Мультивселенское заводит только Администратор и
   // Хранитель; межмировому нужен хотя бы один затронутый мир, чьи Кураторы
   // будут согласовывать изменения.
   if (scope === "multiverse" && !atLeast(user, "admin"))
     return {
       error: "Мультивселенские события заводит Администратор или Хранитель.",
+      reason: "denied",
     };
   let affected: number[] = [];
   if (scope === "crossworld") {
@@ -179,6 +282,7 @@ export async function saveEntity(
       return {
         error:
           "Отметьте затронутые миры: межмировое событие согласуют Кураторы этих миров.",
+        reason: "invalid",
       };
     const found = await payload.find({
       collection: "worlds",
@@ -200,6 +304,7 @@ export async function saveEntity(
       return {
         error:
           "Часть затронутых миров не найдена. Обновите страницу и выберите миры заново.",
+        reason: "invalid",
       };
   }
 
@@ -209,21 +314,68 @@ export async function saveEntity(
     overrideAccess: false,
     depth: 0,
   };
-  const old = input.id
+  let old = input.id
     ? await payload.findByID({ ...opts, id: Number(input.id), draft: true })
     : null;
 
+  // EDIT-01 · DATA: повтор первого запроса создания не заводит второй документ.
+  // Клиент присылает ключ token; суффикс ключа хранится в уникальном slug. Если прошлый
+  // запрос успел создать черновик, а ответ потерялся, продолжаем с этого черновика.
+  const token = String(input.token ?? "")
+    .replace(/[^a-z0-9]/gi, "")
+    .toLowerCase()
+    .slice(0, 12);
+  let retried = false;
+  if (!old && !Number(input.id) && token) {
+    const found = await payload
+      .find({
+        collection: "entities",
+        user,
+        overrideAccess: false,
+        draft: true,
+        depth: 0,
+        limit: 1,
+        pagination: false,
+        where: {
+          and: [
+            { author: { equals: user.id } },
+            { slug: { contains: `-${token}` } },
+          ],
+        },
+      })
+      .catch(() => null);
+    const matchId = found?.docs?.[0]?.id;
+    if (matchId) {
+      const match = await payload
+        .findByID({ ...opts, id: matchId, draft: true })
+        .catch(() => null);
+      if (match && match.author === user.id && match.world === world.id) {
+        old = match;
+        retried = true;
+      }
+    }
+  }
+
   if (old && (old.author !== user.id || old.world !== world.id))
-    return { error: "Этот материал принадлежит другому автору или миру." };
-  if (old && !old.needsChanges && old._status !== "draft")
+    return {
+      error: "Этот материал принадлежит другому автору или миру.",
+      reason: "denied",
+    };
+  if (old && !old.needsChanges && old._status !== "draft") {
+    // Повтор отправки, которая уже дошла до сервера: это тот же результат, а не отказ.
+    if (retried && input.send) return { id: old.id, stamp: old.updatedAt };
     return {
       error:
         "Материал уже передан на рассмотрение. Правки возможны после возврата на доработку.",
+      reason: "denied",
     };
-  if (old && old.updatedAt !== input.stamp)
+  }
+  if (old && !retried && old.updatedAt !== input.stamp)
     return {
       error:
-        "Материал изменён в другой вкладке. Скопируйте текст и обновите страницу.",
+        "Есть новая версия записи. Ваш текст остался в форме — сравните версии и повторите, если нужно.",
+      reason: "conflict",
+      conflict: await conflictOf(payload, user, old),
     };
 
   // Картинку принимаем только свою и только из этого мира.
@@ -245,19 +397,28 @@ export async function saveEntity(
           .catch(() => null)
       : null;
     if (!picture)
-      return { error: "Изображение недоступно. Загрузите его заново." };
+      return {
+        error: "Изображение недоступно. Загрузите его заново.",
+        reason: "invalid",
+      };
     const owner =
       typeof picture.world === "object" && picture.world
         ? picture.world.id
         : picture.world;
     if (owner && Number(owner) !== world.id)
-      return { error: "Изображение принадлежит другому миру." };
+      return {
+        error: "Изображение принадлежит другому миру.",
+        reason: "invalid",
+      };
     image = picture.id;
   }
 
   const keep = Boolean(old && plain(old.body) === null);
   if (input.send && !keep && !text.trim())
-    return { error: "Перед отправкой добавьте основной текст." };
+    return {
+      error: "Перед отправкой добавьте основной текст.",
+      reason: "invalid",
+    };
 
   const data = {
     name,
@@ -283,7 +444,7 @@ export async function saveEntity(
       const slug =
         (slugify(name).slice(0, 70) || "record") +
         "-" +
-        randomUUID().slice(0, 8);
+        (token || randomUUID().slice(0, 8));
       row = input.send
         ? await payload.create({
             ...opts,

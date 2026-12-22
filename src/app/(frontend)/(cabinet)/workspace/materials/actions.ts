@@ -9,7 +9,15 @@ import { session } from "../../../session";
 import { path, plain, rich, worldsFor } from "./model";
 import { dropPicture } from "./cleanup";
 
-export type { Values, Save, Result, Picture, UpResult } from "./save";
+export type {
+  Values,
+  Save,
+  Result,
+  Picture,
+  UpResult,
+  Conflict,
+  ConflictValues,
+} from "./save";
 import type { Save, Result, UpResult } from "./save";
 import { saveEntity } from "./save";
 

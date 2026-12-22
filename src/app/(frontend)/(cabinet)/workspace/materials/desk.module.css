@@ -510,3 +510,291 @@
   color: #8b96a4;
   font-size: 12.5px;
 }
+
+/* ===== EDIT-01 · v0.6.5 — один редактор, автосохранение ===== */
+
+/* Панель редактора: переключатель размера и статус сохранения. */
+.main .form .editorBar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0 0 6px;
+  padding: 2px 0 12px;
+  border-bottom: 1px solid #2b333d;
+  background: #151a20;
+}
+.main .form .editorBar .size {
+  width: auto;
+  margin: 0;
+  background: transparent;
+  color: var(--g);
+  border: 1px solid #71583a;
+  border-radius: 4px;
+  padding: 8px 14px;
+  font: 600 13px system-ui;
+  cursor: pointer;
+}
+.main .form .editorBar .size:hover {
+  background: #221b13;
+}
+.main .form .editorBar .size:focus-visible,
+.main .form .editorBar .secondary:focus-visible,
+.main .form .compare .secondary:focus-visible,
+.main .form .editorBar .linkBtn:focus-visible {
+  outline: 2px solid var(--g);
+  outline-offset: 2px;
+}
+.main .form .editorBar .saveBox {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+.main .form .editorBar .saveOk {
+  margin: 0;
+  color: #9ee6c9;
+  font-size: 13px;
+}
+.main .form .editorBar .saveFail {
+  display: grid;
+  gap: 4px;
+  color: #ffb396;
+  font-size: 13px;
+}
+.main .form .editorBar .saveLine {
+  color: #ffb396;
+}
+.main .form .editorBar .saveNote {
+  margin: 0;
+  color: #b9c2cd;
+  font-size: 12.5px;
+  line-height: 1.45;
+  font-weight: 400;
+}
+.main .form .editorBar .saveActions,
+.main .form .compare .compareActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.main .form .editorBar .secondary,
+.main .form .compare .secondary {
+  width: auto;
+  margin: 0;
+  background: transparent;
+  color: var(--g);
+  border: 1px solid #71583a;
+  border-radius: 4px;
+  padding: 8px 14px;
+  font: 600 13px system-ui;
+  cursor: pointer;
+}
+.main .form .editorBar .secondary:hover:not(:disabled),
+.main .form .compare .secondary:hover:not(:disabled) {
+  background: #221b13;
+}
+.main .form .editorBar .secondary:disabled,
+.main .form .compare .secondary:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.main .form .editorBar .linkBtn {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  color: var(--g);
+  text-decoration: underline;
+  font: 600 13px system-ui;
+  cursor: pointer;
+}
+
+/* Сравнение с новой версией при конфликте. */
+.main .form .compare {
+  display: grid;
+  gap: 10px;
+  margin: 6px 0 18px;
+  padding: 14px 16px;
+  border: 1px solid #71583a;
+  border-radius: 4px;
+  background: #17130e;
+}
+.main .form .compare h3 {
+  margin: 0;
+  font: 600 16px system-ui;
+  color: #f0dcb9;
+}
+.main .form .compare .diffList {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.main .form .compare .diffField {
+  display: grid;
+  gap: 2px;
+}
+.main .form .compare .diffField dt {
+  font: 600 12.5px system-ui;
+  color: #b3bbc4;
+}
+.main .form .compare .diffField dd {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+}
+.main .form .compare .diffMine {
+  color: #f3d9ae;
+}
+.main .form .compare .diffTheirs {
+  color: #9ee6c9;
+}
+.main .form .compare .diffText {
+  display: grid;
+  gap: 6px;
+}
+.main .form .compare .diffLines {
+  list-style: none;
+  margin: 0;
+  padding: 10px 12px;
+  display: grid;
+  gap: 2px;
+  max-height: 320px;
+  overflow: auto;
+  background: #0d1218;
+  border: 1px solid #2b333d;
+  border-radius: 4px;
+  font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #cbd3dc;
+}
+.main .form .compare .diffLines li {
+  padding: 0 4px;
+}
+.main .form .compare .diff_mine {
+  color: #f3d9ae;
+}
+.main .form .compare .diff_theirs {
+  color: #9ee6c9;
+}
+.main .form .compare .diff_same {
+  color: #8b96a4;
+}
+.main .form .compare .diffGap {
+  color: #6d7782;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Большой редактор: та же форма, только шире — на весь экран. */
+.main .form.formBig {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  overflow-y: auto;
+  box-sizing: border-box;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 18px max(16px, calc(50vw - 520px)) 64px;
+  border: none;
+  border-radius: 0;
+  background: #10151b;
+  color: #e7e2d9;
+  overscroll-behavior: contain;
+}
+.main .form.formBig .editorBar {
+  background: #10151b;
+}
+.main .form.formBig textarea[name="text"] {
+  min-height: 46vh;
+}
+
+.main .form .formActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.main .form .formActions button {
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .main .form.formBig {
+    padding: 12px 12px 48px;
+  }
+}
+
+/* Уход со страницы с несохранённым вводом: остаться, повторить или отказаться. */
+.leaveShade {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(4, 7, 10, 0.72);
+}
+.leave {
+  width: min(460px, 100%);
+  padding: 18px 20px;
+  border: 1px solid #3a424a;
+  border-radius: 8px;
+  background: #121820;
+  color: #f2e8d9;
+  box-shadow: 0 24px 70px #000c;
+  font: 14px/1.5 "Book", "Inter", system-ui, sans-serif;
+  box-sizing: border-box;
+}
+.leave h3 {
+  margin: 0 0 8px;
+  font: 600 18px/1.25 "Book", "Inter", system-ui, sans-serif;
+  color: #f4eadb;
+}
+.leave p {
+  margin: 0 0 12px;
+  color: #b3bbc4;
+}
+.leaveActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.leaveActions button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  background: transparent;
+  color: #e8b775;
+  border: 1px solid #71583a;
+  border-radius: 4px;
+  font: 600 13px system-ui;
+  cursor: pointer;
+}
+.leaveActions button:hover {
+  background: #221b13;
+}
+.leaveActions button:focus-visible {
+  outline: 2px solid #e8b775;
+  outline-offset: 2px;
+}
