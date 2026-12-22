@@ -55,4 +55,8 @@ export const cardSelect = {
   author: true,
   updatedAt: true,
   createdAt: true,
+  // REV-01 (v0.6.6): предложение к канону — цель и версия основания.
+  proposalFor: true,
+  proposalBase: true,
+  proposalBaseValues: true,
 } as const;

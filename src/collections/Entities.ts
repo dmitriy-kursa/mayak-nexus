@@ -20,6 +20,7 @@ import { parseClosedFragments } from "../lib/closedFragments";
 import { storeEntityClosed } from "../lib/storeClosedEntity";
 import { storeEntitySearchText } from "../lib/entitySearchIndex";
 import { approvesDirectly } from "../lib/approvals";
+import { applyProposal, proposalSnapshot } from "../lib/proposals";
 
 export const Entities: CollectionConfig = {
   slug: "entities",
@@ -136,11 +137,61 @@ export const Entities: CollectionConfig = {
         if (!fresh && !owner && String(world) !== String(worldIdOf(old)))
           return deny();
         data.author = fresh ? u.id : old?.author;
+        // REV-01 (v0.6.6) — предложение к канону. Это отдельная запись со ссылкой
+        // `proposalFor` на каноническую запись: до утверждения она канон не меняет,
+        // поэтому читатель видит прежнюю версию. Цель и основание после создания
+        // не меняются, а предложение не может быть межмировым или мультивселенским.
+        const isProposal = Boolean(
+          fresh ? data.proposalFor : old?.proposalFor,
+        );
+        if (isProposal && fresh) {
+          const targetId = Number(
+            typeof data.proposalFor === "object" && data.proposalFor
+              ? (data.proposalFor as { id?: unknown }).id
+              : data.proposalFor,
+          );
+          const target: any = Number.isSafeInteger(targetId) && targetId > 0
+            ? await req.payload
+                .findByID({
+                  collection: "entities",
+                  id: targetId,
+                  overrideAccess: true,
+                  draft: false,
+                  depth: 0,
+                  disableErrors: true,
+                })
+                .catch(() => null)
+            : null;
+          if (!target || target._status !== "published" || target.stage !== "canon")
+            throw new APIError(
+              "Предложение к канону можно создать только к опубликованной записи канона.",
+              400,
+            );
+          if (String(worldIdOf(target)) !== String(world))
+            throw new APIError("Предложение относится к записи другого мира.", 400);
+          if (target.proposalFor)
+            throw new APIError("Предложение к предложению не создаётся.", 400);
+          // Основание фиксируем на сервере из цели, а не из клиента.
+          data.proposalFor = target.id;
+          data.proposalBase = String(target.updatedAt ?? "");
+          data.proposalBaseValues = proposalSnapshot(target);
+        }
+        if (!fresh && old?.proposalFor) {
+          data.proposalFor = old.proposalFor;
+          data.proposalBase = old.proposalBase;
+          data.proposalBaseValues = old.proposalBaseValues;
+        }
         // v0.6.0 — масштаб события. Старое поле «затрагивает другие миры»
         // остаётся производным, чтобы прежние выборки и подписи не разъехались.
-        const scope = String(
-          data.scope ?? old?.scope ?? (old?.affectsWorlds ? "crossworld" : "world"),
-        );
+        const scope = isProposal
+          ? "world"
+          : String(
+              data.scope ?? old?.scope ?? (old?.affectsWorlds ? "crossworld" : "world"),
+            );
+        if (isProposal) {
+          data.scope = "world";
+          data.affectedWorlds = [];
+        }
         // Мультивселенский масштаб задаёт только Администратор и Хранитель. Уже заведённую
         // мультивселенскую запись Куратор домашнего мира одобряет в общей очереди: в канон её
         // переводит Хранитель.
@@ -169,6 +220,16 @@ export const Entities: CollectionConfig = {
             by: u.displayName,
             at: new Date().toISOString(),
           });
+        // REV-01: правка пришла из утверждённого предложения к канону.
+        if (req.context.proposalApply) {
+          log(
+            "Изменение канона",
+            String(
+              req.context.proposalNote ??
+                `Предложение №${req.context.proposalApply}.`,
+            ),
+          );
+        }
         data.needsChanges = !!old?.needsChanges;
         if (req.context.queueStamp) {
           if (
@@ -178,7 +239,26 @@ export const Entities: CollectionConfig = {
             !["approved", "draft"].includes(old?.stage)
           )
             return deny();
-          if (req.context.revision === true) {
+          // REV-01: утверждение предложения не создаёт отдельную запись — оно
+          // применяется к своей цели. Если канон изменился после основания,
+          // без явной сверки (штамп текущей версии) предложение не применяется.
+          if (old?.proposalFor && req.context.revision !== true) {
+            const outcome = await applyProposal(
+              req,
+              old,
+              String(req.context.proposalReconcile ?? ""),
+            );
+            if (outcome !== "ok") {
+              throw new APIError(
+                outcome === "stale"
+                  ? "Устаревшее предложение требует сверки с текущей версией записи."
+                  : "Запись, к которой относится предложение, больше не в каноне.",
+                outcome === "stale" ? 409 : 400,
+              );
+            }
+            data.stage = "canon";
+            log("Предложение применено к канону");
+          } else if (req.context.revision === true) {
             const text = String(req.context.reason ?? "").trim();
             if (!text || text.length > 2000) return deny();
             data.needsChanges = true;
@@ -251,9 +331,10 @@ export const Entities: CollectionConfig = {
           // миров, мультивселенскую — только Хранитель (решения 11–12). Поэтому сразу в канон
           // такая запись не уходит даже у Администратора: она встаёт в очередь.
           const needsQueue = scope !== "world";
-          data.stage = editor && !needsQueue ? "canon" : "draft";
+          // REV-01: предложение к канону само каноном не становится — его применяет Куратор.
+          data.stage = !isProposal && editor && !needsQueue ? "canon" : "draft";
           log(
-            editor && !needsQueue
+            !isProposal && editor && !needsQueue
               ? "Канонизировано"
               : "Отправлено на рассмотрение",
           );
@@ -302,6 +383,42 @@ export const Entities: CollectionConfig = {
             atLeast(u, "admin") ||
             u.id === (doc?.author?.id ?? doc?.author) ||
             hasID((await assignments(req)).lead, worldIdOf(doc))
+          );
+        },
+      },
+    },
+    // REV-01 (v0.6.6) — предложение к канону: цель и версия основания.
+    // Заполняет сервер при создании; в разметке формы не участвуют.
+    {
+      name: "proposalFor",
+      type: "relationship",
+      relationTo: "entities",
+      label: "Предложение к записи",
+      index: true,
+      admin: {
+        position: "sidebar",
+        readOnly: true,
+        description: "Каноническая запись, которую меняет это предложение.",
+      },
+    },
+    {
+      name: "proposalBase",
+      type: "text",
+      label: "Версия основания",
+      admin: { readOnly: true, hidden: true },
+    },
+    {
+      name: "proposalBaseValues",
+      type: "json",
+      label: "Снимок основания",
+      admin: { readOnly: true, hidden: true },
+      access: {
+        read: ({ req, doc }) => {
+          const u = req.user;
+          if (!u) return false;
+          return (
+            atLeast(u, "curator") ||
+            u.id === (doc?.author?.id ?? doc?.author)
           );
         },
       },

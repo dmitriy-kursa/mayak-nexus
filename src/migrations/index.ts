@@ -10,6 +10,7 @@ import * as migration_20261218_120000_v0_5_0_chronicle from './20261218_120000_v
 import * as migration_20261219_120000_v0_5_1_applications from './20261219_120000_v0_5_1_applications';
 import * as migration_20261219_142637_20261219_150000_v0_6_0_approvals from './20261219_142637_20261219_150000_v0_6_0_approvals';
 import * as migration_20261221_120000_v0_6_5_search from './20261221_120000_v0_6_5_search';
+import * as migration_20261222_120000_v0_6_6_proposals from './20261222_120000_v0_6_6_proposals';
 
 export const migrations = [
   {
@@ -71,5 +72,10 @@ export const migrations = [
     up: migration_20261221_120000_v0_6_5_search.up,
     down: migration_20261221_120000_v0_6_5_search.down,
     name: '20261221_120000_v0_6_5_search',
+  },
+  {
+    up: migration_20261222_120000_v0_6_6_proposals.up,
+    down: migration_20261222_120000_v0_6_6_proposals.down,
+    name: '20261222_120000_v0_6_6_proposals',
   },
 ];

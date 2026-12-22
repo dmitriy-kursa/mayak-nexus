@@ -6,6 +6,7 @@ import { entityType, visibilityLabels } from "@/lib/entities";
 import { slugify } from "@/lib/slug";
 import { mediaUrl } from "@/lib/media";
 import { plain, rich, worldsFor } from "./model";
+import { proposalSnapshot, type ProposalSnapshot } from "@/lib/proposals";
 
 export type Values = {
   name: string;
@@ -33,6 +34,8 @@ export type Save = {
   values: Values;
   /** Ключ создания (EDIT-01): повтор первого запроса не заводит второй документ. */
   token?: string;
+  /** REV-01: предложение к канону — id канонической записи, которую меняем. */
+  proposalFor?: number;
 };
 /** Снимок серверной версии при конфликте: показываем отличия, текст пользователя не теряем. */
 export type ConflictValues = {
@@ -436,6 +439,8 @@ export async function saveEntity(
     ...(image === undefined ? {} : { image }),
     ...(keep ? {} : { body: rich(text) }),
   };
+  // REV-01: предложение создаётся только новой записью; основание сервер берёт из цели в хуке.
+  if (!old && input.proposalFor) Object.assign(data, { proposalFor: input.proposalFor });
   const context = { writerStamp: old?.updatedAt, keepRevision: !input.send };
 
   try {

@@ -331,6 +331,20 @@ export interface Entity {
     | number
     | boolean
     | null;
+  /**
+   * Каноническая запись, которую меняет это предложение.
+   */
+  proposalFor?: (number | null) | Entity;
+  proposalBase?: string | null;
+  proposalBaseValues?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   name: string;
   /**
    * Пусто — сгенерируется из названия.
@@ -776,6 +790,9 @@ export interface WorldsSelect<T extends boolean = true> {
 export interface EntitiesSelect<T extends boolean = true> {
   needsChanges?: T;
   reviewLog?: T;
+  proposalFor?: T;
+  proposalBase?: T;
+  proposalBaseValues?: T;
   name?: T;
   slug?: T;
   world?: T;
