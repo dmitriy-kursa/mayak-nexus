@@ -1,0 +1,486 @@
+/* FIND-01 · v0.6.5 — страница поиска и окно поиска в шапке.
+   Селекторы подняты по весу (два класса), чтобы правила шапки/кабинета
+   из archive.module.css их не перебивали. */
+
+/* ---------- Страница /search ---------- */
+.main {
+  width: min(88.88%, 980px);
+  margin: 0 auto;
+  min-height: calc(100svh - 150px);
+  padding: 28px 0 64px;
+  color: #f2e8d9;
+  font: 15px/1.5 "Book", "Inter", system-ui, sans-serif;
+  box-sizing: border-box;
+}
+.main *,
+.panel *,
+.dialog * {
+  box-sizing: border-box;
+}
+.main .crumb {
+  font-size: 13px;
+  color: #9aa4ae;
+  margin-bottom: 14px;
+}
+.main .crumb a {
+  color: #e8b775;
+  text-decoration: none;
+}
+.main .title {
+  margin: 0 0 18px;
+  font: 600 clamp(28px, 3vw, 40px)/1.1 "Mayak", "Cormorant Garamond", serif;
+  color: #f2e8d9;
+}
+
+.panel {
+  display: grid;
+  gap: 16px;
+  color: #f2e8d9;
+}
+
+/* ---------- Область поиска ---------- */
+.panel .scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.panel .scope a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid #343a41;
+  border-radius: 5px;
+  color: #b3bbc4;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 14px;
+}
+.panel .scope a:hover {
+  color: #f2e8d9;
+}
+.panel .scope a[aria-current="true"] {
+  background: #e8b775;
+  border-color: #e8b775;
+  color: #12161b;
+}
+
+/* ---------- Форма ---------- */
+.panel .form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 190px) auto;
+  gap: 12px;
+  align-items: end;
+}
+.panel .field {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #b3bbc4;
+  min-width: 0;
+}
+.panel .input,
+.panel .select {
+  height: 44px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 5px;
+  border: 1px solid #3a424a;
+  background: #10171e;
+  color: #f2e8d9;
+  font: inherit;
+  font-weight: 400;
+}
+.panel .actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.panel .submit {
+  min-height: 44px;
+  padding: 10px 18px;
+  border: none;
+  border-radius: 5px;
+  background: #e8b775;
+  color: #12161b;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.panel .submit:hover {
+  filter: brightness(1.08);
+}
+.panel .reset {
+  color: #e8b775;
+  text-decoration: none;
+  font-size: 14px;
+}
+.panel .reset:hover {
+  text-decoration: underline;
+}
+
+/* ---------- Выдача ---------- */
+.panel .meta {
+  margin: 0;
+  color: #9aa4ae;
+  font-size: 14px;
+}
+.panel .empty {
+  margin: 0;
+  color: #9aa4ae;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.panel .group {
+  display: grid;
+  gap: 8px;
+}
+.panel .groupTitle {
+  margin: 6px 0 0;
+  font: 600 22px/1.2 "Mayak", "Cormorant Garamond", serif;
+  color: #efd2a6;
+}
+.panel .list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.panel .item {
+  min-width: 0;
+}
+.panel .hit {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  min-height: 44px;
+  border: 1px solid #343a41;
+  border-radius: 6px;
+  background: #11171e;
+  color: #f2e8d9;
+  text-decoration: none;
+}
+.panel a.hit:hover {
+  border-color: #e8b775;
+}
+.panel .hitHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 12px;
+}
+.panel .name {
+  font-weight: 600;
+  color: #f2e8d9;
+  font-size: 16px;
+}
+.panel .code {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: #e8b775;
+  text-transform: uppercase;
+}
+.panel .where {
+  font-size: 13px;
+  color: #9aa4ae;
+}
+.panel .snippet {
+  font-size: 14px;
+  color: #b3bbc4;
+  line-height: 1.45;
+}
+.panel .badge {
+  font-size: 12px;
+  color: #8f99a3;
+}
+.panel .hit mark {
+  background: rgba(232, 183, 117, 0.28);
+  color: inherit;
+  padding: 0 1px;
+  border-radius: 2px;
+}
+
+.panel .pages {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 14px;
+  color: #9aa4ae;
+}
+.panel .pages a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #e8b775;
+  text-decoration: none;
+}
+.panel .pages a:hover {
+  text-decoration: underline;
+}
+
+.panel .create {
+  margin: 4px 0 0;
+}
+.panel .createLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid #e8b775;
+  border-radius: 5px;
+  color: #e8b775;
+  text-decoration: none;
+  font-weight: 600;
+}
+.panel .createLink:hover {
+  background: rgba(232, 183, 117, 0.1);
+}
+
+.panel .input:focus-visible,
+.panel .select:focus-visible,
+.panel .submit:focus-visible,
+.panel .reset:focus-visible,
+.panel .scope a:focus-visible,
+.panel .hit:focus-visible,
+.panel .pages a:focus-visible,
+.panel .createLink:focus-visible {
+  outline: 2px solid #e8b775;
+  outline-offset: 3px;
+}
+
+@media (max-width: 720px) {
+  .main {
+    width: min(92%, 640px);
+    padding-top: 16px;
+  }
+  .panel .form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .panel .input,
+  .panel .select {
+    font-size: 16px;
+  }
+  .panel .submit {
+    width: 100%;
+  }
+  .panel .actions {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+}
+
+/* ---------- Кнопка в шапке ---------- */
+.trigger.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid #343a41;
+  border-radius: 5px;
+  color: #e8b775;
+  text-decoration: none;
+  font: 600 14px "Book", "Inter", system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.trigger.trigger:hover {
+  border-color: #e8b775;
+  filter: none;
+}
+.trigger.trigger[aria-expanded="true"] {
+  border-color: #e8b775;
+}
+.trigger kbd {
+  font: 500 11px/1 "Book", "Inter", system-ui, sans-serif;
+  padding: 3px 5px;
+  border: 1px solid #46505a;
+  border-radius: 4px;
+  color: #b3bbc4;
+}
+
+/* ---------- Окно поиска ---------- */
+.dialog.dialog {
+  width: min(680px, calc(100vw - 24px));
+  max-height: min(80svh, 760px);
+  padding: 0;
+  border: 1px solid #3a424a;
+  border-radius: 8px;
+  background: #121820;
+  color: #f2e8d9;
+  box-shadow: 0 24px 70px #000c;
+  overflow: hidden;
+  font: 15px/1.5 "Book", "Inter", system-ui, sans-serif;
+}
+.dialog.dialog::backdrop {
+  background: rgba(4, 7, 10, 0.72);
+}
+.dialog.dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.dialog .dialogHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 14px 16px;
+  border-bottom: 1px solid #2a323a;
+}
+.dialog .dialogInput {
+  height: 44px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 5px;
+  border: 1px solid #3a424a;
+  background: #0d141b;
+  color: #f2e8d9;
+  font: 16px/1.4 "Book", "Inter", system-ui, sans-serif;
+  margin: 0;
+}
+.dialog .dialogClose {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid #3a424a;
+  border-radius: 5px;
+  background: #0d141b;
+  color: #b3bbc4;
+  font-size: 18px;
+  cursor: pointer;
+}
+.dialog .dialogClose:hover {
+  color: #f2e8d9;
+}
+.dialog .dialogScope {
+  display: flex;
+  gap: 8px;
+  padding: 10px 16px 0;
+  flex-wrap: wrap;
+}
+.dialog .dialogScope button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid #343a41;
+  border-radius: 5px;
+  background: transparent;
+  color: #b3bbc4;
+  font: 600 13px "Book", "Inter", system-ui, sans-serif;
+  cursor: pointer;
+}
+.dialog .dialogScope button[aria-pressed="true"] {
+  background: #e8b775;
+  border-color: #e8b775;
+  color: #12161b;
+}
+.dialog .dialogBody {
+  flex: 1;
+  min-height: 120px;
+  overflow-y: auto;
+  padding: 10px 16px 14px;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.dialog .dialogStatus {
+  margin: 0;
+  font-size: 13px;
+  color: #9aa4ae;
+}
+.dialog .dialogStatus[data-error="true"] {
+  color: #f0a8a0;
+}
+.dialog .dialogGroup {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+}
+.dialog .dialogGroupTitle {
+  margin: 0;
+  font: 600 12px/1.4 "Book", "Inter", system-ui, sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #e8b775;
+}
+.dialog .dialogList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.dialog .dialogHit {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #f2e8d9;
+  text-decoration: none;
+}
+.dialog a.dialogHit:hover,
+.dialog a.dialogHit[aria-selected="true"] {
+  border-color: #e8b775;
+  background: #172029;
+  filter: none;
+}
+.dialog .dialogHitName {
+  font-weight: 600;
+  color: #f2e8d9;
+  font-size: 15px;
+}
+.dialog .dialogHitWhere {
+  font-size: 12px;
+  color: #9aa4ae;
+}
+.dialog .dialogFoot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px 14px;
+  border-top: 1px solid #2a323a;
+  font-size: 13px;
+}
+.dialog .dialogFoot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: #e8b775;
+  text-decoration: none;
+}
+.dialog .dialogFoot a:hover {
+  text-decoration: underline;
+}
+.dialog .dialogInput:focus-visible,
+.dialog .dialogClose:focus-visible,
+.dialog .dialogScope button:focus-visible,
+.dialog .dialogHit:focus-visible,
+.dialog .dialogFoot a:focus-visible {
+  outline: 2px solid #e8b775;
+  outline-offset: 2px;
+}
+
+@media (max-width: 720px) {
+  .trigger kbd {
+    display: none;
+  }
+  .dialog.dialog[open] {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100svh;
+    max-height: 100svh;
+    border-radius: 0;
+    border: none;
+    margin: 0;
+  }
+}

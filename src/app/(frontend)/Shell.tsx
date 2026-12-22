@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import s from "./archive.module.css";
 import type { User } from "@/payload-types";
+import { SearchDialog } from "./SearchDialog";
 export const roles = {
   initiate: "Посвящённый",
   gm: "Мастер",
@@ -67,6 +68,7 @@ export function Shell({
       <header className={s.top}>
         {brand}
         <nav>{links}</nav>
+        <SearchDialog />
         <div
           className={s.account}
           onBlur={(e) => {

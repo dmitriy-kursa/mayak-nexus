@@ -352,6 +352,11 @@ export interface Entity {
    */
   code?: string | null;
   /**
+   * Другие имена через запятую. По ним тоже ищет поиск.
+   */
+  aliases?: string | null;
+  searchText?: string | null;
+  /**
    * Когда партия состоялась за столом. Не путать с датой событий внутри мира.
    */
   gameDate?: string | null;
@@ -779,6 +784,8 @@ export interface EntitiesSelect<T extends boolean = true> {
   visibility?: T;
   author?: T;
   code?: T;
+  aliases?: T;
+  searchText?: T;
   gameDate?: T;
   inChronicle?: T;
   era?: T;

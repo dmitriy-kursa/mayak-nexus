@@ -9,6 +9,8 @@ import { session } from '../../session'
 import { WorldDescription } from '../WorldDescription'
 import { Encyclopedia } from './Encyclopedia'
 import { Chronicle } from './Chronicle'
+import { SearchPanel } from '../../search/SearchPanel'
+import { searchRecords } from '@/lib/search'
 import styles from '../worlds.module.css'
 
 export const metadata = { title: 'Мир архива · Маяк Междумирья' }
@@ -48,7 +50,7 @@ export default async function WorldPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>
-  searchParams: Promise<{ tab?: string; type?: string; q?: string; page?: string }>
+  searchParams: Promise<{ tab?: string; type?: string; q?: string; page?: string; scope?: string }>
 }) {
   const { slug } = await params
   const query = await searchParams
@@ -84,13 +86,18 @@ export default async function WorldPage({
   const tab =
     query.tab === 'encyclopedia'
       ? 'encyclopedia'
-      : query.tab === 'chronicle'
-        ? 'chronicle'
-        : 'overview'
+      : query.tab === 'search'
+        ? 'search'
+        : query.tab === 'chronicle'
+          ? 'chronicle'
+          : 'overview'
   const type =
-    tab === 'encyclopedia' && entityTypes.some((item) => item.value === query.type)
+    (tab === 'encyclopedia' || tab === 'search') &&
+    entityTypes.some((item) => item.value === query.type)
       ? query.type!
       : ''
+  // FIND-01: по умолчанию поиск идёт по этому миру, «all» — по всем доступным мирам.
+  const scope = query.scope === 'all' ? 'all' : 'world'
   const q = typeof query.q === 'string' ? query.q.trim().slice(0, 100) : ''
   const page =
     typeof query.page === 'string' && /^[1-9]\d{0,3}$/.test(query.page) ? Number(query.page) : 1
@@ -119,6 +126,17 @@ export default async function WorldPage({
   const staff = atLeast(user, 'admin')
   const cover = mediaUrl(world.cover)
   const base = `/worlds/${encodeURIComponent(slug)}`
+
+  const searchResult =
+    tab === 'search'
+      ? await searchRecords(payload, user, {
+          q,
+          scope,
+          worldSlug: slug,
+          type,
+          page,
+        })
+      : null
 
   // Закрытые фрагменты описания мира: команда мира и допущенные видят все,
   // остальным открываются только фрагменты, выданные Открытием.
@@ -172,11 +190,19 @@ export default async function WorldPage({
         >
           Энциклопедия
         </a>
+        <a
+          href={base + '?tab=search'}
+          aria-current={tab === 'search' ? 'page' : undefined}
+        >
+          Поиск
+        </a>
         {entityTypes.map((item) => (
           <a
             key={item.value}
             href={`${base}?tab=encyclopedia&type=${item.value}`}
-            aria-current={type === item.value ? 'page' : undefined}
+            aria-current={
+              tab === 'encyclopedia' && type === item.value ? 'page' : undefined
+            }
           >
             {item.label}
           </a>
@@ -222,6 +248,13 @@ export default async function WorldPage({
           worldId={world.id}
           worldSlug={slug}
           query={{ type, q, page }}
+        />
+      ) : tab === 'search' && searchResult ? (
+        <SearchPanel
+          result={searchResult}
+          action={base}
+          hidden={{ tab: 'search' }}
+          world={{ slug, name: world.name }}
         />
       ) : (
         <Chronicle

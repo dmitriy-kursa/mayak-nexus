@@ -18,6 +18,7 @@ import {
 import { slugify } from "../lib/slug";
 import { parseClosedFragments } from "../lib/closedFragments";
 import { storeEntityClosed } from "../lib/storeClosedEntity";
+import { storeEntitySearchText } from "../lib/entitySearchIndex";
 import { approvesDirectly } from "../lib/approvals";
 
 export const Entities: CollectionConfig = {
@@ -37,7 +38,9 @@ export const Entities: CollectionConfig = {
     delete: canDeleteStaged,
   },
   hooks: {
-    beforeValidate: [storeEntityClosed],
+    // FIND-01 (v0.6.5): закрытые фрагменты вырезаются первыми, затем по чистому тексту
+    // собирается поисковый столбец.
+    beforeValidate: [storeEntityClosed, storeEntitySearchText],
     afterChange: [
       async ({ doc, req }) => {
         const ref = doc?.image;
@@ -388,6 +391,24 @@ export const Entities: CollectionConfig = {
       type: "text",
       label: "Код записи",
       admin: { position: "sidebar", description: "Например SP-014." },
+    },
+    // FIND-01 (v0.6.5) — другие имена записи. По ним тоже ищет общий поиск.
+    {
+      name: "aliases",
+      type: "text",
+      label: "Псевдонимы",
+      admin: {
+        position: "sidebar",
+        description: "Другие имена через запятую. По ним тоже ищет поиск.",
+      },
+    },
+    // FIND-01 (v0.6.5) — служебный столбец для поиска: собирается в beforeValidate
+    // только из разрешённых полей записи; в админке не показывается.
+    {
+      name: "searchText",
+      type: "text",
+      label: "Поисковый текст",
+      admin: { hidden: true, readOnly: true },
     },
     {
       name: "gameDate",
