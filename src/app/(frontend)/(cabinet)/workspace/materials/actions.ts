@@ -6,7 +6,8 @@ import type { Entity } from "@/payload-types";
 import { entityType, visibilityLabels } from "@/lib/entities";
 import { slugify } from "@/lib/slug";
 import { session } from "../../../session";
-import { path, plain, rich, worldsFor } from "./model";
+import { richPlain } from "@/lib/richDoc";
+import { path, worldsFor } from "./model";
 import { dropPicture } from "./cleanup";
 
 export type {
@@ -145,8 +146,7 @@ export async function send(id: number): Promise<{ error?: string }> {
       error: `Запись входит в заявку «${String(bundle.docs[0].title ?? "")}» — отправьте заявку целиком в разделе «Заявки».`,
     };
 
-  const text = plain(doc.body);
-  if (text !== null && !text.trim())
+  if (!richPlain(doc.body).trim())
     return { error: "Добавьте основной текст перед отправкой." };
 
   try {

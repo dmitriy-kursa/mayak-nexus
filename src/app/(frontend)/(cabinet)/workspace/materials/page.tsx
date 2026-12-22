@@ -11,7 +11,8 @@ import { Editor } from "./Editor";
 import { History } from "./History";
 import { SendButton } from "./SendButton";
 import { DeleteButton } from "./DeleteButton";
-import { canonChoices, labels, state, worldsFor, plain, path } from "./model";
+import { richJson } from "@/lib/richDoc";
+import { canonChoices, labels, state, worldsFor, path } from "./model";
 import s from "./desk.module.css";
 import c from "../../cabinet.module.css";
 import { Chips, Crumbs, PageHead, Tabs } from "../../_ui/parts";
@@ -319,7 +320,7 @@ export default async function Materials({
           type: proposeTarget.type,
           visibility: proposeTarget.visibility,
           summary: proposeTarget.summary ?? "",
-          text: plain(proposeTarget.body),
+          body: richJson(proposeTarget.body),
           gameDate: proposeTarget.gameDate
             ? String(proposeTarget.gameDate).slice(0, 10)
             : "",
@@ -504,7 +505,7 @@ export default async function Materials({
                           type: item.type,
                           visibility: item.visibility,
                           summary: item.summary ?? "",
-                          text: plain(item.body),
+                          body: richJson(item.body),
                           gameDate: item.gameDate
                             ? item.gameDate.slice(0, 10)
                             : "",

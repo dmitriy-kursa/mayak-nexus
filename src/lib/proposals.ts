@@ -1,7 +1,15 @@
 import type { Payload, PayloadRequest } from "payload";
 import { atLeast } from "@/access";
 import { entityType, visibilityLabels } from "@/lib/entities";
-import { plain, rich } from "@/app/(frontend)/(cabinet)/workspace/materials/model";
+import { rich } from "@/app/(frontend)/(cabinet)/workspace/materials/model";
+import {
+  blockDiff,
+  parseRichDoc,
+  richBlocks,
+  richJson,
+  richPlain,
+  type BlockRow,
+} from "@/lib/richDoc";
 
 /**
  * REV-01 · v0.6.6 — изменения канона и сравнение версий.
@@ -21,8 +29,10 @@ export type ProposalSnapshot = {
   type: string;
   visibility: string;
   summary: string;
-  /** Основной текст в простом виде. `null` — сложное форматирование, текстом не владеем. */
+  /** Основной текст в простом виде: абзацы через переводу строки. */
   text: string | null;
+  /** Основной текст документом Lexical (канонический JSON, "" — текста нет). `null` — у старого снимка разметка неизвестна. */
+  body: string | null;
   gameDate: string;
   tags: string[];
   code: string;
@@ -37,6 +47,12 @@ const refNum = (value: unknown): number | null => {
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 };
 
+/** Канонический документ основного текста строкой; документ без видимого текста — пустая строка. */
+function bodyString(input: unknown): string {
+  const json = richJson(input);
+  return richPlain(json).trim() ? json : "";
+}
+
 /** Снимок полей записи: основа предложения и само предложение сравниваются в одной форме. */
 export function proposalSnapshot(doc: any): ProposalSnapshot {
   return {
@@ -44,7 +60,8 @@ export function proposalSnapshot(doc: any): ProposalSnapshot {
     type: String(doc?.type ?? ""),
     visibility: String(doc?.visibility ?? ""),
     summary: String(doc?.summary ?? ""),
-    text: plain(doc?.body ?? null),
+    text: richPlain(doc?.body ?? null),
+    body: bodyString(doc?.body ?? null),
     gameDate: doc?.gameDate ? String(doc.gameDate).slice(0, 10) : "",
     tags: (Array.isArray(doc?.tags) ? doc.tags : [])
       .map((row: any) => String(row?.tag ?? ""))
@@ -69,6 +86,12 @@ export function storedSnapshot(value: unknown): ProposalSnapshot {
     visibility: String(v.visibility ?? ""),
     summary: String(v.summary ?? ""),
     text: typeof v.text === "string" ? v.text : null,
+    body:
+      typeof v.body === "string"
+        ? bodyString(v.body)
+        : typeof v.text === "string"
+          ? bodyString(rich(v.text))
+          : null,
     gameDate: String(v.gameDate ?? ""),
     tags: (Array.isArray(v.tags) ? v.tags : []).map(String).filter(Boolean),
     code: String(v.code ?? ""),
@@ -99,9 +122,21 @@ export type ProposalRow = {
   current: string | null;
 };
 
+/** Основной текст предложения: документы Lexical и построчное сравнение по абзацам. */
+export type ProposalTextDiff = {
+  /** «Было» — версия основания (канонический JSON). */
+  was: string;
+  /** «Предлагается» — версия предложения (канонический JSON). */
+  now: string;
+  /** «Сейчас» — текущая версия канона, если она ушла от основания. */
+  current: string | null;
+  /** Отличия по абзацам с разметкой: только изменения и контекст вокруг них. */
+  blocks: BlockRow[];
+};
+
 export type ProposalDiff = {
   rows: ProposalRow[];
-  text: { was: string; now: string; current: string | null } | null;
+  text: ProposalTextDiff | null;
 };
 
 const rowText = (
@@ -171,12 +206,17 @@ export function proposalChanges(
   }
 
   let text: ProposalDiff["text"] = null;
-  if (base.text !== null && proposed.text !== null && base.text !== proposed.text) {
+  if (
+    base.body !== null &&
+    proposed.body !== null &&
+    base.body !== proposed.body
+  ) {
     text = {
-      was: base.text,
-      now: proposed.text,
+      was: base.body,
+      now: proposed.body,
       current:
-        current.text !== null && current.text !== base.text ? current.text : null,
+        current.body !== null && current.body !== base.body ? current.body : null,
+      blocks: blockDiff(richBlocks(base.body), richBlocks(proposed.body)),
     };
   }
   return { rows, text };
@@ -221,8 +261,12 @@ export function proposalPatch(
     }));
   if ((proposed.image ?? null) !== (base.image ?? null))
     data.image = proposed.image ?? null;
-  if (base.text !== null && proposed.text !== null && proposed.text !== base.text)
-    data.body = rich(proposed.text);
+  if (
+    base.body !== null &&
+    proposed.body !== null &&
+    proposed.body !== base.body
+  )
+    data.body = parseRichDoc(proposed.body);
   return data;
 }
 

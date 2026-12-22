@@ -13,6 +13,8 @@ import {
 } from "./actions";
 import { DeleteButton } from "./DeleteButton";
 import { changesOnly, lineDiff, textDiffers } from "./diff";
+import { richJson, richPlain } from "@/lib/richDoc";
+import { RichEditor } from "./RichEditor";
 import { path } from "./model";
 import s from "./desk.module.css";
 
@@ -29,7 +31,7 @@ type Initial = {
   type: string;
   visibility: string;
   summary: string;
-  text: string | null;
+  body: string;
   gameDate: string;
   scope: string;
   affectedWorlds: number[];
@@ -47,7 +49,7 @@ type Phase =
   | { kind: "failed"; message: string; blocked: boolean }
   | { kind: "conflict"; conflict: Conflict; message: string };
 
-type Snap = { values: Values; preview: Picture | null; textLocked: boolean };
+type Snap = { values: Values; preview: Picture | null };
 
 const cloneValues = (v: Values): Values => ({
   ...v,
@@ -60,7 +62,7 @@ const initialValues = (initial?: Initial): Values => ({
   type: initial?.type ?? "event",
   visibility: initial?.visibility ?? "gm",
   summary: initial?.summary ?? "",
-  text: initial?.text ?? "",
+  body: initial?.body ?? "",
   gameDate: initial?.gameDate ?? "",
   scope: initial?.scope ?? "world",
   affectedWorlds: initial?.affectedWorlds ?? [],
@@ -170,9 +172,13 @@ function ConflictView({
   });
 
   const changed = pairs.filter((p) => p.mine !== p.theirs);
-  const theirText = cv.complex ? "" : cv.text;
-  const textChanged = !cv.complex && textDiffers(mine.text ?? "", theirText);
-  const rows = textChanged ? changesOnly(lineDiff(mine.text ?? "", theirText), 2) : [];
+  const mineBody = richJson(mine.body);
+  const theirBody = richJson(cv.body);
+  const textChanged = mineBody !== theirBody;
+  const mineText = richPlain(mineBody);
+  const theirText = richPlain(theirBody);
+  const linesChanged = textDiffers(mineText, theirText);
+  const rows = linesChanged ? changesOnly(lineDiff(mineText, theirText), 2) : [];
 
   return (
     <section className={s.compare} aria-label="Сравнение версий">
@@ -195,14 +201,14 @@ function ConflictView({
         </dl>
       )}
 
-      {cv.complex && (
+      {textChanged && !linesChanged && (
         <p className={s.hint}>
-          В новой версии основной текст содержит сложное форматирование — сервер сохранит его без
-          изменений, если вы повторите запись с остальными полями.
+          Текст совпадает — различается только оформление. Если повторить запись со
+          своими полями, сервер сохранит вашу разметку.
         </p>
       )}
 
-      {textChanged && (
+      {linesChanged && (
         <div className={s.diffText}>
           <p className={s.hint}>
             Основной текст: <span aria-hidden="true">−</span> только у вас ·{" "}
@@ -235,7 +241,7 @@ function ConflictView({
         </div>
       )}
 
-      {!changed.length && !textChanged && !cv.complex && (
+      {!changed.length && !textChanged && (
         <p className={s.hint}>
           Поля формы совпадают с новой версией — изменилось только служебное состояние записи.
         </p>
@@ -292,10 +298,10 @@ export function Editor({
     null,
   );
   const titleId = useId();
+  const bodyLabelId = useId();
 
   const [values, setValues] = useState<Values>(() => initialValues(initial));
   const [preview, setPreview] = useState<Picture | null>(initial?.picture ?? null);
-  const [textLocked, setTextLocked] = useState(initial?.text === null);
   const [imageTouched, setImageTouched] = useState(false);
   const [meta, setMeta] = useState({ id: initial?.id ?? 0, stamp: initial?.stamp ?? "" });
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
@@ -303,6 +309,7 @@ export function Editor({
   const [uploading, setUploading] = useState(false);
   const [sending, setSending] = useState(false);
   const [showDiff, setShowDiff] = useState(false);
+  const [editorEpoch, setEditorEpoch] = useState(0);
   const [leaveHref, setLeaveHref] = useState<string | null>(null);
   const [pictureError, setPictureError] = useState("");
   const [done, setDone] = useState("");
@@ -318,7 +325,6 @@ export function Editor({
   const retryActionRef = useRef<"save" | "send">("save");
   const valuesRef = useRef(values);
   const previewRef = useRef(preview);
-  const textLockedRef = useRef(textLocked);
   const imageTouchedRef = useRef(false);
   const metaRef = useRef(meta);
   const timerRef = useRef<number | null>(null);
@@ -326,13 +332,11 @@ export function Editor({
   const savedRef = useRef<Snap>({
     values: cloneValues(initialValues(initial)),
     preview: initial?.picture ?? null,
-    textLocked: initial?.text === null,
   });
   const flushRef = useRef<() => Promise<Result | null>>(async () => null);
 
   valuesRef.current = values;
   previewRef.current = preview;
-  textLockedRef.current = textLocked;
   metaRef.current = meta;
   imageTouchedRef.current = imageTouched;
 
@@ -388,7 +392,6 @@ export function Editor({
     const snapshot: Snap = {
       values: cloneValues(valuesRef.current),
       preview: previewRef.current,
-      textLocked: textLockedRef.current,
     };
     const touchedAtSend = imageTouchedRef.current;
     setPhase({ kind: "working" });
@@ -569,6 +572,20 @@ export function Editor({
     apply({ ...valuesRef.current, image: null, alt: "" }, true);
   }
 
+  /**
+   * Правка основного текста из редактора. Состояние Lexical канонизируем тем же
+   * разбором, что и сервер: документ без видимого текста равен "".
+   */
+  function changeBody(next: string) {
+    const canon = (value: string) => {
+      const json = richJson(value);
+      return richPlain(json).trim() ? json : "";
+    };
+    const body = canon(next);
+    if (body === canon(valuesRef.current.body)) return;
+    apply({ ...valuesRef.current, body });
+  }
+
   /** Ручное сохранение черновика: та же очередь, что и у автосохранения. */
   async function saveDraft() {
     if (sending) return;
@@ -667,13 +684,12 @@ export function Editor({
     const values = cloneValues(snap.values);
     valuesRef.current = values;
     previewRef.current = snap.preview;
-    textLockedRef.current = snap.textLocked;
     imageTouchedRef.current = false;
     revRef.current += 1;
     ackedRef.current = revRef.current;
     setValues(values);
     setPreview(snap.preview);
-    setTextLocked(snap.textLocked);
+    setEditorEpoch((n) => n + 1);
     setImageTouched(false);
     setShowDiff(false);
     setDone("");
@@ -705,7 +721,7 @@ export function Editor({
         ? cv.visibility
         : "gm",
       summary: cv.summary,
-      text: cv.complex ? "" : cv.text,
+      body: cv.body,
       gameDate: cv.gameDate ?? "",
       scope: ["world", "crossworld", "multiverse"].includes(cv.scope)
         ? cv.scope
@@ -719,7 +735,6 @@ export function Editor({
     };
     valuesRef.current = nextValues;
     previewRef.current = cv.picture;
-    textLockedRef.current = cv.complex;
     imageTouchedRef.current = false;
     const nextMeta = { ...metaRef.current, stamp: phase.conflict.stamp };
     metaRef.current = nextMeta;
@@ -728,11 +743,10 @@ export function Editor({
     savedRef.current = {
       values: cloneValues(nextValues),
       preview: cv.picture,
-      textLocked: cv.complex,
     };
     setValues(nextValues);
     setPreview(cv.picture);
-    setTextLocked(cv.complex);
+    setEditorEpoch((n) => n + 1);
     setImageTouched(false);
     setMeta(nextMeta);
     setShowDiff(false);
@@ -1100,24 +1114,18 @@ export function Editor({
         )}
           </>
         )}
-        {textLocked ? (
-          <p>
-            Текст этой записи содержит сложное форматирование и сохранится без
-            изменений. Для правки текста нужен полный редактор.
-          </p>
-        ) : (
-          <label>
+        <div className={s.textField}>
+          <span id={bodyLabelId} className={s.legend}>
             Основной текст
-            <textarea
-              name="text"
-              rows={10}
-              maxLength={40000}
-              value={values.text}
-              onChange={field("text")}
-              placeholder="Что произошло и что изменилось в мире?"
-            />
-          </label>
-        )}
+          </span>
+          <RichEditor
+            key={editorEpoch}
+            initialBody={values.body}
+            onChange={changeBody}
+            disabled={locked}
+            labelledBy={bodyLabelId}
+          />
+        </div>
 
         <fieldset className={s.links}>
           <legend className={s.legend}>Связанные записи</legend>

@@ -5,15 +5,25 @@ import type { Payload } from "payload";
 import { entityType, visibilityLabels } from "@/lib/entities";
 import { slugify } from "@/lib/slug";
 import { mediaUrl } from "@/lib/media";
-import { plain, rich, worldsFor } from "./model";
-import { proposalSnapshot, type ProposalSnapshot } from "@/lib/proposals";
+import { worldsFor } from "./model";
+import { proposalSnapshot } from "@/lib/proposals";
+import {
+  isRichState,
+  parseRichDoc,
+  prepareClosedBody,
+  richJson,
+  richPlain,
+  richTextLength,
+  TEXT_LIMIT,
+} from "./richSave";
 
 export type Values = {
   name: string;
   type: string;
   visibility: string;
   summary: string;
-  text: string;
+  /** Основной текст: состояние редактора Lexical (JSON). Пустая строка — текста нет. */
+  body: string;
   gameDate: string;
   /** Масштаб записи (v0.6.0): world | crossworld | multiverse. */
   scope: string;
@@ -43,9 +53,8 @@ export type ConflictValues = {
   type: string;
   visibility: string;
   summary: string;
-  /** Пустая строка при complex: текстом эта форма не владеет. */
-  text: string;
-  complex: boolean;
+  /** Текущий основной текст записи: состояние редактора Lexical (JSON). */
+  body: string;
   gameDate: string;
   scope: string;
   affectedWorlds: number[];
@@ -142,7 +151,7 @@ async function conflictOf(
   user: User,
   old: Entity,
 ): Promise<Conflict> {
-  const text = plain(old.body);
+  const body = richJson(old.body);
   const imageRef = old.image as any;
   const imageId =
     typeof imageRef === "object" && imageRef ? imageRef.id : imageRef;
@@ -188,8 +197,7 @@ async function conflictOf(
       type: old.type ?? "event",
       visibility: old.visibility ?? "gm",
       summary: old.summary ?? "",
-      text: text ?? "",
-      complex: text === null,
+      body,
       gameDate: old.gameDate ? String(old.gameDate).slice(0, 10) : "",
       scope:
         old.scope ?? (old.affectsWorlds ? "crossworld" : "world"),
@@ -219,7 +227,7 @@ export async function saveEntity(
   const summary = String(input.values?.summary ?? "")
     .trim()
     .slice(0, 1200);
-  const text = String(input.values?.text ?? "").slice(0, 40000);
+  const rawBody = String(input.values?.body ?? "");
   const type = entityType(input.values?.type)?.value;
   const visibility = input.values?.visibility as Entity["visibility"];
   const gameDate = String(input.values?.gameDate ?? "").trim();
@@ -235,6 +243,18 @@ export async function saveEntity(
 
   if (!name)
     return { error: "Укажите название записи.", reason: "invalid" };
+  if (rawBody.trim() && !isRichState(rawBody))
+    return {
+      error: "Основной текст не удалось прочитать. Обновите страницу и повторите правку.",
+      reason: "invalid",
+    };
+  if (richTextLength(rawBody) > TEXT_LIMIT)
+    return {
+      error: "Основной текст длиннее 40 000 знаков — сократите запись.",
+      reason: "invalid",
+    };
+  const doc = parseRichDoc(rawBody);
+  const text = richPlain(doc);
   if (!type) return { error: "Выберите тип записи.", reason: "invalid" };
   if (!Object.hasOwn(visibilityLabels, visibility))
     return { error: "Выберите уровень видимости.", reason: "invalid" };
@@ -417,12 +437,36 @@ export async function saveEntity(
     image = picture.id;
   }
 
-  const keep = Boolean(old && plain(old.body) === null);
-  if (input.send && !keep && !text.trim())
+  if (input.send && !text.trim())
     return {
       error: "Перед отправкой добавьте основной текст.",
       reason: "invalid",
     };
+
+  // EDT-02: [closed]…[/closed] из редактора превращаем в метки [closed:ключ]
+  // до крючка коллекции; фрагменты без меток в тексте удаляются.
+  // Поле closedFragments недоступно для чтения — не трогаем его вовсе.
+  // Предложение к канону — новая запись: метки [closed:ключ], пришедшие из текста
+  // цели, должны остаться рабочими, поэтому известные фрагменты берём у неё.
+  let knownClosed: string | null =
+    (old?.closedFragments as string | null | undefined) ?? null;
+  if (!old && input.proposalFor) {
+    const target: any = await payload
+      .findByID({
+        collection: "entities",
+        id: Number(input.proposalFor),
+        overrideAccess: true,
+        draft: false,
+        depth: 0,
+        disableErrors: true,
+      })
+      .catch(() => null);
+    if (typeof target?.closedFragments === "string") knownClosed = target.closedFragments;
+  }
+  const closed =
+    old && old.closedFragments === undefined
+      ? { body: doc, closedFragments: undefined }
+      : prepareClosedBody(doc, knownClosed);
 
   const data = {
     name,
@@ -438,7 +482,10 @@ export async function saveEntity(
     related: related.map((row) => ({ entity: row.entity, label: row.label })),
     ...(code === undefined ? {} : { code: code || null }),
     ...(image === undefined ? {} : { image }),
-    ...(keep ? {} : { body: rich(text) }),
+    body: closed.body as Entity["body"],
+    ...(closed.closedFragments === undefined
+      ? {}
+      : { closedFragments: closed.closedFragments }),
   };
   // REV-01: предложение создаётся только новой записью; основание сервер берёт из цели в хуке.
   if (!old && input.proposalFor) Object.assign(data, { proposalFor: input.proposalFor });
