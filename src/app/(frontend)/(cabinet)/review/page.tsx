@@ -4,6 +4,12 @@ import { notFound, redirect } from "next/navigation";
 import type { Where } from "payload";
 import { changeIds } from "@/lib/applications";
 import {
+  proposalChanges,
+  proposalSnapshot,
+  storedSnapshot,
+  type ProposalDiff,
+} from "@/lib/proposals";
+import {
   approvesDirectly,
   canConfirm,
   entityScope,
@@ -18,6 +24,7 @@ import {
 import { session } from "../../session";
 import { decide } from "./actions";
 import { EntityView } from "./EntityView";
+import { ProposalView } from "./ProposalView";
 import s from "./review.module.css";
 import { Chips, Crumbs, PageHead } from "../_ui/parts";
 
@@ -39,6 +46,7 @@ const messages = {
   forwarded:
     "Заявка одобрена и передана на согласование Кураторам затронутых миров.",
   "forwarded-keeper": "Заявка одобрена и передана Хранителю.",
+  proposal: "Предложение применено к канонической записи. Изменённые поля записаны в её журнал.",
 } as const;
 
 const errors = {
@@ -47,6 +55,8 @@ const errors = {
   denied: "Изменения не применены: запись вне ваших миров или уже недоступна.",
   bundle:
     "Запись входит в пакет заявок: решение принимается по пакету целиком, одной карточкой.",
+  stale:
+    "Канон изменился после создания предложения. Сверьте его с колонкой «Сейчас» и подтвердите применение галочкой.",
   targets:
     "У межмирового события не отмечены затронутые миры. Верните запись автору или попросите дополнить её в «Моих материалах».",
 } as const;
@@ -204,6 +214,37 @@ export default async function Review({
     select: cardSelect,
   });
 
+  // REV-01 — предложения к канону: для сравнения «Было / Предлагается / Сейчас» нужна
+  // текущая версия записи-цели. Читаем её по правам Куратора: чужая запись не раскроется.
+  const proposalDocs = queue.docs.filter((row) => row.proposalFor);
+  const proposalTargetIds = [
+    ...new Set(
+      proposalDocs
+        .map((row) =>
+          typeof row.proposalFor === "object" && row.proposalFor
+            ? ((row.proposalFor as { id?: number }).id ?? 0)
+            : Number(row.proposalFor),
+        )
+        .filter((id) => Number.isSafeInteger(id) && id > 0),
+    ),
+  ];
+  const proposalTargets = new Map<number, any>(
+    proposalTargetIds.length
+      ? (
+          await payload.find({
+            collection: "entities",
+            user,
+            overrideAccess: false,
+            draft: false,
+            depth: 1,
+            limit: 0,
+            pagination: false,
+            where: { id: { in: proposalTargetIds } },
+          })
+        ).docs.map((doc) => [doc.id, doc])
+      : [],
+  );
+
   // При выборочных полях связанный автор приходит без имени. Дочитываем
   // имена отдельным запросом — иначе в очереди стоит «Автор не указан».
   const authorIds = [
@@ -264,7 +305,7 @@ export default async function Review({
   // Названия читаем отдельным запросом — при выборке с depth они приходят без имён.
   const relatedIds = [
     ...new Set(
-      [...queue.docs, ...changeById.values()]
+      [...queue.docs, ...changeById.values(), ...proposalTargets.values()]
         .flatMap((row) => row.related ?? [])
         .map((row: any) =>
           typeof row.entity === "number" ? row.entity : row.entity?.id,
@@ -289,6 +330,44 @@ export default async function Review({
         ).docs.map((doc) => [doc.id, { name: doc.name, type: doc.type ?? "" }])
       : [],
   );
+
+  // REV-01 — сравнение каждого предложения очереди с каноном.
+  const relatedNameOf = new Map<number, string>(
+    [...relatedNames].map(([id, row]) => [id, row.name]),
+  );
+  const proposalViews = new Map<
+    number,
+    {
+      targetName: string;
+      targetHref: string | null;
+      targetStamp: string;
+      stale: boolean;
+      diff: ProposalDiff;
+    }
+  >();
+  for (const row of proposalDocs) {
+    const targetId = numId(row.proposalFor);
+    const target = proposalTargets.get(targetId) ?? null;
+    const base = storedSnapshot(row.proposalBaseValues);
+    const proposed = proposalSnapshot(row);
+    const current = target ? proposalSnapshot(target) : base;
+    const worldRef =
+      target && typeof target.world === "object" && target.world
+        ? target.world
+        : null;
+    proposalViews.set(row.id, {
+      targetName: target?.name ?? base.name ?? "запись",
+      targetHref:
+        target && worldRef?.slug && target.slug
+          ? `/worlds/${encodeURIComponent(worldRef.slug)}/${encodeURIComponent(target.slug)}`
+          : null,
+      targetStamp: String(target?.updatedAt ?? ""),
+      stale:
+        !!target &&
+        String(target.updatedAt ?? "") !== String(row.proposalBase ?? ""),
+      diff: proposalChanges(base, current, proposed, relatedNameOf),
+    });
+  }
 
   // Названия всех миров: в карточке межмировой записи видны затронутые миры,
   // а они могут быть не из числа миров, которые курирует проверяющий.
@@ -507,6 +586,7 @@ export default async function Review({
 
       {queue.docs.map((entity) => {
         // v0.6.0 — порядок решения зависит от масштаба записи.
+        const pv = proposalViews.get(entity.id);
         const scope = entityScope(entity);
         const cross = scope !== "world";
         const appRows = approvalsByEntity.get(entity.id) ?? [];
@@ -521,7 +601,10 @@ export default async function Review({
           ? "Одобрить и канонизировать"
           : "Канонизировать";
         let waitText = "";
-        if (cross && !waitingFinal) {
+        if (pv) {
+          // REV-01: предложение утверждает Куратор мира; масштаб у предложения всегда мир.
+          actionText = "Утвердить предложение";
+        } else if (cross && !waitingFinal) {
           if (direct) {
             actionText = "Одобрить и канонизировать";
           } else if (scope === "crossworld" && !targets.length) {
@@ -577,6 +660,15 @@ export default async function Review({
               approvals={appRows}
             />
 
+            {pv && (
+              <ProposalView
+                targetName={pv.targetName}
+                targetHref={pv.targetHref}
+                stale={pv.stale}
+                diff={pv.diff}
+              />
+            )}
+
             <History value={entity.reviewLog} />
             <details className={s.body}>
               <summary>Вернуть на доработку</summary>
@@ -598,6 +690,24 @@ export default async function Review({
                   <input type="hidden" name="id" value={entity.id} />
                   <input type="hidden" name="stamp" value={entity.updatedAt} />
                   <input type="hidden" name="back" value={back()} />
+                  {pv?.stale && (
+                    <>
+                      <input
+                        type="hidden"
+                        name="reconcile"
+                        value={pv.targetStamp}
+                      />
+                      <label className={s.reconcile}>
+                        <input
+                          type="checkbox"
+                          name="reconcileConfirm"
+                          value="1"
+                          required
+                        />{" "}
+                        Сверить с текущей версией канона и применить
+                      </label>
+                    </>
+                  )}
                   <button className={s.primary}>{actionText}</button>
                 </form>
               ) : (

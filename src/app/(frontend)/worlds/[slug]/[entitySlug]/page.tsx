@@ -6,6 +6,7 @@ import { entityType, stageLabels, visibilityLabels } from "@/lib/entities"
 import { mediaAlt, mediaUrl } from "@/lib/media";
 import { fragmentsSource, openedKeysFor, openedMaterials } from "@/lib/openings";
 import { agreedEntityIds, guestTypes } from "@/lib/approvals";
+import { canProposeChange } from "@/lib/proposals";
 import { WorldDescription } from "../../WorldDescription";
 import { session } from "../../../session";
 import styles from "../../worlds.module.css";
@@ -91,6 +92,8 @@ export default async function EntityPage({
         { stage: { equals: "canon" } },
         { slug: { equals: entitySlug } },
         { _status: { equals: "published" } },
+        // REV-01: документ-предложение не открывается как запись канона.
+        { proposalFor: { equals: null } },
       ],
     },
   });
@@ -120,6 +123,7 @@ export default async function EntityPage({
             and: [
               { id: { in: relatedIds } },
               { stage: { equals: "canon" } },
+              { proposalFor: { equals: null } },
               {
                 or: [
                   { world: { equals: world.id } },
@@ -174,6 +178,9 @@ export default async function EntityPage({
       fragmentSource = fragmentsSource(full?.closedFragments, keys);
     }
   }
+
+  // REV-01: предложить изменение канона может Мастер этого мира и выше.
+  const canPropose = user ? await canProposeChange(payload, user, world.id) : false;
 
   return (
     <main className={styles.main}>
@@ -232,6 +239,13 @@ export default async function EntityPage({
             <p>
               <a href={"/admin/collections/entities/" + entity.id}>
                 Редактировать запись ↗
+              </a>
+            </p>
+          )}
+          {canPropose && !entity.proposalFor && (
+            <p>
+              <a href={`/workspace/materials?proposal=${entity.id}`}>
+                Предложить изменение
               </a>
             </p>
           )}

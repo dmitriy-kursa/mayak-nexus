@@ -51,7 +51,7 @@ export async function saveChronicleEntry(formData: FormData) {
       overrideAccess: false,
       draft: false,
       depth: 0,
-      select: { type: true, stage: true, updatedAt: true },
+      select: { type: true, stage: true, updatedAt: true, proposalFor: true },
     });
     // Летопись собирается только из канонических событий; метка времени
     // защищает от записи поверх чужой правки.
@@ -59,6 +59,7 @@ export async function saveChronicleEntry(formData: FormData) {
       !entity ||
       entity.type !== "event" ||
       entity.stage !== "canon" ||
+      entity.proposalFor ||
       entity.updatedAt !== stamp
     )
       throw new Error("stale");

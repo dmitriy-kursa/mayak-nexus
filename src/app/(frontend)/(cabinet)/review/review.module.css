@@ -369,3 +369,94 @@
   border-color: var(--g);
   box-shadow: 0 0 0 1px var(--g);
 }
+/* REV-01 · v0.6.6 — сравнение предложения к канону: «Было / Предлагается / Сейчас». */
+.diff {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--b);
+  border-radius: 5px;
+  background: #10151c;
+}
+.diffTitle {
+  color: var(--g);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.diffTitle a {
+  color: inherit;
+}
+.stale {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid #6f5a34;
+  border-radius: 5px;
+  color: #e8c98f;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.diffTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.diffTable th,
+.diffTable td {
+  padding: 7px 10px;
+  border: 1px solid var(--b);
+  text-align: left;
+  vertical-align: top;
+  white-space: pre-wrap;
+}
+.diffTable thead th {
+  color: #9aa4b2;
+  font-weight: 400;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  font-size: 11px;
+}
+.diffTable tbody th {
+  color: #c3cbd6;
+  font-weight: 400;
+}
+.diffWas {
+  color: #a5afbc;
+}
+.diffNow {
+  color: #d7dbe1;
+}
+.diffCur {
+  color: #e8c98f;
+}
+.diffText {
+  display: grid;
+  gap: 10px;
+}
+.diffText small {
+  color: #9aa4b2;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.diffText pre {
+  margin: 4px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--b);
+  border-radius: 5px;
+  background: #0d1117;
+  color: #d7dbe1;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.reconcile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #e8c98f;
+  font-size: 13px;
+  cursor: pointer;
+}

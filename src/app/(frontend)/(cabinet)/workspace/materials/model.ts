@@ -53,6 +53,7 @@ export async function canonChoices(
         { world: { equals: world } },
         { stage: { equals: "canon" } },
         { _status: { equals: "published" } },
+        { proposalFor: { equals: null } },
         ...(except ? [{ id: { not_equals: except } }] : []),
       ],
     },

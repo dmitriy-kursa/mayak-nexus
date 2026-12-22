@@ -34,6 +34,7 @@ export async function Chronicle({
         { type: { equals: 'event' } },
         { stage: { equals: 'canon' } },
         { _status: { equals: 'published' } },
+        { proposalFor: { equals: null } },
         { inChronicle: { equals: true } },
       ],
     },

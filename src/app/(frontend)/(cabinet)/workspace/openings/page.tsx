@@ -158,6 +158,7 @@ export default async function OpeningsPage({
               { world: { in: worldIds } },
               { stage: { equals: "canon" } },
               { _status: { equals: "published" } },
+              { proposalFor: { equals: null } },
               { visibility: { not_equals: "owner" } },
             ],
           },

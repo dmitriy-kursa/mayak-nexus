@@ -32,7 +32,7 @@ export async function Encyclopedia({
         ],
       }
     : { world: { equals: worldId } }
-  const conditions = [{ stage: { equals: 'canon' } }, inWorld, { _status: { equals: 'published' } }] as any[]
+  const conditions = [{ stage: { equals: 'canon' } }, inWorld, { _status: { equals: 'published' } }, { proposalFor: { equals: null } }] as any[]
   if (type) conditions.push({ type: { equals: type } })
   if (q) conditions.push({ or: [{ name: { contains: q } }, { summary: { contains: q } }] })
 

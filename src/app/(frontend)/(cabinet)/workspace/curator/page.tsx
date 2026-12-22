@@ -83,6 +83,7 @@ export default async function CuratorWorkspace({
             name: true,
             type: true,
             stage: true,
+            proposalFor: true,
             code: true,
             affectsWorlds: true,
             needsChanges: true,
@@ -134,7 +135,7 @@ export default async function CuratorWorkspace({
       !bundledIds.has(e.id),
   );
   const canon = rows.filter(
-    (e) => e.needsChanges !== true && e.stage === "canon",
+    (e) => e.needsChanges !== true && e.stage === "canon" && !e.proposalFor,
   );
 
   const authorIds = [

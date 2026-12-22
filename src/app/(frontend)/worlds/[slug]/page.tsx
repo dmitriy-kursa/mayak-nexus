@@ -117,6 +117,7 @@ export default async function WorldPage({
             { type: { equals: 'event' } },
             { stage: { equals: 'canon' } },
             { _status: { equals: 'published' } },
+            { proposalFor: { equals: null } },
             { inChronicle: { equals: true } },
           ],
         },

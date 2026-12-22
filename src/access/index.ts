@@ -159,8 +159,17 @@ export const readStaged: Access = async ({ req }) => {
         and: [{ visibility: { equals: layer } }, { world: { in: ids } }],
       });
   }
+  // REV-01: утверждённое предложение остаётся записью-документом, но в публичный канон
+  // не входит — читатель видит изменённую запись-цель, а не сам документ предложения.
   const rules: Where[] = [
-    { and: [published, { stage: { equals: "canon" } }, { or: visible }] },
+    {
+      and: [
+        published,
+        { stage: { equals: "canon" } },
+        { proposalFor: { equals: null } },
+        { or: visible },
+      ],
+    },
   ];
   if (u) {
     rules.push(onlyDraft(u.id));
@@ -187,6 +196,7 @@ export const readStaged: Access = async ({ req }) => {
         and: [
           published,
           { stage: { equals: "canon" } },
+          { proposalFor: { equals: null } },
           { id: { in: opened.entities } },
         ],
       });

@@ -104,6 +104,7 @@ export const Openings: CollectionConfig = {
                   { id: { in: need } },
                   { world: { equals: worldId } },
                   { stage: { equals: "canon" } },
+                  { proposalFor: { equals: null } },
                   { _status: { equals: "published" } },
                   { visibility: { not_equals: "owner" } },
                 ],

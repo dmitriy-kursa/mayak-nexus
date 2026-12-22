@@ -76,6 +76,7 @@ export default async function CuratorChronicle({
             and: [
               { _status: { equals: "published" } },
               { stage: { equals: "canon" } },
+              { proposalFor: { equals: null } },
               { type: { equals: "event" } },
               { world: { in: ids } },
             ],

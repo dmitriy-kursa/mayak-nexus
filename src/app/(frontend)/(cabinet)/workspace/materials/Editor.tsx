@@ -265,6 +265,7 @@ export function Editor({
   worlds,
   choices,
   initial,
+  proposalFor,
 }: {
   world: number;
   /** Можно ли завести мультивселенское событие (Администратор и Хранитель). */
@@ -278,6 +279,8 @@ export function Editor({
   /** Канон этого мира, доступный автору: из него выбирают связанные записи. */
   choices: { id: number; name: string; type: string }[];
   initial?: Initial;
+  /** REV-01: id канонической записи, к которой создаётся предложение (только для новой записи). */
+  proposalFor?: number;
 }) {
   const router = useRouter();
   const picker = useRef<HTMLInputElement>(null);
@@ -374,6 +377,7 @@ export function Editor({
       stamp: m.stamp,
       send,
       ...(m.id ? {} : { token: tokenRef.current }),
+      ...(m.id || !proposalFor ? {} : { proposalFor }),
       // Не переданное изображение означает «оставить»; явное удаление — отдельная операция.
       values: { ...cloneValues(v), image: imageTouchedRef.current ? v.image : undefined },
     };
@@ -1035,6 +1039,8 @@ export function Editor({
             placeholder="через запятую: хроники, север, артефакты"
           />
         </label>
+        {!proposalFor && (
+          <>
         <label>
           Масштаб события
           <select name="scope" value={values.scope} onChange={field("scope")}>
@@ -1091,6 +1097,8 @@ export function Editor({
               согласны не все, запись не уходит в канон.
             </p>
           </fieldset>
+        )}
+          </>
         )}
         {textLocked ? (
           <p>

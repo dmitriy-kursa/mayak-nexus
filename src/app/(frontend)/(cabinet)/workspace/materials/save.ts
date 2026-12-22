@@ -117,6 +117,7 @@ async function cleanRelated(
         { world: { equals: world } },
         { stage: { equals: "canon" } },
         { _status: { equals: "published" } },
+        { proposalFor: { equals: null } },
       ],
     },
   });

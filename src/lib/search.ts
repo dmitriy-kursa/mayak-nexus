@@ -188,6 +188,8 @@ function baseConditions({ worldId, guests, type }: BaseOpts): any[] {
   const conditions: any[] = [
     { _status: { equals: "published" } },
     { stage: { equals: "canon" } },
+    // REV-01: документы-предложения в поиск не попадают — ищется изменённая запись.
+    { proposalFor: { equals: null } },
   ];
   if (worldId !== null) {
     conditions.push(

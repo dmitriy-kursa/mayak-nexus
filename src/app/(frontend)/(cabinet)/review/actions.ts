@@ -51,6 +51,12 @@ export async function decide(formData: FormData) {
   const revision = formData.get("intent") === "return";
   const reason = String(formData.get("reason") ?? "").trim();
   const stamp = String(formData.get("stamp") ?? "");
+  // REV-01: сверка устаревшего предложения с текущей версией канона. Приходит только из
+  // формы карточки, где Куратор поставил галочку «Сверить с текущей версией канона».
+  const reconcile =
+    formData.get("reconcileConfirm") === "1"
+      ? String(formData.get("reconcile") ?? "")
+      : "";
   const back = returnPath(formData.get("back"));
   const { payload, user } = await session();
 
@@ -112,6 +118,7 @@ export async function decide(formData: FormData) {
     redirect(withParam(back, "error", "targets"));
 
   let saved = true;
+  let failure: any = null;
   try {
     // overrideAccess: false — решение принимает сам Payload по правам
     // куратора мира; порядок масштабов и согласования проверяет хук записи.
@@ -122,11 +129,17 @@ export async function decide(formData: FormData) {
       overrideAccess: false,
       draft: false,
       overrideLock: false,
-      context: { queueStamp: stamp, revision, reason },
+      context: {
+        queueStamp: stamp,
+        revision,
+        reason,
+        ...(reconcile ? { proposalReconcile: reconcile } : {}),
+      },
       data: { stage: "canon" },
     });
-  } catch {
+  } catch (error) {
     saved = false;
+    failure = error;
   }
 
   if (saved) {
@@ -145,17 +158,23 @@ export async function decide(formData: FormData) {
     ? null
     : revision
       ? "returned"
-      : finalApproval
-        ? "canon"
-        : firstApproval
-          ? scope === "multiverse"
-            ? "forwarded-keeper"
-            : "forwarded"
-          : "canon";
+      : entity.proposalFor
+        ? "proposal"
+        : finalApproval
+          ? "canon"
+          : firstApproval
+            ? scope === "multiverse"
+              ? "forwarded-keeper"
+              : "forwarded"
+            : "canon";
 
   redirect(
     done
       ? withParam(back, "done", done)
-      : withParam(back, "error", "denied"),
+      : withParam(
+          back,
+          "error",
+          failure?.status === 409 ? "stale" : "denied",
+        ),
   );
 }

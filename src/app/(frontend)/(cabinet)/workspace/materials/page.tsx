@@ -5,6 +5,7 @@ import { entityType, visibilityLabels } from "@/lib/entities";
 import { CABINET } from "@/lib/cabinet";
 import { applicationState } from "@/lib/applications";
 import { mediaAlt, mediaUrl } from "@/lib/media";
+import { canProposeChange } from "@/lib/proposals";
 import { session } from "../../../session";
 import { Editor } from "./Editor";
 import { History } from "./History";
@@ -26,6 +27,7 @@ export default async function Materials({
   searchParams: Promise<{
     id?: string;
     new?: string;
+    proposal?: string;
     tab?: string;
     saved?: string;
     page?: string;
@@ -64,6 +66,7 @@ export default async function Materials({
       tags: true,
       related: true,
       code: true,
+      proposalFor: true,
       updatedAt: true,
     },
   });
@@ -78,6 +81,35 @@ export default async function Materials({
     typeof e.world === "object" && e.world
       ? (e.world as { id: number }).id
       : Number(e.world);
+  // REV-01 — предложение к канону. ?proposal=<id> открывает редактор новой записи, заполненный
+  // полями канонической записи; ссылку proposalFor на сервер передаёт редактор.
+  const proposalId =
+    typeof q.proposal === "string" && /^[1-9]\d{0,6}$/.test(q.proposal)
+      ? Number(q.proposal)
+      : 0;
+  const proposalTarget = proposalId
+    ? await payload
+        .findByID({
+          collection: "entities",
+          id: proposalId,
+          user,
+          overrideAccess: false,
+          draft: false,
+          depth: 1,
+          disableErrors: true,
+        })
+        .catch(() => null)
+    : null;
+  const proposeWorld = proposalTarget ? worldOf(proposalTarget) : 0;
+  const proposeTarget =
+    proposalTarget &&
+    proposalTarget._status === "published" &&
+    proposalTarget.stage === "canon" &&
+    !proposalTarget.proposalFor &&
+    worlds.some((w) => w.id === proposeWorld) &&
+    (await canProposeChange(payload, user, proposeWorld))
+      ? proposalTarget
+      : null;
   const scoped = docs.filter(
     (e) =>
       (!worldId || worldOf(e) === worldId) &&
@@ -146,7 +178,11 @@ export default async function Materials({
         .catch(() => null)
     : null;
   const world = worlds.find((w) =>
-    item ? w.id === item.world : String(w.id) === q.new,
+    item
+      ? w.id === item.world
+      : proposeTarget
+        ? w.id === proposeWorld
+        : String(w.id) === q.new,
   );
   // Опубликованные миры для выбора затронутых (v0.6.0): нужны только в форме.
   const scopeWorlds = worlds.length
@@ -205,9 +241,10 @@ export default async function Materials({
 
   // Связанные записи: выбирают из канона этого мира, доступного автору.
   // В просмотре показываем только те связанные записи, что автору видны.
-  const linkedIds = (item?.related ?? [])
-    .map((row) => (typeof row.entity === "number" ? row.entity : row.entity?.id))
-    .filter((id): id is number => typeof id === "number");
+  const source = item ?? proposeTarget;
+  const linkedIds = (source?.related ?? [])
+    .map((row: any) => (typeof row.entity === "number" ? row.entity : row.entity?.id))
+    .filter((id: unknown): id is number => typeof id === "number");
   const choices: { id: number; name: string; type: string }[] =
     edit && world
       ? await canonChoices(payload, user, world.id, item?.id ?? 0)
@@ -230,7 +267,7 @@ export default async function Materials({
   for (const choice of choices) names.set(choice.id, choice);
   for (const doc of linkedDocs)
     names.set(doc.id, { name: doc.name, type: doc.type ?? "" });
-  const links = (item?.related ?? []).map((row) => {
+  const links = (source?.related ?? []).map((row: any) => {
     const id =
       typeof row.entity === "number" ? row.entity : (row.entity?.id ?? 0);
     const found = names.get(id);
@@ -245,15 +282,72 @@ export default async function Materials({
   for (const link of links)
     if (link.entity && !choices.some((c) => c.id === link.entity))
       choices.push({ id: link.entity, name: link.name, type: link.type });
+  // REV-01: поля формы предложения берём из канонической записи; картинку — её же.
+  const proposalImageRef = proposeTarget?.image;
+  const proposalImageId =
+    typeof proposalImageRef === "object" && proposalImageRef
+      ? proposalImageRef.id
+      : typeof proposalImageRef === "number"
+        ? proposalImageRef
+        : null;
+  const proposalPictureDoc =
+    proposeTarget && !item && proposalImageId
+      ? await payload
+          .findByID({
+            collection: "media",
+            id: proposalImageId,
+            depth: 0,
+            user,
+            overrideAccess: false,
+            disableErrors: true,
+          })
+          .catch(() => null)
+      : null;
+  const proposalPicture = proposalPictureDoc
+    ? {
+        id: proposalPictureDoc.id,
+        url: mediaUrl(proposalPictureDoc as any) ?? "",
+        alt: proposalPictureDoc.alt ?? "",
+      }
+    : null;
+  const proposalInitial =
+    proposeTarget && !item
+      ? {
+          id: 0,
+          stamp: "",
+          name: proposeTarget.name,
+          type: proposeTarget.type,
+          visibility: proposeTarget.visibility,
+          summary: proposeTarget.summary ?? "",
+          text: plain(proposeTarget.body),
+          gameDate: proposeTarget.gameDate
+            ? String(proposeTarget.gameDate).slice(0, 10)
+            : "",
+          scope: "world",
+          affectedWorlds: [] as number[],
+          tags: (proposeTarget.tags ?? [])
+            .map((row: any) => row.tag ?? "")
+            .join(", "),
+          code: proposeTarget.code ?? "",
+          related: links.map((l) => ({ entity: l.entity, label: l.label })),
+          picture: proposalPicture,
+        }
+      : undefined;
   const notice = scoped.filter((e) => state(e) === "revision").length;
   return (
     <main className={s.main}>
       <Crumbs
         items={
-          item || q.new
+          item || q.new || proposeTarget
             ? [
                 { label: "Мои материалы", href: keep() },
-                { label: item ? "Карточка материала" : "Новая запись" },
+                {
+                  label: item
+                    ? "Карточка материала"
+                    : proposeTarget
+                      ? "Предложение к канону"
+                      : "Новая запись",
+                },
               ]
             : [{ label: "Мои материалы" }]
         }
@@ -262,17 +356,19 @@ export default async function Materials({
         title={
           item
             ? "Карточка материала"
-            : q.new
-              ? "Новая запись"
-              : "Мои материалы"
+            : proposeTarget
+              ? "Предложение к канону"
+              : q.new
+                ? "Новая запись"
+                : "Мои материалы"
         }
         lead={
-          !q.new && !item
+          !q.new && !item && !proposeTarget
             ? "Ваши записи и одиночные заявки: черновик можно дописать и отправить Куратору по одной. Несколько заявок сразу собирает пакет заявок — Куратор решает его целиком."
             : undefined
         }
         actions={
-          !q.new && worlds.length > 0 ? (
+          !q.new && !proposeTarget && worlds.length > 0 ? (
             <>
               <a
                 className={c.btnGhost}
@@ -338,11 +434,15 @@ export default async function Materials({
                 </p>
               ))}
             </section>
-          ) : item || q.new ? (
+          ) : item || q.new || proposeTarget ? (
             <section className={s.card}>
               <small>
                 {world?.name ?? "Архив"} ·{" "}
-                {item ? status[state(item)] : world?.job}
+                {item
+                  ? status[state(item)]
+                  : proposeTarget
+                    ? "Предложение к канону"
+                    : world?.job}
               </small>
               {item && (
                 <>
@@ -366,11 +466,27 @@ export default async function Materials({
                   )}
                 </>
               )}
+              {!item && proposeTarget && (
+                <>
+                  <h2>Предложение к записи «{proposeTarget.name}»</h2>
+                  <p>
+                    Вы предлагаете изменение канонической записи. Пока предложение не утвердит
+                    Куратор, канон не меняется. Отправьте предложение на рассмотрение — оно
+                    появится в очереди заявок со сравнением «Было / Предлагается / Сейчас».
+                  </p>
+                </>
+              )}
               {edit && world ? (
                 <Editor
                   // EDIT-01: ключ без updatedAt — штамп меняется при каждом автосохранении,
                   // и пересборка страницы не должна пересоздавать редактор (значения и фокус остаются).
-                  key={item ? item.id : `new:${world.id}`}
+                  key={
+                    item
+                      ? item.id
+                      : proposeTarget
+                        ? `proposal:${proposeTarget.id}`
+                        : `new:${world.id}`
+                  }
                   world={world.id}
                   auto={world.job !== "Мастер"}
                   owner={user.role === "lorekeeper"}
@@ -378,6 +494,7 @@ export default async function Materials({
                   canMultiverse={atLeast(user, "admin")}
                   worlds={scopeWorlds}
                   choices={choices}
+                  proposalFor={proposeTarget?.id}
                   initial={
                     item
                       ? {
@@ -414,7 +531,7 @@ export default async function Materials({
                               }
                             : null,
                         }
-                      : undefined
+                      : proposalInitial
                   }
                 />
               ) : (
@@ -447,7 +564,7 @@ export default async function Materials({
                       </>
                     )}
                     {item.body && <RichText data={item.body} />}
-                    {world && item.slug && state(item) === "canon" && (
+                    {world && item.slug && state(item) === "canon" && !item.proposalFor && (
                       <a
                         href={`/worlds/${encodeURIComponent(world.slug)}/${encodeURIComponent(item.slug)}`}
                       >
