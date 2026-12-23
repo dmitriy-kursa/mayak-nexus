@@ -125,14 +125,15 @@ export default async function Worlds({
           label="Какие миры показывать"
           items={[
             {
-              href: "/workspace",
+              href: CABINET.worlds,
               label: "Все миры",
               count: all.length,
               current: !mineOnly,
             },
             {
-              href: "/workspace?scope=mine",
-              label: "Только мои",
+              // Фильтр, а не второй список «моих»: страница и так называется «Мои миры» (UX).
+              href: `${CABINET.worlds}?scope=mine`,
+              label: "С моим участием",
               count: own.length,
               current: mineOnly,
             },
@@ -172,7 +173,7 @@ export default async function Worlds({
               )}
               {w.job && (
                 <a href={`${CABINET.quick}?world=${w.id}`}>
-                  ⚡ Быстрая заявка
+                  Быстрая заявка
                 </a>
               )}
               {w.job && counts.drafts > 0 && (

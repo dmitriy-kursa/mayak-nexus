@@ -334,7 +334,6 @@ export default async function Materials({
           picture: proposalPicture,
         }
       : undefined;
-  const notice = scoped.filter((e) => state(e) === "revision").length;
   return (
     <main className={s.main}>
       <Crumbs />
@@ -580,13 +579,6 @@ export default async function Materials({
                   </a>
                 )}
               </form>
-              {notice > 0 && tab === "all" && (
-                <p role="status">
-                  <a href={keep({ tab: "revision", page: 0 })}>
-                    На доработке: {notice} · Открыть замечания →
-                  </a>
-                </p>
-              )}
               {!list.length && (
                 <section className={s.card}>
                   <h2>

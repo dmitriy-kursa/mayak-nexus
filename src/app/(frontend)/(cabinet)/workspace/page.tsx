@@ -22,6 +22,9 @@ const STATE_LABEL: Record<string, string> = {
   canon: "Канон",
 };
 
+/** Сколько доступных миров показывать на рабочем столе (UI-05): дальше — раздел «Мои миры». */
+const WORLD_LIMIT = 5;
+
 const idOf = (value: unknown): number => {
   const id = Number(
     typeof value === "object" && value ? (value as { id?: unknown }).id : value,
@@ -128,11 +131,12 @@ export default async function Workspace({
     if (ownRes) ownDocs = ownRes.docs as any[];
     else ownFailed = true;
   }
-  const recent = ownDocs.slice(0, 5);
   const resume =
     ownDocs.find(
       (e: any) => e.needsChanges === true || e._status === "draft",
     ) ?? null;
+  // «Продолжить работу» уже показывает этот материал — в «Недавно изменённых» его не повторяем (UI-05).
+  const recent = ownDocs.filter((e: any) => e.id !== resume?.id).slice(0, 5);
   const drafts = ownDocs.filter(
     (e: any) => !e.needsChanges && e._status === "draft",
   ).length;
@@ -205,12 +209,6 @@ export default async function Workspace({
   const newHref = `${CABINET.materials}?new=${
     jobWorlds.length === 1 ? jobWorlds[0].id : "choose"
   }`;
-  // TABLE-01 (v0.6.7): «Стол мастера» — тот же выбор мира, что у «Итогов игры».
-  const tableHref =
-    jobWorlds.length === 1
-      ? `${CABINET.table}?world=${jobWorlds[0].id}`
-      : CABINET.table;
-
   const lead = gm
     ? jobWorlds.length
       ? "Продолжите начатое, посмотрите очередь и подведите итоги игры."
@@ -231,6 +229,11 @@ export default async function Workspace({
           ＋ Создать запись
         </a>
       </>
+    ) : !gm && receivedCount ? (
+      // Игроку — одно понятное главное действие (UX · «Рабочий стол»).
+      <a className={c.btn} href={CABINET.received}>
+        Мои открытия
+      </a>
     ) : undefined;
 
   const taskTotal = tasks
@@ -362,32 +365,30 @@ export default async function Workspace({
                 : "Миры, где вам выдали допуск, появятся здесь. Открытые статьи можно читать в каталоге."}
             </p>
           </section>
-        ) : jobWorlds.length === 0 ? (
+        ) : (
           <section className={s.panel} aria-labelledby="worlds-title">
             <h2 id="worlds-title">Мои миры</h2>
             <ul className={s.queue}>
-              {accessible.map((w: any) => (
+              {accessible.slice(0, WORLD_LIMIT).map((w: any) => (
                 <li key={w.id}>
                   <div className={s.line}>
                     <a href={`/worlds/${encodeURIComponent(w.slug)}`}>
                       {w.name}
                     </a>
                     <small>
-                      {[w.genre, w.system].filter(Boolean).join(" · ") ||
+                      {[w.job, w.genre].filter(Boolean).join(" · ") ||
                         "Доступ по открытию"}
                     </small>
                   </div>
                 </li>
               ))}
             </ul>
-          </section>
-        ) : (
-          <section className={s.panel} aria-labelledby="worlds-title">
-            <h2 id="worlds-title">Мои миры</h2>
-            <p>
-              Доступно миров: {accessible.length}. Там команды, заявки и
-              материалы каждого мира.
-            </p>
+            {accessible.length > WORLD_LIMIT && (
+              <p>
+                Показано {WORLD_LIMIT} из {accessible.length} — остальные в
+                разделе «Мои миры».
+              </p>
+            )}
           </section>
         ))}
     </main>
