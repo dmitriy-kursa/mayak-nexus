@@ -92,3 +92,128 @@ export function Chips({
     </nav>
   );
 }
+
+/** Общая поверхность смыслового блока. Заголовок карточки — h2 размером --fs-h3. */
+export function Card({
+  title,
+  kicker,
+  lead,
+  actions,
+  id,
+  className,
+  children,
+}: {
+  title?: ReactNode;
+  kicker?: string;
+  lead?: ReactNode;
+  actions?: ReactNode;
+  id?: string;
+  className?: string;
+  children?: ReactNode;
+}) {
+  const head = kicker || title || lead || actions;
+  return (
+    <section
+      id={id}
+      className={[c.card, className].filter(Boolean).join(" ")}
+    >
+      {head && (
+        <header className={c.cardHead}>
+          <div className={c.cardMain}>
+            {kicker && <small className={c.kicker}>{kicker}</small>}
+            {title && <h2 className={c.cardTitle}>{title}</h2>}
+            {lead && <p className={c.cardLead}>{lead}</p>}
+          </div>
+          {actions && <div className={c.headActions}>{actions}</div>}
+        </header>
+      )}
+      {children}
+    </section>
+  );
+}
+
+export function Stack({
+  className,
+  children,
+}: {
+  className?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className={[c.stack, className].filter(Boolean).join(" ")}>
+      {children}
+    </div>
+  );
+}
+
+/** Список строк: заголовок, мета и действие в одной строке. */
+export function List({
+  label,
+  children,
+}: {
+  label?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <ul className={c.list} aria-label={label}>
+      {children}
+    </ul>
+  );
+}
+
+export function Row({
+  title,
+  meta,
+  actions,
+  children,
+}: {
+  title: ReactNode;
+  meta?: ReactNode;
+  actions?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <li className={c.rowItem}>
+      <div className={c.rowMain}>
+        <p className={c.rowTitle}>{title}</p>
+        {meta && <p className={c.rowMeta}>{meta}</p>}
+        {children}
+      </div>
+      {actions && <div className={c.rowActions}>{actions}</div>}
+    </li>
+  );
+}
+
+/** Пустое состояние: что произошло, что можно сделать. */
+export function EmptyState({
+  title,
+  hint,
+  action,
+}: {
+  title: string;
+  hint?: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <div className={c.empty}>
+      <p className={c.emptyTitle}>{title}</p>
+      {hint && <p className={c.emptyHint}>{hint}</p>}
+      {action && <div className={c.emptyAction}>{action}</div>}
+    </div>
+  );
+}
+
+/** Метка состояния. Значение всегда передаётся словом. */
+export function Badge({
+  tone = "muted",
+  children,
+}: {
+  tone?: "muted" | "accent" | "ok" | "danger";
+  children: ReactNode;
+}) {
+  return (
+    <span className={c.badge} data-tone={tone}>
+      {children}
+    </span>
+  );
+}

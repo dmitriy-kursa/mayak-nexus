@@ -8,8 +8,8 @@
 .crumb,
 .main p,
 .panel label span {
-  color: #abb6c4;
-  font-size: 14px;
+  color: var(--c-text-muted);
+  font-size: var(--fs-ui);
   line-height: 1.6;
 }
 .hero {
@@ -21,13 +21,13 @@
   padding: clamp(24px, 4vw, 46px);
 }
 .main .hero h1 {
-  font-size: clamp(35px, 4vw, 48px);
+  font-size: var(--fs-h1);
   margin: 8px 0;
 }
 .hero p {
   max-width: 42ch;
   margin: 0;
-  color: #e2e6ec;
+  color: var(--c-text);
 }
 .grid {
   display: grid;
@@ -38,9 +38,9 @@
 .grid aside,
 .panel {
   padding: 22px;
-  background: #151a20;
+  background: var(--c-surface);
   border: 1px solid var(--b);
-  border-radius: 6px;
+  border-radius: var(--r-md);
 }
 .grid aside {
   display: grid;
@@ -54,12 +54,12 @@
   display: flex;
   justify-content: space-between;
   padding: 11px 9px;
-  font-size: 14px;
-  color: #d6dce4;
+  font-size: var(--fs-ui);
+  color: var(--c-text-body);
 }
 .grid aside a[aria-current] {
   color: var(--g);
-  background: #30291f;
+  background: var(--c-accent-soft);
   border-left: 2px solid var(--g);
 }
 .panel {
@@ -67,7 +67,7 @@
   scroll-margin: 20px;
 }
 .main .panel h2 {
-  font-size: clamp(24px, 2.3vw, 32px);
+  font-size: var(--fs-h2);
   margin: 8px 0;
 }
 .panel h2 a {
@@ -83,7 +83,7 @@
   display: flex;
   gap: 14px 24px;
   flex-wrap: wrap;
-  font-size: 14px;
+  font-size: var(--fs-ui);
 }
 .panel label {
   display: flex;
@@ -105,16 +105,16 @@
 .main .panel button {
   padding: 12px 18px;
   background: var(--g);
-  color: #151a20;
+  color: var(--c-surface);
   margin: 14px 12px 0 0;
-  border-radius: 4px;
+  border-radius: var(--r-sm);
   font-weight: 600;
 }
 .panel p[role="alert"] {
-  color: #ffb396;
+  color: var(--c-danger);
 }
 .panel p[role="status"] {
-  color: #9ee6c9;
+  color: var(--c-ok);
 }
 @media (max-width: 760px) {
   .grid {
@@ -141,24 +141,24 @@
 /* v0.3.3: обзор рабочего пространства Куратора */
 .notice {
   margin: 0 0 14px;
-  color: #9ee6c9;
-  font-size: 14px;
+  color: var(--c-ok);
+  font-size: var(--fs-ui);
 }
 .fail {
   margin: 0 0 14px;
-  color: #ffb396;
-  font-size: 14px;
+  color: var(--c-danger);
+  font-size: var(--fs-ui);
 }
 .counters {
   display: flex;
   flex-wrap: wrap;
   gap: 12px 28px;
   margin: 0 0 16px;
-  font-size: 14px;
-  color: #abb6c4;
+  font-size: var(--fs-ui);
+  color: var(--c-text-muted);
 }
 .counters a {
-  color: #d6dce4;
+  color: var(--c-text-body);
 }
 .counters b {
   display: block;
@@ -177,8 +177,8 @@
 .queue > li {
   padding: 14px;
   border: 1px solid var(--b);
-  border-radius: 6px;
-  background: #10141a;
+  border-radius: var(--r-md);
+  background: var(--c-surface-3);
 }
 .line {
   display: flex;
@@ -187,23 +187,23 @@
   gap: 6px 12px;
 }
 .line a {
-  color: #e2e6ec;
+  color: var(--c-text);
 }
 .line small {
-  color: #8792a2;
-  font-size: 13px;
+  color: var(--c-text-dim);
+  font-size: var(--fs-sm);
 }
 .badge,
 .flag {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   padding: 2px 8px;
   border: 1px solid var(--b);
-  border-radius: 999px;
-  color: #abb6c4;
+  border-radius: var(--r-pill);
+  color: var(--c-text-muted);
 }
 .flag {
-  color: #e6c07b;
-  border-color: #4a3a22;
+  color: var(--c-accent);
+  border-color: var(--c-accent-border);
 }
 .acts {
   display: flex;
@@ -215,44 +215,44 @@
 .main .panel .acts button {
   margin: 0;
   padding: 9px 14px;
-  font-size: 14px;
+  font-size: var(--fs-ui);
 }
 .acts summary {
   cursor: pointer;
-  color: #abb6c4;
-  font-size: 14px;
+  color: var(--c-text-muted);
+  font-size: var(--fs-ui);
 }
 .queue label {
   display: grid;
   gap: 8px;
   margin-top: 10px;
   cursor: default;
-  color: #abb6c4;
-  font-size: 14px;
+  color: var(--c-text-muted);
+  font-size: var(--fs-ui);
 }
 .queue textarea {
   width: 100%;
   min-height: 84px;
   padding: 10px;
-  background: #0b1017;
+  background: var(--c-field);
   border: 1px solid var(--b);
-  border-radius: 4px;
-  color: #e2e6ec;
+  border-radius: var(--r-sm);
+  color: var(--c-text);
   font: inherit;
   resize: vertical;
 }
 .main .panel .ghost {
   background: transparent;
   border: 1px solid var(--b);
-  color: #e2e6ec;
+  color: var(--c-text);
   margin: 10px 0 0;
 }
 
 /* v0.4.0: Открытия и выдачи */
 .hint {
   display: block;
-  color: #abb6c4;
-  font-size: 14px;
+  color: var(--c-text-muted);
+  font-size: var(--fs-ui);
   margin-bottom: 6px;
 }
 .main .panel label.field {
@@ -263,18 +263,18 @@
   cursor: default;
 }
 .field > span {
-  color: #abb6c4;
-  font-size: 14px;
+  color: var(--c-text-muted);
+  font-size: var(--fs-ui);
 }
 .main .panel label.field input,
 .main .panel label.field textarea,
 .grant select {
   width: 100%;
   padding: 10px;
-  background: #0b1017;
+  background: var(--c-field);
   border: 1px solid var(--b);
-  border-radius: 4px;
-  color: #e2e6ec;
+  border-radius: var(--r-sm);
+  color: var(--c-text);
   font: inherit;
 }
 .picks {
@@ -284,8 +284,8 @@
   overflow: auto;
   padding: 8px 10px;
   border: 1px solid var(--b);
-  border-radius: 6px;
-  background: #10141a;
+  border-radius: var(--r-md);
+  background: var(--c-surface-3);
 }
 .main .panel label.pick {
   display: flex;
@@ -293,8 +293,8 @@
   gap: 10px;
   padding: 5px 2px;
   border-top: 0;
-  font-size: 14px;
-  color: #d6dce4;
+  font-size: var(--fs-ui);
+  color: var(--c-text-body);
   cursor: pointer;
 }
 .pick span {
@@ -303,28 +303,28 @@
 }
 .pick small {
   display: block;
-  color: #8792a2;
-  font-size: 12px;
+  color: var(--c-text-dim);
+  font-size: var(--fs-meta);
 }
 .chips {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 10px;
   margin: 8px 0 12px;
-  font-size: 13px;
-  color: #abb6c4;
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
 }
 .chips span,
 .chips a {
   border: 1px solid var(--b);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   padding: 3px 10px;
-  color: #abb6c4;
+  color: var(--c-text-muted);
 }
 .chips a[aria-current="page"] {
   color: var(--g);
-  border-color: #6b5630;
-  background: #30291f;
+  border-color: var(--c-accent-border);
+  background: var(--c-accent-soft);
 }
 .chips b {
   color: var(--g);
@@ -349,7 +349,7 @@
 .more summary {
   cursor: pointer;
   color: var(--g);
-  font-size: 14px;
+  font-size: var(--fs-ui);
   margin-top: 12px;
 }
 .fields {
@@ -363,13 +363,13 @@
   align-items: center;
   gap: 6px 10px;
   margin: 8px 0 0;
-  font-size: 14px;
-  color: #d6dce4;
+  font-size: var(--fs-ui);
+  color: var(--c-text-body);
 }
 .main .panel .taken form button {
   margin: 0;
   padding: 6px 12px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 
 /* Карточка согласования, к которой ведёт адресная ссылка из «Центра решений» (UI-02). */

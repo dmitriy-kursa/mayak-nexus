@@ -19,7 +19,7 @@ Next.js 15.4.11, React 19, TypeScript, Payload CMS 3.95.0, адаптер Postgr
 | `src/lib/approvals.ts` | Масштабы, согласования, прямое решение, гостевые ID |
 | `src/lib/applications.ts` | Участие в пакетах и решение по пакету |
 
-В группе кабинета читать прежде всего `layout.tsx`, `_ui/CabinetNav.tsx`, `_ui/parts.tsx`, `cabinet.module.css`. Материалы: `workspace/materials/Editor.tsx`, `model.ts`, `actions.ts`, `save.ts` этой папки. Быстрая подача: `workspace/quick/page.tsx` и связанный QuickForm. Для проверки решения проследить `review/actions.ts` → библиотеку → хук коллекции. Не выводить семантику операции только из переданного поля stage.
+Токены интерфейса — `src/app/(frontend)/tokens.css` (подключены в `(frontend)/layout.tsx`); на них держатся `archive.module.css`, `cabinet.module.css` и `workspace/workspace.module.css`. В группе кабинета читать прежде всего `layout.tsx`, `_ui/CabinetNav.tsx`, `_ui/parts.tsx`, `cabinet.module.css`. Материалы: `workspace/materials/Editor.tsx`, `model.ts`, `actions.ts`, `save.ts` этой папки. Быстрая подача: `workspace/quick/page.tsx` и связанный QuickForm. Для проверки решения проследить `review/actions.ts` → библиотеку → хук коллекции. Не выводить семантику операции только из переданного поля stage.
 
 ## Договорённости об адресах
 

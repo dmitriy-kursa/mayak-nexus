@@ -25,14 +25,11 @@
   font-display: swap;
 }
 .root {
-  --g: #e8b775;
-  --b: #343a41;
-  --pad: max(5.56vw, calc(50% - 860px));
-  color: #f2e8d9;
-  background: #0c0f11;
-  font:
-    15px/1.5 Book,
-    sans-serif;
+  color: var(--c-text-strong);
+  background: var(--c-bg);
+  font-family: var(--f-text);
+  font-size: var(--fs-body);
+  line-height: 1.5;
   overflow-wrap: anywhere;
   color-scheme: dark;
 }
@@ -67,19 +64,19 @@
 }
 .root header,
 .root footer {
-  background: #11171e;
+  background: var(--c-header);
   border: 1px solid var(--b);
   padding: 12px 24px;
   min-height: 63px;
-  font:
-    600 14px Book,
-    sans-serif;
+  font-family: var(--f-text);
+  font-size: var(--fs-ui);
+  font-weight: var(--fw-semibold);
 }
 .root .brand {
   font:
     700 23px Mayak,
     serif;
-  color: #efd2a6;
+  color: var(--c-accent-strong);
 }
 .brand img {
   width: 34px;
@@ -92,12 +89,13 @@
 .root nav a,
 .root span,
 .root p {
-  color: #b3bbc4;
+  color: var(--c-text-muted);
 }
 .root small {
-  font:
-    600 11px/1.45 Book,
-    sans-serif;
+  font-family: var(--f-text);
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-semibold);
+  line-height: 1.45;
   color: var(--g);
   letter-spacing: 0.115em;
   text-transform: uppercase;
@@ -107,7 +105,7 @@
     600 clamp(26px, 2.4vw, 36px)/1.1 Mayak,
     serif;
   margin: 12px 0 0;
-  color: #f2e8d9;
+  color: var(--c-text-strong);
 }
 .hero {
   padding: clamp(50px, 5.15vw, 88px) var(--pad);
@@ -117,11 +115,11 @@
   font-size: clamp(42px, 5.4vw, 82px);
   line-height: 1.06;
   margin: 26px 0;
-  color: #f2e8d9;
+  color: var(--c-text-strong);
 }
 .hero h3 {
   font-size: 31px;
-  color: #efcea2;
+  color: var(--c-accent-strong);
 }
 .hero p {
   font-size: 17px;
@@ -144,9 +142,9 @@
   color: #1d1711;
 }
 .root .outline {
-  background: #161c23;
-  color: #f2e8d9;
-  border: 1px solid #42474e;
+  background: var(--c-surface-2);
+  color: var(--c-text-strong);
+  border: 1px solid var(--c-border-strong);
 }
 .block {
   padding: 44px var(--pad);
@@ -164,7 +162,7 @@
 .grid article,
 .root .news,
 .root dialog {
-  background: #151a20;
+  background: var(--c-surface);
   border: 1px solid var(--b);
   border-radius: 6px;
   overflow: hidden;
@@ -214,7 +212,7 @@
   inset: 0;
 }
 .grid p {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
@@ -292,8 +290,8 @@
 }
 .root input {
   display: block;
-  background: #0c1015;
-  border: 1px solid #454c56;
+  background: var(--c-field);
+  border: 1px solid var(--c-border-strong);
   border-radius: 5px;
   font: inherit;
   color: white;
@@ -333,7 +331,7 @@
   .hero {
     padding-top: 110px;
     background-image:
-      linear-gradient(0deg, #0c0f11 2%, #0c0f1188 78%, transparent), var(--hero);
+      linear-gradient(0deg, var(--c-bg) 2%, #0c0f1188 78%, transparent), var(--hero);
     background-position: 74% center;
   }
   .hero p {
@@ -368,7 +366,7 @@
 /* Mayak 0.2.1c */
 .root .hero {
     --art: url('/images/backgrounds/hero.webp');
-    background-image: linear-gradient(0deg,#0c0f11,transparent 18%),
+    background-image: linear-gradient(0deg,var(--c-bg),transparent 18%),
       linear-gradient(90deg,#070b10a8 0%,#070b1066 38%,transparent 63%),var(--art);
     background-position: 54% 9%;
     min-height: min(38vw, 1030px);
@@ -386,8 +384,8 @@
   }
   @media (max-width: 700px) {
     .root .hero {
-      background: linear-gradient(0deg,#0c0f11 0%,#0c0f11de 40%,#0c0f1166 68%,transparent 90%),
-        url('/images/backgrounds/hero-mobile.webp') 50% top / 100% auto no-repeat #0c0f11;
+      background: linear-gradient(0deg,var(--c-bg) 0%,#0c0f11de 40%,#0c0f1166 68%,transparent 90%),
+        url('/images/backgrounds/hero-mobile.webp') 50% top / 100% auto no-repeat var(--c-bg);
       padding-top: clamp(155px,46vw,290px);
     }
     .root .hero p { max-width: 100%; }
@@ -397,12 +395,12 @@
 .root .top,.root footer{padding-inline:max(3vw,calc(50% - 860px));min-height:72px}
 .root .top nav{width:auto}.account{position:relative;display:flex;align-items:center;gap:18px}
 .account button{min-height:44px}.account b{display:block;max-width:19vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.drop{position:absolute;right:0;top:100%;z-index:20;width:min(280px,90vw);background:#151a20;border:1px solid var(--b);padding:15px 22px;box-shadow:0 18px 50px #0009;border-radius:7px}
+.drop{position:absolute;right:0;top:100%;z-index:20;width:min(280px,90vw);background:var(--c-surface);border:1px solid var(--b);padding:15px 22px;box-shadow:0 18px 50px #0009;border-radius:7px}
 .drop a,.drop button{display:block;text-align:left;line-height:44px;width:100%}.drop [aria-current]{color:white}
 .root .mobile{display:none}
 .inner{width:min(88.88%,1280px);margin:auto;min-height:calc(100svh - 150px);padding:24px 0 52px}
 .inner>p{font-size:13px;margin:0 0 34px}
-.split{display:grid;grid-template-columns:44.3% 55.7%;background:#151a20;min-height:570px}
+.split{display:grid;grid-template-columns:44.3% 55.7%;background:var(--c-surface);min-height:570px}
 .split>section{padding:32px clamp(24px,3vw,40px);min-width:0;border:1px solid #363d46}
 .split h1,.split h2{font-size:clamp(32px,3vw,44px);line-height:1.1;margin:16px 0 18px}
 .split p{margin-bottom:20px}.art{background:center/cover no-repeat}
@@ -464,7 +462,7 @@
 .cabinetGrid > section,
 .securityPanel {
   min-width: 0;
-  background: #151a20;
+  background: var(--c-surface);
   border: 1px solid var(--b);
   padding: clamp(20px, 3vw, 36px);
 }
@@ -483,7 +481,7 @@
   border: 1px solid currentColor;
   border-radius: 20px;
   padding: 3px 11px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: #a5afbc;
 }
 .roleBadge[data-role="gm"] {
@@ -512,7 +510,7 @@
   aspect-ratio: 1;
   border: 1px solid var(--g);
   border-radius: 50%;
-  background: #151a20;
+  background: var(--c-surface);
   color: var(--g);
   font-size: clamp(22px, 4vw, 40px);
   overflow: hidden;

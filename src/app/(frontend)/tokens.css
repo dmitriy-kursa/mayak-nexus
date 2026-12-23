@@ -1,0 +1,100 @@
+/* UI-03 · v0.6.9 — основа интерфейса: токены «Маяка».
+   Один источник цвета, шрифта, размера и отступа для публичных страниц и кабинета.
+   Массивы не плодить: новый размер берём из шкалы, а не из головы. */
+
+:root {
+  /* Поверхности и границы */
+  --c-bg: #0c0f11;
+  --c-bg-deep: #06090d;
+  --c-header: #11171e;
+  --c-surface: #151a20;
+  --c-surface-2: #1b222b;
+  --c-surface-3: #10151b;
+  --c-field: #0c1015;
+  --c-border: #343a41;
+  --c-border-strong: #454c56;
+  --c-border-soft: #2a3138;
+
+  /* Текст */
+  --c-text-strong: #f2e8d9;
+  --c-text: #e6edf3;
+  --c-text-body: #d6dce4;
+  --c-text-muted: #abb6c4;
+  --c-text-dim: #8b96a4;
+
+  /* Акцент. Золото — один акцент на экран: главное действие или активный пункт. */
+  --c-accent: #e8b775;
+  --c-accent-strong: #efd2a6;
+  --c-accent-ink: #151a20;
+  --c-accent-soft: #30291f;
+  --c-accent-border: #6b5630;
+
+  /* Статусы. Значение всегда дублируется словом, не только цветом. */
+  --c-ok: #9ee6c9;
+  --c-ok-bg: #20322c;
+  --c-danger: #ffb396;
+  --c-danger-bg: #3a2019;
+
+  /* Шрифты */
+  --f-display: Mayak, "Cormorant Garamond", Georgia, serif;
+  --f-text: Book, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+
+  /* Шкала текста: шесть ступеней вместо двадцати размеров по месту. */
+  --fs-meta: 12px;
+  --fs-sm: 13px;
+  --fs-ui: 14px;
+  --fs-body: 15px;
+  --fs-lead: 17px;
+  --fs-h3: 20px;
+  --fs-h2: clamp(24px, 2.2vw, 30px);
+  --fs-h1: clamp(30px, 3.6vw, 44px);
+  --fs-display: clamp(42px, 5.4vw, 82px);
+  --lh-tight: 1.15;
+  --lh-snug: 1.4;
+  --lh-body: 1.6;
+
+  /* Шкала отступов: шаг 4 px. */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+  --sp-8: 64px;
+
+  /* Скругления */
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-pill: 999px;
+
+  /* Каркас */
+  --w-frame: 1220px;
+  --w-reading: 68ch;
+  --nav-w: 236px;
+  --head-h: 72px;
+  --pad: max(5.56vw, calc(50% - 860px));
+
+  /* Пропорции обложек: одна пропорция на тип карточки. */
+  --ar-card: 2 / 1;
+  --ar-wide: 21 / 9;
+  --ar-square: 1 / 1;
+
+  /* Тени и фокус */
+  --shadow-pop: 0 18px 50px #0009;
+  --focus-ring: 2px solid var(--c-accent);
+
+  /* Совместимость со старыми именами из archive.module.css */
+  --g: var(--c-accent);
+  --b: var(--c-border);
+}
+
+/* Базовый видимый фокус для всех интерактивных элементов фронтенда. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 3px;
+}
