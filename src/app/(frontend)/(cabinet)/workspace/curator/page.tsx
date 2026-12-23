@@ -185,7 +185,7 @@ export default async function CuratorWorkspace({
 
   return (
     <main className={s.main}>
-      <Crumbs items={[{ label: "Сводка миров" }]} />
+      <Crumbs />
       <PageHead
         title="Сводка миров"
         lead={
@@ -238,7 +238,6 @@ export default async function CuratorWorkspace({
                 Миры, в которых вас назначили Куратором, появятся здесь. Роли
                 назначает Администратор или Хранитель.
               </p>
-              <a href="/worlds">Выбрать мир →</a>
             </section>
           )}
 

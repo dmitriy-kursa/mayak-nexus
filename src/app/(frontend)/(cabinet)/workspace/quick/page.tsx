@@ -102,7 +102,7 @@ export default async function Quick({
 
   return (
     <main className={s.main}>
-      <Crumbs items={[{ label: "Быстрая заявка" }]} />
+      <Crumbs />
       <PageHead title="Быстрая заявка" />
       {picked ? (
         <>
@@ -140,9 +140,6 @@ export default async function Quick({
               </span>
             ))}
           </p>
-          <p>
-            <a href={CABINET.worlds}>← Мои миры</a>
-          </p>
         </section>
       ) : (
         <section className={s.card}>
@@ -150,9 +147,6 @@ export default async function Quick({
           <p>
             Нужно назначение в опубликованном мире. Обратитесь к Куратору мира
             или к Администратору.
-          </p>
-          <p>
-            <a href={CABINET.catalog}>Каталог миров</a>
           </p>
         </section>
       )}

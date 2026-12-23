@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { atLeast } from "@/access";
-import { CABINET, teamHref } from "@/lib/cabinet";
+import { teamHref } from "@/lib/cabinet";
 import { session } from "../../../../../session";
 import { duty, includesUser } from "../../../team";
 import { saveTeam } from "../../../actions";
@@ -66,8 +66,7 @@ export default async function TeamPage({
   return (
     <main className={s.main}>
       <Crumbs
-        items={[
-          { label: "Мои миры", href: CABINET.worlds },
+        trail={[
           { label: name, href: `/worlds/${encodeURIComponent(decoded)}` },
           { label: "Команда мира" },
         ]}
@@ -113,8 +112,7 @@ export default async function TeamPage({
             <button>Сохранить команду</button>
           ) : (
             <p>Пока нет Мастеров. Роли назначаются в Payload.</p>
-          )}{" "}
-          <a href={CABINET.worlds}>← К моим мирам</a>
+          )}
         </form>
       </section>
     </main>

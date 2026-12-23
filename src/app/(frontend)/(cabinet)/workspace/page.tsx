@@ -219,23 +219,18 @@ export default async function Workspace({
       ? "Ваши открытия и миры, к которым вы получили доступ."
       : "Здесь появятся ваши миры и открытия.";
 
+  // Один слот главного действия: ссылки на разделы, которые уже есть в боковой
+  // панели («Стол мастера», «Открытия»), в шапку не дублируются (UI-04).
   const actions =
     gm && jobWorlds.length > 0 ? (
       <>
         <a className={c.btn} href={quickHref}>
           ⚡ Итоги игры
         </a>
-        <a className={c.btnGhost} href={tableHref}>
-          Стол мастера
-        </a>
         <a className={c.btnGhost} href={newHref}>
           ＋ Создать запись
         </a>
       </>
-    ) : !gm && receivedCount ? (
-      <a className={c.btn} href={CABINET.received}>
-        Мои открытия
-      </a>
     ) : undefined;
 
   const taskTotal = tasks
@@ -244,7 +239,7 @@ export default async function Workspace({
 
   return (
     <main className={s.main}>
-      <Crumbs items={[{ label: "Рабочий стол" }]} />
+      <Crumbs />
       <PageHead title="Рабочий стол" lead={lead} actions={actions} />
 
       {worldsRes === null && (
@@ -352,9 +347,6 @@ export default async function Workspace({
             Получено открытий: {receivedCount}. Они открывают доступ к
             указанным материалам и закрытым фрагментам.
           </p>
-          <div className={s.links}>
-            <a href={CABINET.received}>Открыть полученные открытия</a>
-          </div>
         </section>
       ) : null}
 
@@ -369,9 +361,6 @@ export default async function Workspace({
                 ? "Чтобы вести игру, попросите Куратора мира или Администратора назначить вас Мастером. Открытые статьи можно читать в каталоге."
                 : "Миры, где вам выдали допуск, появятся здесь. Открытые статьи можно читать в каталоге."}
             </p>
-            <div className={s.links}>
-              <a href={CABINET.catalog}>Каталог миров</a>
-            </div>
           </section>
         ) : jobWorlds.length === 0 ? (
           <section className={s.panel} aria-labelledby="worlds-title">
@@ -399,9 +388,6 @@ export default async function Workspace({
               Доступно миров: {accessible.length}. Там команды, заявки и
               материалы каждого мира.
             </p>
-            <div className={s.links}>
-              <a href={CABINET.worlds}>Открыть мои миры</a>
-            </div>
           </section>
         ))}
     </main>

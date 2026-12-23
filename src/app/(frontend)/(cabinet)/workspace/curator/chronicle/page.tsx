@@ -98,14 +98,8 @@ export default async function CuratorChronicle({
 
   return (
     <main className={c.main}>
-      <Crumbs
-        items={[
-          { label: "Сводка миров", href: "/workspace/curator" },
-          { label: "Летопись" },
-        ]}
-      />
+      <Crumbs />
       <PageHead
-        kicker="Управление миром"
         title="Летопись миров"
         lead="Хронология каждого мира строится по его собственному календарю. Отметьте значимые последствия игр и задайте им внутримировую дату — они встанут в летопись по порядку."
       />

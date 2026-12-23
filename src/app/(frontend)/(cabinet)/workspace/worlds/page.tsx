@@ -97,7 +97,7 @@ export default async function Worlds({
   const canCreate = jobWorlds.length > 0;
   return (
     <main className={s.main}>
-      <Crumbs items={[{ label: "Мои миры" }]} />
+      <Crumbs />
       <PageHead
         title="Мои миры"
         lead={
@@ -109,24 +109,14 @@ export default async function Worlds({
         }
         actions={
           canCreate ? (
-            <>
-              <a
-                className={c.btnGhost}
-                href={`${CABINET.quick}${
-                  jobWorlds.length === 1 ? `?world=${jobWorlds[0].id}` : ""
-                }`}
-              >
-                ⚡ Быстрая заявка
-              </a>
-              <a
-                className={c.btn}
-                href={`${CABINET.materials}?new=${
-                  jobWorlds.length === 1 ? jobWorlds[0].id : "choose"
-                }`}
-              >
-                ＋ Новая запись
-              </a>
-            </>
+            <a
+              className={c.btn}
+              href={`${CABINET.materials}?new=${
+                jobWorlds.length === 1 ? jobWorlds[0].id : "choose"
+              }`}
+            >
+              ＋ Новая запись
+            </a>
           ) : undefined
         }
       />
@@ -161,10 +151,6 @@ export default async function Worlds({
               ? "Чтобы вести игру, обратитесь к Куратору мира. Открытые статьи можно читать в каталоге."
               : "Миры, где вам выдали допуск, появятся здесь. Открытые статьи можно читать в каталоге, а выданные материалы — в разделе «Открытия»."}
           </p>
-          <div className={s.links}>
-            <a href={CABINET.received}>Открытия</a>
-            <a href={CABINET.catalog}>Каталог миров</a>
-          </div>
         </section>
       )}
       {worlds.map((w) => {

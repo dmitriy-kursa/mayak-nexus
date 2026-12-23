@@ -126,7 +126,7 @@ export default async function ReceivedOpenings() {
 
   return (
     <main className={s.main}>
-      <Crumbs items={[{ label: "Открытия" }]} />
+      <Crumbs />
       <PageHead
         title="Открытия · Полученные"
         lead="Материалы, которые вам открыли Куратор мира, Мастер, Администратор или Хранитель. Открытия бессрочны и действуют, пока выдачу не отзовут."
@@ -149,7 +149,6 @@ export default async function ReceivedOpenings() {
                 здесь: записи канона станут доступны в энциклопедии мира, а
                 закрытые фрагменты — в тексте.
               </p>
-              <a href="/worlds">Каталог миров</a>
             </section>
           )}
 

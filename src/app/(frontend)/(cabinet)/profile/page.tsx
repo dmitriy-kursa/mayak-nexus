@@ -79,7 +79,7 @@ export default async function Profile({
 
   return (
     <main className={`${s.inner} ${s.cabinet}`}>
-      <Crumbs items={[{ label: "Профиль" }]} />
+      <Crumbs />
       <header className={s.cabinetBanner}>
         <Avatar initials={initials} enabled={avatarEnabled} />
         <div>
@@ -149,7 +149,6 @@ export default async function Profile({
             ) : (
               <p>Персональных назначений пока нет.</p>
             )}
-            <a href="/workspace">Мои миры</a>
           </section>
         </div>
       )}

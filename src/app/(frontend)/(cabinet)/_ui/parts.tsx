@@ -1,30 +1,41 @@
+"use client";
+import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { navGroupLabel, navTrail } from "@/lib/cabinetNav";
 import c from "../cabinet.module.css";
 
+/**
+ * Путь «где я». Строится из справочника разделов по адресу; страница передаёт
+ * только то, что не выводится из адреса (название мира, «Команда мира»).
+ */
 export function Crumbs({
-  items = [],
+  trail = [],
 }: {
-  items?: { label: string; href?: string }[];
+  trail?: { label: string; href?: string }[];
 }) {
+  const path = usePathname();
+  const crumbs = [...navTrail(path), ...trail];
   return (
     <div className={c.crumb}>
-      {items.length === 0 ? (
-        "Кабинет"
-      ) : (
-        <>
-          <a href="/workspace">Кабинет</a>
-          {items.map((item, index) => (
-            <span key={`${item.label}:${index}`}>
-              {" / "}
-              {item.href ? <a href={item.href}>{item.label}</a> : item.label}
-            </span>
-          ))}
-        </>
-      )}
+      <a href="/workspace">Кабинет</a>
+      {crumbs.map((item, index) => (
+        <span key={`${item.label}:${index}`}>
+          {" / "}
+          {index === crumbs.length - 1 || !item.href ? (
+            item.label
+          ) : (
+            <a href={item.href}>{item.label}</a>
+          )}
+        </span>
+      ))}
     </div>
   );
 }
 
+/**
+ * Шапка страницы. Подпись раздела берётся из справочника навигации по адресу;
+ * `kicker` оставлен только для страниц вне структуры кабинета.
+ */
 export function PageHead({
   title,
   lead,
@@ -36,10 +47,11 @@ export function PageHead({
   kicker?: string;
   actions?: ReactNode;
 }) {
+  const path = usePathname();
   return (
     <header className={c.head}>
       <div>
-        <small>{kicker ?? "Кабинет"}</small>
+        <small>{kicker ?? navGroupLabel(path) ?? "Кабинет"}</small>
         <h1>{title}</h1>
         {lead && <p>{lead}</p>}
       </div>

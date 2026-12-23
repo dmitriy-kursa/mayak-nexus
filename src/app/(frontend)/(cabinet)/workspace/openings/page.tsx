@@ -192,7 +192,7 @@ export default async function OpeningsPage({
 
   return (
     <main className={s.main}>
-      <Crumbs items={[{ label: "Открытия" }]} />
+      <Crumbs />
       <PageHead
         title="Открытия · Выданные"
         lead="Открытие — группа материалов мира: записи канона и закрытые фрагменты. Выдайте его получателю одним действием. Открытия бессрочны и действуют, пока выдачу не отзовут."
@@ -225,7 +225,6 @@ export default async function OpeningsPage({
                 Открытия выдаёт команда мира: его Куратор или Мастер, а также
                 Администратор и Хранитель. Вам пока не назначен ни один мир.
               </p>
-              <a href="/workspace">Мои миры</a>
             </section>
           )}
 

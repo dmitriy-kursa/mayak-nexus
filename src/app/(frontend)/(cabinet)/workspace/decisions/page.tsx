@@ -143,9 +143,8 @@ export default async function Decisions({
 
   return (
     <main className={s.main}>
-      <Crumbs items={[{ label: "Центр решений" }]} />
+      <Crumbs />
       <PageHead
-        kicker={admin ? "Модерация архива" : "Модерация своих миров"}
         title="Центр решений"
         lead="Все решения, которые ждут вашего ответа: заявки по одной, пакеты заявок и согласования. Каждая строка ведёт к нужной карточке."
       />
@@ -182,8 +181,6 @@ export default async function Decisions({
           </p>
           <div className={s.links}>
             {world && <a href={CABINET.decisions}>Показать все миры</a>}
-            <a href={CABINET.queue}>Очередь заявок</a>
-            <a href={CABINET.summary}>Сводка миров</a>
           </div>
         </section>
       ) : (

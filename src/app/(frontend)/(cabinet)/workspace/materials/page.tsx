@@ -337,22 +337,7 @@ export default async function Materials({
   const notice = scoped.filter((e) => state(e) === "revision").length;
   return (
     <main className={s.main}>
-      <Crumbs
-        items={
-          item || q.new || proposeTarget
-            ? [
-                { label: "Мои материалы", href: keep() },
-                {
-                  label: item
-                    ? "Карточка материала"
-                    : proposeTarget
-                      ? "Предложение к канону"
-                      : "Новая запись",
-                },
-              ]
-            : [{ label: "Мои материалы" }]
-        }
-      />
+      <Crumbs />
       <PageHead
         title={
           item
@@ -370,27 +355,14 @@ export default async function Materials({
         }
         actions={
           !q.new && !proposeTarget && worlds.length > 0 ? (
-            <>
-              <a
-                className={c.btnGhost}
-                href={`${CABINET.quick}${
-                  worlds.length === 1 ? `?world=${worlds[0].id}` : ""
-                }`}
-              >
-                ⚡ Быстрая заявка
-              </a>
-              <a className={c.btnGhost} href={CABINET.applications}>
-                Пакеты заявок
-              </a>
-              <a
-                className={c.btn}
-                href={`${path}?new=${
-                  worlds.length === 1 ? worlds[0].id : "choose"
-                }`}
-              >
-                ＋ Создать запись
-              </a>
-            </>
+            <a
+              className={c.btn}
+              href={`${path}?new=${
+                worlds.length === 1 ? worlds[0].id : "choose"
+              }`}
+            >
+              ＋ Создать запись
+            </a>
           ) : undefined
         }
       />

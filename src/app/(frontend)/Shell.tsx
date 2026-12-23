@@ -37,24 +37,26 @@ export function Shell({
   const inCabinet = ["/workspace", "/review", "/profile"].some(
     (start) => path === start || path.startsWith(start + "/"),
   );
+  // В кабинете «Миры» и «Кабинет» уже есть в боковой панели («Каталог миров» и
+  // «Рабочий стол») — второй раз их не показываем ни в шапке, ни в подвале (UI-04).
   const links = (
     <>
-      <a
-        href="/worlds"
-        aria-current={
-          path === "/worlds" || path.startsWith("/worlds/")
-            ? "page"
-            : undefined
-        }
-      >
-        Миры
-      </a>
+      {!inCabinet && (
+        <a
+          href="/worlds"
+          aria-current={
+            path === "/worlds" || path.startsWith("/worlds/")
+              ? "page"
+              : undefined
+          }
+        >
+          Миры
+        </a>
+      )}
       <a href="/#updates">Хроники</a>
       <a href="/#about">О проекте</a>
-      {viewer && (
-        <a href="/workspace" aria-current={inCabinet ? "page" : undefined}>
-          Кабинет
-        </a>
+      {viewer && !inCabinet && (
+        <a href="/workspace">Кабинет</a>
       )}
     </>
   );
@@ -121,8 +123,7 @@ export function Shell({
       {error && <p role="alert">Не удалось выйти. Попробуйте ещё раз.</p>}
       {children}
       <footer>
-        {brand}
-        <nav>{links}</nav>© 2026
+        {brand}© 2026
       </footer>
     </div>
   );

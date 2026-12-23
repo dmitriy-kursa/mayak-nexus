@@ -429,9 +429,8 @@ export default async function Review({
 
   return (
     <main className={s.main}>
-      <Crumbs items={[{ label: "Очередь заявок" }]} />
+      <Crumbs />
       <PageHead
-        kicker={admin ? "Модерация архива" : "Модерация своих миров"}
         title="Очередь заявок"
         lead="Проверьте материалы своего мира. После канонизации доступ к записи определяется её видимостью."
       />

@@ -197,13 +197,8 @@ export default async function ApprovalsPage({
 
   return (
     <main className={s.main}>
-      <Crumbs items={[{ label: "Согласования" }]} />
+      <Crumbs />
       <PageHead
-        kicker={
-          admin
-            ? "Согласования миров"
-            : "Рабочее пространство Куратора"
-        }
         title="Согласования"
         lead={
           admin

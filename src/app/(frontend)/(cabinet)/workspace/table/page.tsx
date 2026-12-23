@@ -45,7 +45,7 @@ export default async function TablePage({
   if (!picked) {
     return (
       <main className={s.main}>
-        <Crumbs items={[{ label: "Стол мастера" }]} />
+        <Crumbs />
         <PageHead title="Стол мастера" />
         <section className={s.card}>
           {asked && worlds.length > 0 ? (
@@ -65,9 +65,6 @@ export default async function TablePage({
                   </span>
                 ))}
               </p>
-              <p>
-                <a href={CABINET.worlds}>← Мои миры</a>
-              </p>
             </>
           ) : (
             <>
@@ -76,10 +73,6 @@ export default async function TablePage({
                 «Стол мастера» открывается тем, кто ведёт игру: нужно
                 назначение Мастером в опубликованном мире. Открытые статьи
                 мира можно читать в каталоге.
-              </p>
-              <p>
-                <a href={CABINET.worlds}>← Мои миры</a> ·{" "}
-                <a href={CABINET.catalog}>Каталог миров</a>
               </p>
             </>
           )}
@@ -187,7 +180,7 @@ export default async function TablePage({
 
   return (
     <main className={s.main}>
-      <Crumbs items={[{ label: "Стол мастера" }]} />
+      <Crumbs />
       <PageHead
         title="Стол мастера"
         lead="Место мастера за партией: слева записи мира, в центре карточка, справа личные заметки. Это не предпросмотр «Как игрок»: записи открыты с правами мастера, а заметки видите только вы."

@@ -150,22 +150,13 @@ export default async function ApplicationsPage({
 
   return (
     <main className={s.main}>
-      <Crumbs
-        items={[
-          { label: "Мои материалы", href: CABINET.materials },
-          { label: "Пакеты заявок" },
-        ]}
-      />
+      <Crumbs />
       <PageHead
-        kicker="Мои материалы"
         title="Пакеты заявок"
         lead="Пакет объединяет несколько ваших заявок — черновиков и записей на доработке. Куратор раскрывает каждую заявку пакета, а решает весь пакет целиком: канонизирует все заявки или возвращает пакет на доработку с одним комментарием. Одна запись — один пакет."
         actions={
           worlds.length > 0 ? (
             <>
-              <a className={c.btnGhost} href={CABINET.materials}>
-                Мои материалы
-              </a>
               <a className={c.btn} href={createHref}>
                 ＋ Создать запись
               </a>
@@ -203,9 +194,6 @@ export default async function ApplicationsPage({
               уже разобраны по пакетам или отсутствуют. Создайте запись в «Моих
               материалах» — черновик появится здесь.
             </p>
-            <a className={c.btn} href={createHref}>
-              ＋ Создать запись
-            </a>
           </>
         )}
         {worlds.length > 0 && free.length > 0 && (
