@@ -53,6 +53,53 @@ export default async function Quick({
     })
   ).docs.map((w) => ({ id: w.id, name: w.name }));
 
+  // GAME-01 (v0.6.6): «Изменить существующее» — свои черновики и записи на доработке
+  // в доступных мирах. Записи других авторов и миров сюда не попадают.
+  const worldIds = worlds.map((w) => w.id);
+  const existingRows = worldIds.length
+    ? (
+        await payload.find({
+          collection: "entities",
+          user,
+          overrideAccess: false,
+          draft: true,
+          depth: 0,
+          pagination: false,
+          limit: 0,
+          sort: "-updatedAt",
+          where: {
+            and: [
+              { author: { equals: user.id } },
+              { world: { in: worldIds } },
+              {
+                or: [
+                  { _status: { equals: "draft" } },
+                  { needsChanges: { equals: true } },
+                ],
+              },
+            ],
+          },
+          select: {
+            name: true,
+            type: true,
+            world: true,
+            _status: true,
+            needsChanges: true,
+          },
+        })
+      ).docs
+    : [];
+  const existing = existingRows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    type: row.type ?? "",
+    world:
+      typeof row.world === "object" && row.world
+        ? row.world.id
+        : Number(row.world),
+    revision: row.needsChanges === true,
+  }));
+
   return (
     <main className={s.main}>
       <Crumbs items={[{ label: "Быстрая заявка" }]} />
@@ -75,6 +122,7 @@ export default async function Quick({
             today={todayInMoscow()}
             affected={affected}
             canMultiverse={atLeast(user, "admin")}
+            existing={existing}
           />
         </>
       ) : asked && worlds.length > 0 ? (

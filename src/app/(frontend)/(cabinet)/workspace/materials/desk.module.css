@@ -1026,3 +1026,88 @@
 .atomText {
   white-space: normal;
 }
+
+/* ===== GAME-01 · v0.6.6 — последствия и пакет «Итогов игры» ===== */
+
+.packageList {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.packageItem {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid #2f3944;
+  border-radius: 4px;
+  background: #0d1218;
+  min-width: 0;
+}
+.packageItem label {
+  margin: 8px 0 0;
+}
+.packageHead {
+  margin: 0;
+  font-size: 14px;
+  color: #e7e2d9;
+  overflow-wrap: anywhere;
+}
+.packageMark {
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #e0b26a;
+}
+.packageBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  min-width: 0;
+}
+.main .form .packageBar button,
+.main .form .packageItem button {
+  margin: 0;
+  cursor: pointer;
+  background: transparent;
+  color: var(--g);
+  border: 1px solid #71583a;
+  border-radius: 4px;
+  padding: 9px 14px;
+  font: 600 13px system-ui;
+}
+.main .form .packageBar button:hover:not(:disabled),
+.main .form .packageItem button:hover:not(:disabled) {
+  background: #221b13;
+}
+.main .form .packageBar button:disabled,
+.main .form .packageItem button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.form .packagePick {
+  flex: 1 1 260px;
+  margin: 0;
+  min-width: 0;
+}
+.packageSummary {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0 14px;
+  padding: 12px 14px;
+  border-left: 2px solid #92744b;
+  background: #10151b;
+  font-size: 13.5px;
+  color: #cbd3dc;
+  overflow-wrap: anywhere;
+}
+.packageSummary p {
+  margin: 0;
+  font-size: 13.5px;
+}
+@media (max-width: 760px) {
+  .packageBar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

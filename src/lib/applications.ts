@@ -1,5 +1,28 @@
-import type { Payload } from "payload";
+import type { Payload, PayloadRequest } from "payload";
 import type { Application } from "@/payload-types";
+
+/**
+ * Несколько операций локального API одной транзакцией БД: либо применяются все
+ * изменения, либо ни одно. Если адаптер транзакций не умеет, операции идут
+ * подряд, как раньше.
+ */
+export async function withTransaction<T>(
+  payload: Payload,
+  run: (req: Partial<PayloadRequest>) => Promise<T>,
+): Promise<T> {
+  const db = payload.db;
+  const id = db?.beginTransaction ? await db.beginTransaction() : null;
+  if (id === null || id === undefined) return run({});
+  const req: Partial<PayloadRequest> = { transactionID: id };
+  try {
+    const result = await run(req);
+    await db.commitTransaction(id);
+    return result;
+  } catch (error) {
+    await db.rollbackTransaction(id).catch(() => {});
+    throw error;
+  }
+}
 
 /** Состояния пакета заявок в кабинете: одно слово — один экран. */
 export type ApplicationState =
@@ -83,6 +106,10 @@ export async function inBundle(
 /**
  * Отправка заявки Куратору: изменения публикуются тем же путём, что и
  * «Отправить на рассмотрение» у материала, затем заявка встаёт в очередь.
+ *
+ * GAME-01 (v0.6.6): публикация всех заявок пакета и отметка «отправлено» идут
+ * одной транзакцией. Если хотя бы одна запись не публикуется, не меняется
+ * ничего: частичной публикации нет.
  */
 export async function submitBundle(
   payload: Payload,
@@ -104,6 +131,9 @@ export async function submitBundle(
   if (app.submittedAt && app.needsChanges !== true) return "invalid";
   const ids = changeIds(app.changes);
   if (!ids.length) return "invalid";
+
+  // Сначала проверяем каждую запись, затем одним действием публикуем всё.
+  const ready: any[] = [];
   for (const entityId of ids) {
     const entity = await payload
       .findByID({
@@ -117,25 +147,34 @@ export async function submitBundle(
       .catch(() => null);
     if (!entity) return "denied";
     if (entity._status === "published" && entity.needsChanges !== true) continue;
+    ready.push(entity);
+  }
+
+  await withTransaction(payload, async (req) => {
+    for (const entity of ready) {
+      await payload.update({
+        collection: "entities",
+        id: entity.id,
+        user,
+        overrideAccess: false,
+        draft: false,
+        overrideLock: false,
+        depth: 0,
+        req,
+        context: { writerStamp: entity.updatedAt, keepRevision: false },
+        data: { _status: "published" },
+      });
+    }
     await payload.update({
-      collection: "entities",
-      id: entityId,
+      collection: "applications",
+      id,
       user,
       overrideAccess: false,
-      draft: false,
-      overrideLock: false,
       depth: 0,
-      context: { writerStamp: entity.updatedAt, keepRevision: false },
-      data: { _status: "published" },
+      req,
+      context: { submitted: true },
+      data: { stage: "draft" },
     });
-  }
-  await payload.update({
-    collection: "applications",
-    id,
-    user,
-    overrideAccess: false,
-    context: { submitted: true },
-    data: { stage: "draft" },
   });
   return "ok";
 }
@@ -196,26 +235,33 @@ export async function decideApplication(
   )
     return "invalid";
 
-  for (const row of rows)
+  // GAME-01 (v0.6.6): решение по пакету — одной транзакцией: либо все записи и история
+  // переходят вместе, либо ничего не меняется и пакет остаётся на рассмотрении.
+  await withTransaction(payload, async (req) => {
+    for (const row of rows)
+      await payload.update({
+        collection: "entities",
+        id: row.id,
+        user,
+        overrideAccess: false,
+        draft: false,
+        overrideLock: false,
+        depth: 0,
+        req,
+        context: { queueStamp: row.updatedAt, revision, reason, bundle: true },
+        data: { stage: "canon" },
+      });
+
     await payload.update({
-      collection: "entities",
-      id: row.id,
+      collection: "applications",
+      id,
       user,
       overrideAccess: false,
-      draft: false,
-      overrideLock: false,
-      context: { queueStamp: row.updatedAt, revision, reason, bundle: true },
-      data: { stage: "canon" },
+      depth: 0,
+      req,
+      context: { decision: true, revision, reason },
+      data: { stage: revision ? "draft" : "canon" },
     });
-
-  await payload.update({
-    collection: "applications",
-    id,
-    user,
-    overrideAccess: false,
-    depth: 0,
-    context: { decision: true, revision, reason },
-    data: { stage: revision ? "draft" : "canon" },
   });
   return "ok";
 }
