@@ -1,6 +1,15 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { entityType, entityTypes, visibilityLabels } from "@/lib/entities";
+import {
+  TABLE_HANDOFF_KEY,
+  TABLE_NOTE_FALLBACK,
+  clearDeskNote,
+  handoffEventTitle,
+  parseTableHandoff,
+  tableHandoffItems,
+  type TableHandoff,
+} from "@/lib/tableHandoff";
 import { submitQuick } from "./actions";
 import s from "../materials/desk.module.css";
 
@@ -99,6 +108,46 @@ export function QuickForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<"" | "draft" | "sent">("");
+  /** TABLE-01 (v0.6.7): заметка и быстрые NPC, перенесённые со «Стола мастера». */
+  const [fromTable, setFromTable] = useState<TableHandoff | null>(null);
+  /** v0.6.8: защита от повторной отправки, пока первый запрос ещё не вернулся. */
+  const inFlight = useRef(false);
+
+  // Перенос со «Стола мастера» — не заявка: форма только заполняется, а
+  // сохраняет и отправляет её мастер. Снимок переноса одноразовый.
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem(TABLE_HANDOFF_KEY);
+      if (!raw) return;
+      window.sessionStorage.removeItem(TABLE_HANDOFF_KEY);
+      const handoff = parseTableHandoff(raw);
+      if (!handoff || handoff.world !== initialWorld) return;
+      const moved = tableHandoffItems(handoff, ITEM_LIMIT);
+      // TABLE-01: название события, записанное на столе, подставляется как есть —
+      // мастеру не нужно вводить его заново.
+      // Название события из поля стола, а если оно не заполнено — из первой строки заметки.
+      const eventTitle = handoffEventTitle(handoff);
+      if (eventTitle) setName(eventTitle);
+      if (handoff.note.trim()) setHappened(handoff.note);
+      else if (moved.length) setHappened(TABLE_NOTE_FALLBACK);
+      if (moved.length) {
+        setItems((prev) => [
+          ...prev,
+          ...moved.slice(0, Math.max(0, ITEM_LIMIT - prev.length)).map((item) => ({
+            key: nextKey(),
+            kind: "new" as const,
+            type: item.type,
+            name: item.name,
+            summary: item.summary,
+            text: item.text,
+          })),
+        ]);
+      }
+      setFromTable(handoff);
+    } catch {
+      // хранилище недоступно — форма открывается как обычно
+    }
+  }, [initialWorld]);
 
   const current = worlds.find((item) => String(item.id) === world) ?? worlds[0];
   // Секретную информацию ведёт Куратор мира, Тайну — только Хранитель.
@@ -201,7 +250,7 @@ export function QuickForm({
   }
 
   async function submit(send: boolean) {
-    if (busy) return;
+    if (busy || inFlight.current) return;
     setError("");
     setDone("");
     if (!name.trim()) {
@@ -228,6 +277,7 @@ export function QuickForm({
       }
     }
     setBusy(true);
+    inFlight.current = true;
     const result = await submitQuick({
       id: saved?.id,
       stamp: saved?.stamp,
@@ -253,12 +303,13 @@ export function QuickForm({
             },
       ),
       send,
-    });
+    }).catch(() => null);
+    inFlight.current = false;
     setBusy(false);
-    if (result.error || !result.id || !result.stamp) {
+    if (!result || result.error || !result.id || !result.stamp) {
       setError(
-        result.error ??
-          "Не удалось сохранить заявку. Текст остался в форме — попробуйте ещё раз.",
+        result?.error ??
+          "Не удалось связаться с сервером. Текст остался в форме — попробуйте ещё раз.",
       );
       return;
     }
@@ -277,6 +328,12 @@ export function QuickForm({
     }
     setSaved({ id: result.id, stamp: result.stamp });
     setDone(send ? "sent" : "draft");
+    // Итоги сохранены — перенесённая заметка стола больше не нужна (повторный
+    // перенос не заведёт дублей). Закрепления и «Недавнее» остаются.
+    if (fromTable) {
+      clearDeskNote(fromTable.user, fromTable.world);
+      setFromTable(null);
+    }
   }
 
   return (
@@ -288,6 +345,20 @@ export function QuickForm({
           void submit(false);
         }}
       >
+        {fromTable && (
+          <p role="status">
+            {fromTable.title.trim()
+              ? "Заметка перенесена со «Стола мастера»: название — в «Название события», текст — в «Что произошло?»"
+              : handoffEventTitle(fromTable)
+                ? "Заметка перенесена со «Стола мастера»: название — из первой строки заметки, текст — в «Что произошло?»"
+                : "Заметка перенесена со «Стола мастера»: текст — в «Что произошло?»"}
+            {fromTable.npcs.length > 0
+              ? `, быстрые NPC (${fromTable.npcs.length}) — последствиями ниже`
+              : ""}
+            . Проверьте текст и сохраните или отправьте — до этого ничего не
+            создано.
+          </p>
+        )}
         <div className={s.pair}>
           <label>
             Мир
@@ -622,14 +693,14 @@ export function QuickForm({
         <div>
           <button
             type="button"
-            disabled={busy}
+            disabled={locked}
             onClick={() => void submit(false)}
           >
             {busy ? "Сохраняем…" : "Сохранить черновик"}
           </button>
           <button
             type="button"
-            disabled={busy}
+            disabled={locked}
             onClick={() => void submit(true)}
           >
             {busy ? "Отправляем…" : "Отправить Куратору"}

@@ -4,6 +4,8 @@ export const CABINET = {
   worlds: "/workspace/worlds",
   materials: "/workspace/materials",
   quick: "/workspace/quick",
+  /** TABLE-01 (v0.6.7): «Стол мастера» — заметки и карточки за партией. */
+  table: "/workspace/table",
   applications: "/workspace/applications",
   openings: "/workspace/openings",
   received: "/workspace/openings/received",
@@ -22,6 +24,7 @@ export const TITLES = {
   worlds: "Мои миры",
   materials: "Мои материалы",
   quick: "Быстрая заявка",
+  table: "Стол мастера",
   applications: "Пакеты заявок",
   openings: "Открытия",
   received: "Открытия · Полученные",

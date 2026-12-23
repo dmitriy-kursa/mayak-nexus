@@ -62,6 +62,12 @@ export function CabinetNav({
         match: (p) => p.startsWith("/workspace/quick"),
       },
       {
+        // TABLE-01 (v0.6.7): стол мастера за партией — записи, карточка, личные заметки.
+        href: "/workspace/table",
+        label: "Стол мастера",
+        match: (p) => p.startsWith("/workspace/table"),
+      },
+      {
         href: "/workspace/applications",
         label: "Пакеты заявок",
         count: counts.applications,

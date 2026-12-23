@@ -205,6 +205,11 @@ export default async function Workspace({
   const newHref = `${CABINET.materials}?new=${
     jobWorlds.length === 1 ? jobWorlds[0].id : "choose"
   }`;
+  // TABLE-01 (v0.6.7): «Стол мастера» — тот же выбор мира, что у «Итогов игры».
+  const tableHref =
+    jobWorlds.length === 1
+      ? `${CABINET.table}?world=${jobWorlds[0].id}`
+      : CABINET.table;
 
   const lead = gm
     ? jobWorlds.length
@@ -219,6 +224,9 @@ export default async function Workspace({
       <>
         <a className={c.btn} href={quickHref}>
           ⚡ Итоги игры
+        </a>
+        <a className={c.btnGhost} href={tableHref}>
+          Стол мастера
         </a>
         <a className={c.btnGhost} href={newHref}>
           ＋ Создать запись

@@ -392,7 +392,8 @@ export async function submitReport(
         });
       }
       return { id: row.id, stamp: row.updatedAt };
-    } catch {
+    } catch (error) {
+      console.error("[quick] не удалось сохранить заявку:", error);
       return {
         error:
           "Не удалось сохранить заявку. Проверьте права и попробуйте ещё раз — текст остался в форме.",
@@ -403,14 +404,20 @@ export async function submitReport(
 
   const send = Boolean(input.send);
   try {
-    return await withTransaction(payload, async (req) => {
+    return await withTransaction(payload, async (tx) => {
+      // v0.6.8: у каждой операции — свой объект запроса. Payload дописывает в
+      // переданный req.context служебные метки (writerStamp, keepRevision) и
+      // переиспользует объект: общий req протаскивал writerStamp прошлой
+      // операции в следующую. Из-за этого новое последствие в уже сохранённом
+      // черновике падало на проверке writerStamp («не опубликовано ничего»).
+      const txReq = () => ({ transactionID: tx.transactionID });
       // 1. Главное событие сохраняем черновиком: в пакет входят только
       //    черновики и записи на доработке.
       let main: Entity;
       if (!old) {
         main = await payload.create({
           ...opts,
-          req,
+          req: txReq(),
           draft: true,
           data: {
             ...data,
@@ -423,7 +430,7 @@ export async function submitReport(
         main = await payload.update({
           ...opts,
           id: old.id,
-          req,
+          req: txReq(),
           draft: true,
           overrideLock: false,
           context: { writerStamp: old.updatedAt, keepRevision: true },
@@ -445,7 +452,7 @@ export async function submitReport(
               overrideAccess: false,
               draft: true,
               depth: 0,
-              req,
+              req: txReq(),
             })
             .catch(() => null);
           if (!fresh || !editableEntity(fresh))
@@ -469,7 +476,7 @@ export async function submitReport(
               overrideAccess: false,
               draft: true,
               depth: 0,
-              req,
+              req: txReq(),
             })
             .catch(() => null);
           if (!fresh || !editableEntity(fresh))
@@ -477,7 +484,7 @@ export async function submitReport(
           const saved = await payload.update({
             ...opts,
             id: item.id,
-            req,
+            req: txReq(),
             draft: true,
             overrideLock: false,
             context: { writerStamp: fresh.updatedAt, keepRevision: true },
@@ -488,7 +495,7 @@ export async function submitReport(
         } else {
           const saved = await payload.create({
             ...opts,
-            req,
+            req: txReq(),
             draft: true,
             data: {
               ...itemData,
@@ -527,7 +534,7 @@ export async function submitReport(
         user,
         overrideAccess: false,
         depth: 0,
-        req,
+        req: txReq(),
         data: {
           title: `Итоги игры: ${name}`.slice(0, 200),
           note: happened || null,
@@ -546,7 +553,7 @@ export async function submitReport(
           draft: false,
           overrideLock: false,
           depth: 0,
-          req,
+          req: txReq(),
           context: { writerStamp: stampValue, keepRevision: false },
           data: { _status: "published" },
         });
@@ -558,7 +565,7 @@ export async function submitReport(
         user,
         overrideAccess: false,
         depth: 0,
-        req,
+        req: txReq(),
         context: { submitted: true },
         data: { stage: "draft" },
       });
@@ -570,7 +577,13 @@ export async function submitReport(
         application: Number(app.id),
       };
     });
-  } catch {
+  } catch (error) {
+    console.error(
+      send
+        ? "[quick] не удалось отправить итоги игры:"
+        : "[quick] не удалось сохранить черновик итогов:",
+      error,
+    );
     return {
       error: send
         ? "Не удалось отправить итоги игры — не опубликовано ничего. Текст остался в форме: обновите страницу и повторите отправку."

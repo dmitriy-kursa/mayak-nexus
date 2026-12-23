@@ -49,6 +49,7 @@ async function checkChanges(
     pagination: false,
     where: { id: { in: ids } },
     select: { world: true, author: true, _status: true, needsChanges: true },
+    req,
   });
   if (found.docs.length !== ids.length)
     throw new APIError("Часть заявок не найдена.", 400);
@@ -80,6 +81,7 @@ async function checkChanges(
       ],
     },
     select: { title: true },
+    req,
   });
   if (busy.docs.length)
     throw new APIError(
