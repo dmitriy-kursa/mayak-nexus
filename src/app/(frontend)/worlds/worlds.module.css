@@ -20,8 +20,8 @@
     url("/images/backgrounds/worlds.webp") center 53% / cover;
 }
 .main h1 {
-  font-size: clamp(34px, 3.3vw, 50px);
-  line-height: 1.1;
+  font-size: var(--fs-h1);
+  line-height: var(--lh-tight);
   margin: 0;
 }
 .filters {
@@ -77,15 +77,24 @@
   border-color: var(--g);
 }
 .cover {
-  aspect-ratio: 2;
+  aspect-ratio: var(--ar-card);
   background: url("/mayak-ui/0.webp") center / cover;
 }
-.cover img,
-.worldHero img {
+.cover img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+/* Обложка-баннер (мир, запись): одна пропорция на тип, не по месту. */
+.worldHero img,
+.entityHero img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: var(--ar-wide);
+  object-fit: cover;
+  align-self: start;
 }
 .cardBody {
   display: flex;
@@ -95,7 +104,7 @@
   padding: 20px;
 }
 .card h2 {
-  font-size: clamp(24px, 2vw, 32px);
+  font-size: var(--fs-h3);
   margin: 8px 0 14px;
 }
 .card h2 a {
@@ -143,10 +152,6 @@
 .worldHero > div:only-child {
   grid-column: 1 / -1;
 }
-.worldHero img {
-  min-height: 180px;
-  max-height: 340px;
-}
 .sections {
   display: grid;
   gap: 20px;
@@ -154,7 +159,7 @@
 }
 .panel > h2 {
   margin: 0 0 12px;
-  font-size: clamp(26px, 2.2vw, 34px);
+  font-size: var(--fs-h2);
 }
 .panel img {
   max-width: 100%;
@@ -166,31 +171,10 @@
   .worldHero {
     grid-template-columns: 1fr;
   }
-  .worldHero img {
-    aspect-ratio: 2;
-    min-height: 0;
-  }
 }
 @media (min-width: 800px) {
   .cards:has(> article:nth-child(2):last-child) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .cards .card:only-child {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: 45% 1fr;
-  }
-  .card:only-child .cover {
-    aspect-ratio: auto;
-    min-height: 260px;
-    position: relative;
-  }
-  .card:only-child .cover img {
-    position: absolute;
-    inset: 0;
-  }
-  .card:only-child .cardBody {
-    padding: clamp(22px, 3vw, 38px);
   }
 }
 
@@ -260,16 +244,6 @@
   line-height: 1.25;
   letter-spacing: 0.03em;
   vertical-align: baseline;
-}
-.main .card h2 {
-  font-size: clamp(24px, 2vw, 32px);
-}
-.main .panel > h2 {
-  font-size: clamp(26px, 2.2vw, 34px);
-}
-.main .banner h1,
-.main .worldHero h1 {
-  font-size: clamp(34px, 3.3vw, 50px);
 }
 .main .filters {
   padding: 16px;
@@ -425,12 +399,6 @@
 .entityHero h1 {
   margin: 10px 0 14px;
 }
-.entityHero img {
-  width: 100%;
-  height: 100%;
-  max-height: 340px;
-  object-fit: cover;
-}
 .badges {
   display: flex;
   flex-wrap: wrap;
@@ -492,7 +460,7 @@
 }
 .cta h2 {
   margin: 8px 0 10px;
-  font-size: clamp(24px, 2vw, 32px);
+  font-size: var(--fs-h2);
 }
 .cta p {
   max-width: 62ch;
@@ -506,9 +474,6 @@
 @media (max-width: 760px) {
   .entityHero {
     grid-template-columns: 1fr;
-  }
-  .entityHero img {
-    max-height: 220px;
   }
   .tabs {
     margin: 16px 0 18px;
@@ -637,7 +602,7 @@
 }
 .entryBody h2 {
   margin: 0;
-  font-size: clamp(20px, 1.6vw, 26px);
+  font-size: var(--fs-h3);
 }
 .entryBody h2 a {
   color: inherit;

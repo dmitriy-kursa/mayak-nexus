@@ -16,7 +16,6 @@ export default async function HomePage() {
     pagination: false,
     sort: "name",
     select: {
-      updatedAt: true,
       name: true,
       slug: true,
       summary: true,
@@ -29,7 +28,6 @@ export default async function HomePage() {
   });
   const worlds = docs
     .map((w) => ({
-      date: w.updatedAt,
       id: String(w.id),
       slug: w.slug,
       name: w.name || "Без названия",

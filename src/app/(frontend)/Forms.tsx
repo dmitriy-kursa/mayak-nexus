@@ -68,8 +68,8 @@ export function Form({
         next &&
           [
             "/",
+            "/worlds",
             "/#worlds",
-            "/#updates",
             "/#about",
             "/profile",
             "/workspace",

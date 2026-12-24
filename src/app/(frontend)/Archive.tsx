@@ -10,7 +10,6 @@ const titles = {
   lorekeeper: "Хранитель",
 };
 type World = {
-  date: string;
   id: string;
   slug: string;
   name: string;
@@ -31,9 +30,6 @@ export function Archive({ hero, worlds, viewer }: Props) {
   const staff = viewer && ["admin", "lorekeeper"].includes(viewer.role);
   const featured = worlds.filter((w) => w.featured);
   const visible = (featured.length ? featured : worlds).slice(0, 3);
-  const latest = [...worlds]
-    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
-    .slice(0, 3);
   return (
     <div
       id="top"
@@ -48,11 +44,11 @@ export function Archive({ hero, worlds, viewer }: Props) {
             <br />
             Междумирья
           </h1>
-          <h3>
+          <p className={styles.tagline}>
             Миры, которые помнят
             <br />
             свои истории
-          </h3>
+          </p>
           <p>
             Исследуйте авторскую мультивселенную, ведите игры по любой системе и
             добавляйте свои истории в общий лор.
@@ -76,8 +72,8 @@ export function Archive({ hero, worlds, viewer }: Props) {
                 Создать мир
               </a>
             ) : (
-              <a className={styles.outline} href="#updates">
-                Хроники
+              <a className={styles.outline} href="/worlds?sort=recent">
+                Обновления
               </a>
             )}
           </div>
@@ -136,28 +132,12 @@ export function Archive({ hero, worlds, viewer }: Props) {
             </p>
           )}
         </section>
-        <section id="updates" className={styles.block}>
-          <small>02　/　Хроники архива</small>
-          <h2>Последние обновления</h2>
-          {latest.map((w) => (
-            <a className={styles.news} key={w.id} href={"/worlds/" + encodeURIComponent(w.slug)}>
-              <time>
-                {new Date(w.date).toLocaleDateString("ru-RU", {
-                  timeZone: "UTC",
-                })}
-              </time>
-              {w.name}
-              <small>Мир</small>
-            </a>
-          ))}
-          {!latest.length && (
-            <p>Здесь появятся изменения опубликованных миров.</p>
-          )}
-          <section id="about" className={styles.cta}>
-            <small>03　/　О проекте</small>
+        <section id="about" className={styles.block}>
+          <section className={styles.cta}>
+            <small>02　/　О проекте</small>
             <h2>Оставьте след в мультивселенной</h2>
             <p>
-              «Маяк Междумирья» — общий архив НРИ-клуба «Маяк». Мастера
+              «Маяк Междумирье» — общий архив НРИ-клуба «Маяк». Мастера
               предлагают истории, кураторы проверяют их, а хранители канона
               решают, что войдёт в летопись мира.
             </p>

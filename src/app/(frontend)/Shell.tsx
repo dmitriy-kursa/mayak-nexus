@@ -53,7 +53,7 @@ export function Shell({
           Миры
         </a>
       )}
-      <a href="/#updates">Хроники</a>
+      <a href="/worlds?sort=recent">Обновления</a>
       <a href="/#about">О проекте</a>
       {viewer && !inCabinet && (
         <a href="/workspace">Кабинет</a>
