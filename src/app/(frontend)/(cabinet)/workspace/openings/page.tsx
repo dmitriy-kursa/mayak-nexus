@@ -225,6 +225,9 @@ export default async function OpeningsPage({
                 Открытия выдаёт команда мира: его Куратор или Мастер, а также
                 Администратор и Хранитель. Вам пока не назначен ни один мир.
               </p>
+              <div className={s.links}>
+                <a href={CABINET.worlds}>Мои миры</a>
+              </div>
             </section>
           )}
 
@@ -242,33 +245,9 @@ export default async function OpeningsPage({
           )}
 
           {worlds.length > 0 && !selected && (
-            <section className={s.panel}>
-              <h2>Выберите мир</h2>
-              <p>
-                Открытия каждого мира собраны отдельно. Выберите мир в списке
-                выше — или нажмите на название в списке ниже.
-              </p>
-              <ul className={s.queue}>
-                {worlds.map((w) => (
-                  <li key={w.id}>
-                    <div className={s.line}>
-                      <span>
-                        <a href={`/workspace/openings?world=${w.id}`}>
-                          {w.name}
-                        </a>
-                      </span>
-                      <small>
-                        Открытий:{" "}
-                        {
-                          openings.filter((o) => worldOf(o) === Number(w.id))
-                            .length
-                        }
-                      </small>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
+            <p className={s.hint}>
+              Открытия каждого мира собраны отдельно — выберите мир.
+            </p>
           )}
 
           {selected && (
@@ -352,7 +331,11 @@ function WorldOpenings({
           {isAdmin && <a href={`/admin/collections/openings`}>Админ-панель ↗</a>}
         </div>
 
-        <details className={s.more}>
+        <details
+          className={s.more}
+          id="new-opening"
+          open={!openings.length}
+        >
           <summary>Новое открытие</summary>
           <form action={createOpening} className={s.fields}>
             <input type="hidden" name="world" value={world.id} />
@@ -388,7 +371,10 @@ function WorldOpenings({
               ) : (
                 <p>
                   В этом мире пока нет доступных вам записей канона. Сначала
-                  канонизируйте материалы.
+                  канонизируйте материалы.{" "}
+                  <a href={`/review?world=${encodeURIComponent(slug)}`}>
+                    Очередь заявок
+                  </a>
                 </p>
               )}
             </div>
@@ -442,7 +428,8 @@ function WorldOpenings({
         {!openings.length && (
           <p>
             Создайте открытие — группу материалов мира — и выдайте его
-            получателю. Получатель увидит открытые записи и закрытые фрагменты.
+            получателю. Получатель увидит открытые записи и закрытые фрагменты.{" "}
+            <a href="#new-opening">Заполнить форму</a>
           </p>
         )}
 

@@ -149,6 +149,9 @@ export default async function ReceivedOpenings() {
                 здесь: записи канона станут доступны в энциклопедии мира, а
                 закрытые фрагменты — в тексте.
               </p>
+              <div className={s.links}>
+                <a href={CABINET.catalog}>Каталог миров</a>
+              </div>
             </section>
           )}
 

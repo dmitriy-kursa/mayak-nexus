@@ -206,9 +206,31 @@
   font-size: 13px;
 }
 .empty {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
   padding: 26px 0;
   border-top: 1px solid var(--b);
   color: #b7bfcc;
+}
+.empty h2 {
+  margin: 0;
+  font-size: clamp(22px, 2vw, 30px);
+  line-height: 1.2;
+}
+.empty p {
+  max-width: 72ch;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.empty .link {
+  margin-left: 0;
+}
+a.primary {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
 }
 .pages {
   display: flex;

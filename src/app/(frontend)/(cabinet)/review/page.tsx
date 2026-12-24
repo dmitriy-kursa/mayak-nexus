@@ -3,6 +3,7 @@ import { atLeast } from "@/access";
 import { notFound, redirect } from "next/navigation";
 import type { Where } from "payload";
 import { changeIds } from "@/lib/applications";
+import { CABINET } from "@/lib/cabinet";
 import {
   proposalChanges,
   proposalSnapshot,
@@ -726,17 +727,50 @@ export default async function Review({
       })}
 
       {!queue.docs.length && !(page === 1 && bundles.totalDocs > 0) && (
-        <p className={s.empty}>
-          {world
-            ? "В этом мире нет заявок, ожидающих решения."
-            : "Заявок, ожидающих решения, нет. Новые появятся здесь автоматически."}
-          {page > 1 && (
+        <section className={s.empty}>
+          {!worlds.docs.length ? (
             <>
-              {" "}
-              <a href={back({ page: 0 })}>К первой странице</a>
+              <h2>Курируемых миров пока нет</h2>
+              <p>
+                Заявки на рассмотрение приходят из миров, где вы Куратор.
+                Назначения — в разделе «Мои миры».
+              </p>
+              <a className={s.primary} href={CABINET.worlds}>
+                Мои миры
+              </a>
+            </>
+          ) : world ? (
+            <>
+              <h2>В этом мире нет заявок</h2>
+              <p>
+                Заявок, ожидающих решения в мире «{world.name}», нет. Новые
+                появятся здесь автоматически.
+              </p>
+              <a
+                className={s.primary}
+                href={back({ world: "", page: 0 })}
+              >
+                Показать все миры
+              </a>
+            </>
+          ) : (
+            <>
+              <h2>Очередь пуста</h2>
+              <p>
+                Заявок, ожидающих решения, нет. Новые появятся здесь
+                автоматически.
+              </p>
+              <a className={s.primary} href={CABINET.summary}>
+                Сводка миров
+              </a>
             </>
           )}
-        </p>
+          {page > 1 && (
+            <a className={s.link} href={back({ page: 0 })}>
+              К первой странице
+            </a>
+          )}
+        </section>
       )}
 
       {queue.totalPages > 1 && (
