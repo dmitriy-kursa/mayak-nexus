@@ -8,13 +8,15 @@ import { CABINET, TITLES } from "./cabinet";
  * добавляется здесь, а страница получает подпись и путь сама.
  */
 
-export type NavGroup = "mine" | "curation" | "archive";
+export type NavGroup = "mine" | "curation";
 
-/** Группы боковой панели в порядке показа. Подпись группы — она же подпись раздела. */
+/**
+ * Группы боковой панели в порядке показа. Подпись группы — она же подпись раздела.
+ * v0.6.16: группа «Архив» убрана вместе с пунктом «Каталог миров» — каталог открывается из шапки.
+ */
 export const NAV_GROUPS: ReadonlyArray<{ key: NavGroup; label: string }> = [
   { key: "mine", label: "Моё" },
   { key: "curation", label: "Куратору" },
-  { key: "archive", label: "Архив" },
 ];
 
 export type NavKey = keyof typeof TITLES;
@@ -58,7 +60,7 @@ export function roleRank(role: string | null | undefined): number {
 export const NAV_SECTIONS: readonly NavSection[] = [
   // «Создать» — кнопка в панели, а не пункт списка; раздел нужен для пути и подписи страницы.
   { key: "create", href: CABINET.create, group: "mine", rank: 2, exact: true, inNav: false },
-  { key: "worlds", href: CABINET.worlds, group: "mine", rank: 0, count: "worlds" },
+  // v0.6.16: «Мои заявки» выше «Моих миров» — в кабинет сразу ведут заявки (CABINET.desk → materials).
   {
     key: "materials",
     href: CABINET.materials,
@@ -67,6 +69,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
     count: "materials",
     also: [CABINET.applications],
   },
+  { key: "worlds", href: CABINET.worlds, group: "mine", rank: 0, count: "worlds" },
   {
     key: "history",
     href: CABINET.history,
@@ -87,7 +90,6 @@ export const NAV_SECTIONS: readonly NavSection[] = [
   { key: "approvals", href: CABINET.approvals, group: "curation", rank: 3, count: "approvals" },
   { key: "summary", href: CABINET.summary, group: "curation", rank: 3, exact: true },
   { key: "chronicle", href: CABINET.chronicle, group: "curation", rank: 3, parent: "summary" },
-  { key: "catalog", href: CABINET.catalog, group: "archive", rank: 0 },
   // Профиль живёт в меню учётной записи, а не в панели; в структуре он нужен для пути.
   { key: "profile", href: CABINET.profile, group: "mine", rank: 0, inNav: false, exact: true },
 ];

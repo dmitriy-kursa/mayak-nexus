@@ -37,24 +37,23 @@ export function Shell({
   const inCabinet = ["/workspace", "/review", "/profile"].some(
     (start) => path === start || path.startsWith(start + "/"),
   );
-  // В кабинете «Миры» и «Кабинет» уже есть в боковой панели («Каталог миров» и
-  // «Рабочий стол») — второй раз их не показываем ни в шапке, ни в подвале (UI-04).
+  // v0.6.16: «Миры» в шапке видны всегда, в том числе в кабинете (каталог убран из боковой
+  // панели). Ссылки «Обновления» в меню больше нет, «О проекте» ведёт на отдельную страницу.
   const links = (
     <>
-      {!inCabinet && (
-        <a
-          href="/worlds"
-          aria-current={
-            path === "/worlds" || path.startsWith("/worlds/")
-              ? "page"
-              : undefined
-          }
-        >
-          Миры
-        </a>
-      )}
-      <a href="/worlds?sort=recent">Обновления</a>
-      <a href="/#about">О проекте</a>
+      <a
+        href="/worlds"
+        aria-current={
+          path === "/worlds" || path.startsWith("/worlds/")
+            ? "page"
+            : undefined
+        }
+      >
+        Миры
+      </a>
+      <a href="/about" aria-current={path === "/about" ? "page" : undefined}>
+        О проекте
+      </a>
       {viewer && !inCabinet && (
         <a href="/workspace">Кабинет</a>
       )}

@@ -75,6 +75,7 @@ export interface Config {
     grants: Grant;
     applications: Application;
     approvals: Approval;
+    favorites: Favorite;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -94,6 +95,7 @@ export interface Config {
     grants: GrantsSelect<false> | GrantsSelect<true>;
     applications: ApplicationsSelect<false> | ApplicationsSelect<true>;
     approvals: ApprovalsSelect<false> | ApprovalsSelect<true>;
+    favorites: FavoritesSelect<false> | FavoritesSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -607,6 +609,19 @@ export interface Approval {
   createdAt: string;
 }
 /**
+ * Личные закладки пользователей: запись мира, добавленная в «Избранное». Заводятся кнопкой-звёздочкой на странице мира.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "favorites".
+ */
+export interface Favorite {
+  id: number;
+  user: number | User;
+  entity: number | Entity;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -661,6 +676,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'approvals';
         value: number | Approval;
+      } | null)
+    | ({
+        relationTo: 'favorites';
+        value: number | Favorite;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -900,6 +919,16 @@ export interface ApprovalsSelect<T extends boolean = true> {
   note?: T;
   decidedBy?: T;
   decidedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "favorites_select".
+ */
+export interface FavoritesSelect<T extends boolean = true> {
+  user?: T;
+  entity?: T;
   updatedAt?: T;
   createdAt?: T;
 }

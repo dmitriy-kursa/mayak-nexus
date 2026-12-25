@@ -7,6 +7,8 @@ import { mediaAlt, mediaUrl } from "@/lib/media";
 import { fragmentsSource, openedKeysFor, openedMaterials } from "@/lib/openings";
 import { agreedEntityIds, guestTypes } from "@/lib/approvals";
 import { canProposeChange } from "@/lib/proposals";
+import { isFavorite } from "@/lib/favorites";
+import { FavoriteButton } from "../FavoriteButton";
 import { WorldDescription } from "../../WorldDescription";
 import { session } from "../../../session";
 import styles from "../../worlds.module.css";
@@ -181,6 +183,8 @@ export default async function EntityPage({
 
   // REV-01: предложить изменение канона может Мастер этого мира и выше.
   const canPropose = user ? await canProposeChange(payload, user, world.id) : false;
+  // v0.6.16: звёздочка «В избранное» — любому вошедшему пользователю.
+  const favorite = user ? await isFavorite(payload, user.id, entity.id) : false;
 
   return (
     <main className={styles.main}>
@@ -235,6 +239,11 @@ export default async function EntityPage({
             </div>
           ) : null}
           {author && <p className={styles.byline}>Автор записи: {author}</p>}
+          {user && (
+            <p className={styles.entityFav}>
+              <FavoriteButton entityId={entity.id} initial={favorite} />
+            </p>
+          )}
           {staff && (
             <p>
               <a href={"/admin/collections/entities/" + entity.id}>

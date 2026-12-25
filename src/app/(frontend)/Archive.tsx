@@ -1,6 +1,7 @@
 "use client";
 import { type CSSProperties } from "react";
 import styles from "./archive.module.css";
+import { Carousel } from "./Carousel";
 
 const titles = {
   initiate: "Посвящённый",
@@ -20,13 +21,40 @@ type World = {
   summary: string;
   featured: boolean;
 };
+/** Карточка «Новых записей» (v0.6.16): последняя канонизированная запись любого мира. */
+export type HomeRecord = {
+  id: number;
+  name: string;
+  href: string;
+  worldName: string;
+  typeLabel: string;
+  summary: string;
+  image: string;
+  updatedAt: string;
+  date: string;
+  /** Кнопка правки: «Предложить изменение» для Мастера и «Редактировать» для Администратора. */
+  editHref: string;
+  editLabel: string;
+};
+/** Строка «Последних изменений в каноне»: когда · мир · запись · кто изменил. */
+export type HomeChange = {
+  key: string;
+  at: string;
+  date: string;
+  worldName: string;
+  recordName: string;
+  recordHref: string;
+  by: string;
+};
 type Props = {
   hero: string;
   worlds: World[];
   viewer: { name: string; role: keyof typeof titles } | null;
+  records: HomeRecord[];
+  changes: HomeChange[];
 };
 
-export function Archive({ hero, worlds, viewer }: Props) {
+export function Archive({ hero, worlds, viewer, records, changes }: Props) {
   const staff = viewer && ["admin", "lorekeeper"].includes(viewer.role);
   const featured = worlds.filter((w) => w.featured);
   const visible = (featured.length ? featured : worlds).slice(0, 3);
@@ -42,7 +70,7 @@ export function Archive({ hero, worlds, viewer }: Props) {
           <h1>
             Маяк
             <br />
-            Междумирья
+            Междумирье
           </h1>
           <p className={styles.tagline}>
             Миры, которые помнят
@@ -72,7 +100,7 @@ export function Archive({ hero, worlds, viewer }: Props) {
                 Создать мир
               </a>
             ) : (
-              <a className={styles.outline} href="/worlds?sort=recent">
+              <a className={styles.outline} href="#new">
                 Обновления
               </a>
             )}
@@ -132,32 +160,86 @@ export function Archive({ hero, worlds, viewer }: Props) {
             </p>
           )}
         </section>
-        <section id="about" className={styles.block}>
-          <section className={styles.cta}>
-            <small>02　/　О проекте</small>
-            <h2>Оставьте след в мультивселенной</h2>
-            <p>
-              «Маяк Междумирье» — общий архив НРИ-клуба «Маяк». Мастера
-              предлагают истории, кураторы проверяют их, а хранители канона
-              решают, что войдёт в летопись мира.
-            </p>
-            {!viewer ? (
-              <button className={styles.gold} onClick={() => location.assign("/register")}>
-                Зарегистрироваться　↗
-              </button>
-            ) : staff ? (
-              <a
-                className={styles.gold}
-                href="/admin/collections/entities/create"
-              >
-                Создать запись　↗
-              </a>
-            ) : (
-              <a className={styles.gold} href="/worlds">
-                К мирам ↗
-              </a>
-            )}
-          </section>
+        <section id="new" className={styles.block}>
+          <div className={styles.row}>
+            <div>
+              <small>02　/　Новые записи</small>
+              <h2>Новые записи</h2>
+            </div>
+            <a className={styles.outline} href="/worlds">Все миры ↗</a>
+          </div>
+          {records.length ? (
+            <Carousel label="Новые записи">
+              {records.map((r) => (
+                <article className={styles.rec} data-slide key={r.id}>
+                  <div className={styles.recCover}>
+                    {r.image ? (
+                      <img
+                        alt=""
+                        loading="lazy"
+                        src={r.image}
+                        onError={(e) => {
+                          e.currentTarget.hidden = true;
+                        }}
+                      />
+                    ) : null}
+                  </div>
+                  <section>
+                    <small>
+                      {r.worldName}
+                      {r.typeLabel ? ` · ${r.typeLabel}` : ""}
+                    </small>
+                    <h3>
+                      <a href={r.href}>{r.name}</a>
+                    </h3>
+                    {r.summary && <p>{r.summary}</p>}
+                    <div className={styles.recFoot}>
+                      <time dateTime={r.updatedAt}>{r.date}</time>
+                      {r.editHref && (
+                        <a className={styles.recEdit} href={r.editHref}>
+                          {r.editLabel}
+                        </a>
+                      )}
+                    </div>
+                  </section>
+                </article>
+              ))}
+            </Carousel>
+          ) : (
+            <p>Пока нет канонизированных записей.</p>
+          )}
+        </section>
+        <section id="changes" className={styles.block}>
+          <div className={styles.row}>
+            <div>
+              <small>03　/　Летопись канона</small>
+              <h2>Последние изменения</h2>
+            </div>
+            <a className={styles.outline} href="/worlds">Все миры ↗</a>
+          </div>
+          {changes.length ? (
+            <Carousel label="Последние изменения в каноне">
+              {changes.map((c) => (
+                <article className={styles.chg} data-slide key={c.key}>
+                  <p className={styles.chgLine}>
+                    <time dateTime={c.at}>{c.date}</time>
+                    <span aria-hidden="true">·</span>
+                    <span>{c.worldName}</span>
+                    <span aria-hidden="true">·</span>
+                    {c.recordHref ? (
+                      <a href={c.recordHref}>{c.recordName}</a>
+                    ) : (
+                      <span>{c.recordName}</span>
+                    )}
+                    <span aria-hidden="true">·</span>
+                    <span>{c.by || "—"}</span>
+                  </p>
+                </article>
+              ))}
+            </Carousel>
+          ) : (
+            <p>Пока в каноне ничего не менялось.</p>
+          )}
         </section>
       </main>
     </div>

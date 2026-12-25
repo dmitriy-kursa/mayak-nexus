@@ -1,5 +1,6 @@
 import { session } from "../session";
 import type { Where } from "payload";
+import { canProposeIn, proposableWorldIds } from "@/lib/proposals";
 import styles from "./worlds.module.css";
 import archive from "../archive.module.css";
 
@@ -38,6 +39,8 @@ export default async function Worlds({
       ],
     });
   const { payload, user } = await session();
+  // v0.6.16: Мастер и выше видят на карточке мира кнопку «Добавить запись».
+  const proposable = await proposableWorldIds(payload, user);
   const result = await payload.find({
     collection: "worlds",
     overrideAccess: false,
@@ -119,6 +122,14 @@ export default async function Worlds({
               <span className={styles.status}>
                 {world.worldStatus === "active" ? "Активен" : "В разработке"}
               </span>
+              {canProposeIn(proposable, world.id) && (
+                <a
+                  className={styles.addRecord}
+                  href={`/workspace/create?world=${world.id}`}
+                >
+                  ＋ Добавить запись
+                </a>
+              )}
             </div>
           </article>
         ))}

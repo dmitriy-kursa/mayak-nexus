@@ -1247,3 +1247,50 @@
     width: auto;
   }
 }
+
+/* v0.6.16 — кнопки формы заявки: одна сетка 2×2. Сверху — добавить запись / правку
+   канона, снизу — сохранить черновик / отправить на рассмотрение. Кнопки равной ширины
+   и высоты, поэтому ряды не «пляшут» при переносе. */
+.main .form.appForm .actionGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+.main .form.appForm .actionGrid .addBar,
+.main .form.appForm .actionGrid .formActions {
+  display: contents;
+}
+.main .form.appForm .actionGrid button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: 4px;
+  font: 600 14px system-ui;
+  cursor: pointer;
+}
+.main .form.appForm .actionGrid .secondary {
+  background: transparent;
+  color: var(--g);
+  border: 1px solid #71583a;
+}
+.main .form.appForm .actionGrid .secondary:hover:not(:disabled) {
+  background: #221b13;
+}
+.main .form.appForm .actionGrid .cta {
+  background: var(--g);
+  color: #10151b;
+  border: 1px solid transparent;
+}
+.main .form.appForm .actionGrid button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+@media (max-width: 760px) {
+  .main .form.appForm .actionGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

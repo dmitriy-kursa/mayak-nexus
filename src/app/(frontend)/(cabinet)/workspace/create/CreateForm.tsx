@@ -984,21 +984,23 @@ export function CreateForm({
 
       {!readOnly && (
         <>
-          <div className={s.addBar}>
-            <button type="button" className={s.cta} onClick={addNew}>
-              ＋ Новая запись
-            </button>
-            <button type="button" className={s.secondary} onClick={addEdit}>
-              ＋ Правка записи канона
-            </button>
-          </div>
-          <div className={s.formActions}>
-            <button type="button" disabled={sending} onClick={() => void saveNow()}>
-              Сохранить черновик
-            </button>
-            <button type="button" disabled={sending} onClick={() => void sendNow()}>
-              {sending ? "Отправляем…" : "Отправить на рассмотрение"}
-            </button>
+          <div className={s.actionGrid}>
+            <div className={s.addBar}>
+              <button type="button" className={s.secondary} onClick={addNew}>
+                ＋ Новая запись
+              </button>
+              <button type="button" className={s.secondary} onClick={addEdit}>
+                ＋ Правка записи канона
+              </button>
+            </div>
+            <div className={s.formActions}>
+              <button type="button" className={s.secondary} disabled={sending} onClick={() => void saveNow()}>
+                Сохранить черновик
+              </button>
+              <button type="button" className={s.cta} disabled={sending} onClick={() => void sendNow()}>
+                {sending ? "Отправляем…" : "Отправить на рассмотрение"}
+              </button>
+            </div>
           </div>
           <p className={s.hint}>
             Черновик сохраняется сам, пока вы вводите текст. Отправка уходит Куратору

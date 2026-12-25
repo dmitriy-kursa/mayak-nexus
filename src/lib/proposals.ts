@@ -376,3 +376,49 @@ export async function canProposeChange(
     .catch(() => null);
   return Boolean(found?.docs?.length);
 }
+
+/**
+ * v0.6.16 — миры, в которых пользователь может предложить изменение записи, одним запросом.
+ * `"all"` — Администратор и Хранитель (как в `canProposeChange`); пустое множество — прав нет.
+ * Нужен спискам карточек (энциклопедия, каталог миров, главная), чтобы не спрашивать права
+ * на каждую запись по отдельности.
+ */
+export async function proposableWorldIds(
+  payload: Payload,
+  user: any,
+): Promise<Set<number> | "all"> {
+  if (!user || !atLeast(user, "gm")) return new Set();
+  if (atLeast(user, "admin")) return "all";
+  const found = await payload
+    .find({
+      collection: "worlds",
+      overrideAccess: true,
+      draft: false,
+      depth: 0,
+      pagination: false,
+      limit: 0,
+      where: {
+        and: [
+          { _status: { equals: "published" } },
+          {
+            or: [
+              { masters: { in: [user.id] } },
+              { curators: { in: [user.id] } },
+            ],
+          },
+        ],
+      },
+    })
+    .catch(() => null);
+  return new Set((found?.docs ?? []).map((row) => Number(row.id)));
+}
+
+/** Право предложить изменение по результату `proposableWorldIds`. */
+export function canProposeIn(
+  allowed: Set<number> | "all",
+  worldId: unknown,
+): boolean {
+  if (allowed === "all") return true;
+  const id = Number(worldId);
+  return Number.isSafeInteger(id) && allowed.has(id);
+}

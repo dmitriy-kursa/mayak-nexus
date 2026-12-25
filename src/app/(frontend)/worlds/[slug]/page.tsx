@@ -5,16 +5,28 @@ import type { World } from '@/payload-types'
 import { mediaUrl } from "@/lib/media"
 import { entityTypes } from '@/lib/entities'
 import { fragmentsSource, openedKeysFor, openedMaterials } from '@/lib/openings'
+import { canProposeChange } from '@/lib/proposals'
 import { session } from '../../session'
 import { WorldDescription } from '../WorldDescription'
-import { Encyclopedia } from './Encyclopedia'
+import { Encyclopedia, encyclopediaSorts, type EncyclopediaSort } from './Encyclopedia'
 import { Chronicle } from './Chronicle'
-import { SearchPanel } from '../../search/SearchPanel'
-import { searchRecords } from '@/lib/search'
+import { Favorites } from './Favorites'
 import styles from '../worlds.module.css'
 
-export const metadata = { title: 'Мир архива · Маяк Междумирья' }
+export const metadata = { title: 'Мир архива · Маяк Междумирье' }
 export const dynamic = 'force-dynamic'
+
+/** Есть ли в документе видимый текст (пустые абзацы не считаются). */
+const filled = (
+  data: World['description'],
+): data is NonNullable<World['description']> =>
+  Boolean(
+    data?.root?.children?.some(
+      (node) =>
+        node.type !== 'paragraph' ||
+        (Array.isArray(node.children) && node.children.length > 0),
+    ),
+  )
 
 function Section({
   title,
@@ -25,14 +37,7 @@ function Section({
   data: World['description']
   closed?: { source?: string | null }
 }) {
-  if (
-    !data?.root?.children?.some(
-      (node) =>
-        node.type !== 'paragraph' ||
-        (Array.isArray(node.children) && node.children.length > 0),
-    )
-  )
-    return null
+  if (!filled(data)) return null
   return (
     <section className={styles.panel}>
       <h2>{title}</h2>
@@ -50,7 +55,14 @@ export default async function WorldPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>
-  searchParams: Promise<{ tab?: string; type?: string; q?: string; page?: string; scope?: string }>
+  searchParams: Promise<{
+    tab?: string
+    type?: string
+    q?: string
+    page?: string
+    view?: string
+    sort?: string
+  }>
 }) {
   const { slug } = await params
   const query = await searchParams
@@ -83,61 +95,30 @@ export default async function WorldPage({
   })
   if (!world) notFound()
 
+  // v0.6.16: вкладок три — «Энциклопедия» (с неё открывается мир), «Летопись» и «Избранное».
+  // Старые адреса `?tab=overview` и `?tab=search` ведут в энциклопедию.
   const tab =
-    query.tab === 'encyclopedia'
-      ? 'encyclopedia'
-      : query.tab === 'search'
-        ? 'search'
-        : query.tab === 'chronicle'
-          ? 'chronicle'
-          : 'overview'
+    query.tab === 'chronicle'
+      ? 'chronicle'
+      : query.tab === 'favorites'
+        ? 'favorites'
+        : 'encyclopedia'
   const type =
-    (tab === 'encyclopedia' || tab === 'search') &&
-    entityTypes.some((item) => item.value === query.type)
+    tab === 'encyclopedia' && entityTypes.some((item) => item.value === query.type)
       ? query.type!
       : ''
-  // FIND-01: по умолчанию поиск идёт по этому миру, «all» — по всем доступным мирам.
-  const scope = query.scope === 'all' ? 'all' : 'world'
   const q = typeof query.q === 'string' ? query.q.trim().slice(0, 100) : ''
   const page =
     typeof query.page === 'string' && /^[1-9]\d{0,3}$/.test(query.page) ? Number(query.page) : 1
-
-  // Пустой раздел не показываем: вкладка «Летопись» появляется, когда в мире есть
-  // хотя бы одно доступное событие летописи.
-  const showChronicle =
-    tab === 'chronicle' ||
-    (
-      await payload.count({
-        collection: 'entities',
-        user: user ?? undefined,
-        overrideAccess: false,
-        where: {
-          and: [
-            { world: { equals: world.id } },
-            { type: { equals: 'event' } },
-            { stage: { equals: 'canon' } },
-            { _status: { equals: 'published' } },
-            { proposalFor: { equals: null } },
-            { inChronicle: { equals: true } },
-          ],
-        },
-      })
-    ).totalDocs > 0
+  const view = query.view === 'list' ? 'list' : 'cards'
+  const sort: EncyclopediaSort = encyclopediaSorts.some((item) => item.value === query.sort)
+    ? (query.sort as EncyclopediaSort)
+    : 'name'
 
   const staff = atLeast(user, 'admin')
+  const canPropose = user ? await canProposeChange(payload, user, world.id) : false
   const cover = mediaUrl(world.cover)
   const base = `/worlds/${encodeURIComponent(slug)}`
-
-  const searchResult =
-    tab === 'search'
-      ? await searchRecords(payload, user, {
-          q,
-          scope,
-          worldSlug: slug,
-          type,
-          page,
-        })
-      : null
 
   // Закрытые фрагменты описания мира: команда мира и допущенные видят все,
   // остальным открываются только фрагменты, выданные Открытием.
@@ -159,6 +140,14 @@ export default async function WorldPage({
     }
   }
 
+  // «Подробнее» под кратким описанием: описание мира и заметки по ролям, без блока
+  // «Энциклопедия мира» (он убран в v0.6.16).
+  const hasOverview =
+    filled(world.description) ||
+    (atLeast(user, 'gm') && filled(world.gmNotes)) ||
+    (atLeast(user, 'curator') && filled(world.curatorNotes)) ||
+    (atLeast(user, 'lorekeeper') && filled(world.ownerNotes))
+
   return (
     <main className={styles.main}>
       <div className={styles.crumb}>
@@ -172,98 +161,73 @@ export default async function WorldPage({
             {world.worldStatus === 'active' ? 'Активен' : 'В разработке'}
           </span>
           {world.summary && <p>{world.summary}</p>}
-          {staff && (
-            <p>
-              <a href={'/admin/collections/worlds/' + world.id}>Редактировать мир ↗</a>
-            </p>
+          {(canPropose || staff) && (
+            <div className={styles.heroActions}>
+              {canPropose && (
+                <a className={styles.heroBtn} href={`/workspace/create?world=${world.id}`}>
+                  ＋ Добавить запись
+                </a>
+              )}
+              {staff && (
+                <a className={styles.heroLink} href={'/admin/collections/worlds/' + world.id}>
+                  Редактировать мир ↗
+                </a>
+              )}
+            </div>
+          )}
+          {hasOverview && (
+            <details className={styles.more}>
+              <summary>Подробнее</summary>
+              <div className={styles.moreBody}>
+                <Section
+                  title="Описание мира"
+                  data={world.description}
+                  closed={{ source: fragmentSource }}
+                />
+                {atLeast(user, 'gm') && <Section title="Мастерская" data={world.gmNotes} />}
+                {atLeast(user, 'curator') && (
+                  <Section title="Секретная информация" data={world.curatorNotes} />
+                )}
+                {atLeast(user, 'lorekeeper') && <Section title="Тайна" data={world.ownerNotes} />}
+              </div>
+            </details>
           )}
         </div>
         {cover && <img src={cover} alt="" />}
       </section>
 
       <nav className={styles.tabs} aria-label="Разделы мира">
-        <a href={base} aria-current={tab === 'overview' ? 'page' : undefined}>
-          Обзор
-        </a>
-        <a
-          href={base + '?tab=encyclopedia'}
-          aria-current={tab === 'encyclopedia' && !type ? 'page' : undefined}
-        >
+        <a href={base} aria-current={tab === 'encyclopedia' ? 'page' : undefined}>
           Энциклопедия
         </a>
         <a
-          href={base + '?tab=search'}
-          aria-current={tab === 'search' ? 'page' : undefined}
+          href={base + '?tab=chronicle'}
+          aria-current={tab === 'chronicle' ? 'page' : undefined}
         >
-          Поиск
+          Летопись
         </a>
-        {entityTypes.map((item) => (
-          <a
-            key={item.value}
-            href={`${base}?tab=encyclopedia&type=${item.value}`}
-            aria-current={
-              tab === 'encyclopedia' && type === item.value ? 'page' : undefined
-            }
-          >
-            {item.label}
-          </a>
-        ))}
-        {showChronicle && (
-          <a
-            href={base + '?tab=chronicle'}
-            aria-current={tab === 'chronicle' ? 'page' : undefined}
-          >
-            Летопись
-          </a>
-        )}
+        <a
+          href={base + '?tab=favorites'}
+          aria-current={tab === 'favorites' ? 'page' : undefined}
+        >
+          Избранное
+        </a>
       </nav>
 
-      {tab === 'overview' ? (
-        <div className={styles.sections}>
-          <Section
-            title="Описание мира"
-            data={world.description}
-            closed={{ source: fragmentSource }}
-          />
-          {atLeast(user, 'gm') && <Section title="Мастерская" data={world.gmNotes} />}
-          {atLeast(user, 'curator') && (
-            <Section title="Секретная информация" data={world.curatorNotes} />
-          )}
-          {atLeast(user, 'lorekeeper') && <Section title="Тайна" data={world.ownerNotes} />}
-          <section className={styles.cta}>
-            <small>Энциклопедия мира</small>
-            <h2>Записи, из которых собран этот мир</h2>
-            <p>
-              Персонажи, локации, события, артефакты и фракции. Доступ к каждой записи
-              определяется её стадией и уровнем доступа.
-            </p>
-            <a className={styles.apply} href={base + '?tab=encyclopedia'}>
-              Открыть энциклопедию ↗
-            </a>
-          </section>
-        </div>
-      ) : tab === 'encyclopedia' ? (
+      {tab === 'encyclopedia' && (
         <Encyclopedia
           payload={payload}
           user={user}
           worldId={world.id}
           worldSlug={slug}
-          query={{ type, q, page }}
+          query={{ type, q, page, view, sort }}
         />
-      ) : tab === 'search' && searchResult ? (
-        <SearchPanel
-          result={searchResult}
-          action={base}
-          hidden={{ tab: 'search' }}
-          world={{ slug, name: world.name }}
-        />
-      ) : (
-        <Chronicle
-          payload={payload}
-          user={user}
-          worldId={world.id}
-          worldSlug={slug}
-        />
+      )}
+      {tab === 'chronicle' && (
+        <Chronicle payload={payload} user={user} worldId={world.id} worldSlug={slug} />
+      )}
+      {tab === 'favorites' && (
+        <Favorites payload={payload} user={user} worldId={world.id} worldSlug={slug} />
       )}
     </main>
   )

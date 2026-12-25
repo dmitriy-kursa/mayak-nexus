@@ -515,3 +515,108 @@
     background-position: 70% center;
   }
 }
+
+/* v0.6.16 — «Новые записи» и «Последние изменения» на главной: карточки карусели. */
+.rec {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--c-surface);
+  border: 1px solid var(--b);
+  border-radius: 6px;
+  overflow: hidden;
+  color: inherit;
+}
+.rec:hover,
+.rec:focus-within {
+  border-color: var(--g);
+}
+.recCover {
+  aspect-ratio: var(--ar-card);
+  background: url("/mayak-ui/0.webp") center / cover;
+}
+.recCover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.recCover img[hidden] {
+  display: none;
+}
+.rec > section {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 16px;
+}
+.rec h3 {
+  font-size: var(--fs-h3);
+  margin-top: 8px;
+}
+.rec h3 a {
+  color: inherit;
+}
+.rec p {
+  font-size: var(--fs-sm);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 10px 0;
+}
+.recFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+}
+.recFoot time {
+  color: var(--c-text-muted);
+  font-size: var(--fs-meta);
+}
+.recEdit {
+  display: inline-block;
+  padding: 6px 10px;
+  border: 1px solid var(--c-border-strong);
+  border-radius: 4px;
+  color: var(--g);
+  font:
+    600 12px/16px Book,
+    sans-serif;
+}
+.recEdit:hover {
+  border-color: var(--g);
+}
+.chg {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 88px;
+  padding: 18px;
+  background: var(--c-surface);
+  border: 1px solid var(--b);
+  border-radius: 6px;
+}
+.chg:hover {
+  border-color: var(--g);
+}
+.chgLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0;
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+}
+.chgLine time {
+  color: var(--g);
+  white-space: nowrap;
+}
+.chgLine a {
+  color: var(--c-text-strong);
+}

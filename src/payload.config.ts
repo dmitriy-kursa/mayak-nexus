@@ -15,6 +15,7 @@ import { Openings } from './collections/Openings'
 import { Grants } from './collections/Grants'
 import { Applications } from './collections/Applications'
 import { Approvals } from './collections/Approvals'
+import { Favorites } from './collections/Favorites'
 
 import { migrations } from './migrations'
 
@@ -60,7 +61,7 @@ export default buildConfig({
     },
   },
 
-  collections: [Users, Media, Worlds, Entities, Openings, Grants, Applications, Approvals],
+  collections: [Users, Media, Worlds, Entities, Openings, Grants, Applications, Approvals, Favorites],
 
   editor: lexicalEditor(),
 

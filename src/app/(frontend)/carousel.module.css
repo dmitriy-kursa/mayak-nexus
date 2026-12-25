@@ -1,0 +1,55 @@
+/* v0.6.16 — карусель главной: 4 видимые карточки, остальные прокручиваются. */
+.wrap {
+  margin-top: 28px;
+}
+.track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 60px) / 4);
+  gap: 20px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  padding-bottom: 4px;
+}
+.track::-webkit-scrollbar {
+  display: none;
+}
+.track > * {
+  min-width: 0;
+  scroll-snap-align: start;
+}
+.nav {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+.nav button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--c-border-strong, #39434f);
+  border-radius: 50%;
+  background: var(--c-surface-2, #1a2028);
+  color: var(--c-text-strong, #f2e8d9);
+  font: 600 16px Book, sans-serif;
+  cursor: pointer;
+}
+.nav button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+@media (max-width: 950px) {
+  .track {
+    grid-auto-columns: calc((100% - 20px) / 2);
+  }
+}
+@media (max-width: 600px) {
+  .track {
+    grid-auto-columns: 84%;
+  }
+}

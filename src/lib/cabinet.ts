@@ -35,7 +35,6 @@ export const TITLES = {
   summary: "Сводка миров",
   chronicle: "Летопись миров",
   team: "Команда мира",
-  catalog: "Каталог миров",
   admin: "Админ-панель",
   profile: "Профиль",
 } as const;
