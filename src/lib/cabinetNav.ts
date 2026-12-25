@@ -25,7 +25,6 @@ export type CountKey =
   | "materials"
   | "received"
   | "queue"
-  | "applications"
   | "approvals"
   | "decisions";
 
@@ -57,21 +56,25 @@ export function roleRank(role: string | null | undefined): number {
 
 /** Порядок здесь — порядок пунктов в боковой панели. */
 export const NAV_SECTIONS: readonly NavSection[] = [
-  { key: "desk", href: CABINET.desk, group: "mine", rank: 0, exact: true },
+  // «Создать» — кнопка в панели, а не пункт списка; раздел нужен для пути и подписи страницы.
+  { key: "create", href: CABINET.create, group: "mine", rank: 2, exact: true, inNav: false },
   { key: "worlds", href: CABINET.worlds, group: "mine", rank: 0, count: "worlds" },
-  { key: "materials", href: CABINET.materials, group: "mine", rank: 2, count: "materials" },
-  { key: "quick", href: CABINET.quick, group: "mine", rank: 2 },
-  { key: "table", href: CABINET.table, group: "mine", rank: 2 },
   {
-    key: "applications",
-    href: CABINET.applications,
+    key: "materials",
+    href: CABINET.materials,
     group: "mine",
     rank: 2,
-    count: "applications",
-    parent: "materials",
+    count: "materials",
+    also: [CABINET.applications],
   },
   {
-    // Пункт «Открытия» ведёт на «Полученные»; «Выданные» — вкладка той же страницы.
+    key: "history",
+    href: CABINET.history,
+    group: "mine",
+    rank: 2,
+  },
+  {
+    // Пункт «Доступы» ведёт на «Полученные»; «Выданные» — вкладка той же страницы.
     key: "openings",
     href: CABINET.received,
     group: "mine",

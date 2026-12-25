@@ -244,7 +244,7 @@ export default async function EntityPage({
           )}
           {canPropose && !entity.proposalFor && (
             <p>
-              <a href={`/workspace/materials?proposal=${entity.id}`}>
+              <a href={`/workspace/create?edit=${entity.id}`}>
                 Предложить изменение
               </a>
             </p>

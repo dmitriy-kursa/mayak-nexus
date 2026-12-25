@@ -8,7 +8,7 @@ import {
   type CountKey,
   type NavGroup,
 } from "@/lib/cabinetNav";
-import { TITLES } from "@/lib/cabinet";
+import { CABINET, TITLES } from "@/lib/cabinet";
 import c from "../cabinet.module.css";
 
 /**
@@ -56,6 +56,11 @@ export function CabinetNav({
 
   return (
     <aside className={c.nav}>
+      {rank >= roleRank("gm") && (
+        <a className={c.createBtn} href={CABINET.create}>
+          ＋ Создать
+        </a>
+      )}
       <nav aria-label="Разделы кабинета">
         {NAV_GROUPS.map((group_) => group(group_.key, group_.label))}
       </nav>

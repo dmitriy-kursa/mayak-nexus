@@ -46,6 +46,13 @@ export type Save = {
   token?: string;
   /** REV-01: предложение к канону — id канонической записи, которую меняем. */
   proposalFor?: number;
+  /**
+   * Единая форма заявки: изменение — личный черновик автора, его ведёт одно окно с
+   * автосохранением. Расхождение штампа здесь — это наша же предыдущая запись
+   * (например, пока форма перерисовывалась), а не чужая версия: сохраняем поверх.
+   * Канон и чужие записи по-прежнему защищены штампом.
+   */
+  ownDraft?: boolean;
 };
 /** Снимок серверной версии при конфликте: показываем отличия, текст пользователя не теряем. */
 export type ConflictValues = {
@@ -237,7 +244,7 @@ export async function saveEntity(
     : "world";
   const tags = parseTags(input.values?.tags);
   // Код записи — архивный номер, его ведёт Куратор и выше. Мастер поле не присылает и не затирает.
-  const code = atLeast(user, "curator")
+  let code = atLeast(user, "curator")
     ? String(input.values?.code ?? "").trim().slice(0, 40)
     : undefined;
 
@@ -269,6 +276,24 @@ export async function saveEntity(
       error: "Мир больше не входит в ваши назначения. Обновите страницу.",
       reason: "denied",
     };
+  // Предложение к канону. Мастер меняет любые поля записи, кроме недоступных ему
+  // (Тайна, Секрет, мультивселенский масштаб, код): их прежние значения переносим
+  // из самой записи, чтобы правка остальных полей не упиралась в запрет.
+  const proposalTarget: any =
+    !Number(input.id) && input.proposalFor
+      ? await payload
+          .findByID({
+            collection: "entities",
+            id: Number(input.proposalFor),
+            overrideAccess: true,
+            draft: false,
+            depth: 0,
+            disableErrors: true,
+          })
+          .catch(() => null)
+      : null;
+  if (!code && proposalTarget && proposalTarget.code)
+    code = String(proposalTarget.code).trim().slice(0, 40);
   const related = await cleanRelated(
     payload,
     user,
@@ -276,14 +301,26 @@ export async function saveEntity(
     Number(input.id) || 0,
     input.values?.related,
   );
-  if (visibility === "owner" && user.role !== "lorekeeper")
+  if (
+    visibility === "owner" &&
+    user.role !== "lorekeeper" &&
+    proposalTarget?.visibility !== "owner"
+  )
     return { error: "Тайну ведёт только Хранитель.", reason: "denied" };
-  if (visibility === "secret" && world.job === "Мастер")
+  if (
+    visibility === "secret" &&
+    world.job === "Мастер" &&
+    proposalTarget?.visibility !== "secret"
+  )
     return { error: "Секретную информацию ведёт Куратор мира.", reason: "denied" };
   // v0.6.0 — масштаб события. Мультивселенское заводит только Администратор и
   // Хранитель; межмировому нужен хотя бы один затронутый мир, чьи Кураторы
   // будут согласовывать изменения.
-  if (scope === "multiverse" && !atLeast(user, "admin"))
+  if (
+    scope === "multiverse" &&
+    !atLeast(user, "admin") &&
+    String(proposalTarget?.scope ?? "world") !== "multiverse"
+  )
     return {
       error: "Мультивселенские события заводит Администратор или Хранитель.",
       reason: "denied",
@@ -394,7 +431,16 @@ export async function saveEntity(
       reason: "denied",
     };
   }
-  if (old && !retried && old.updatedAt !== input.stamp)
+  // Единая форма заявки (UI-08): личный черновик автора (новая запись или предложение
+  // правки) правит только он сам. «Новая версия» у такого черновика — это наша же
+  // предыдущая запись (автосохранение успело раньше, форма перерисовалась), поэтому
+  // текст автора сохраняем поверх, а не останавливаем его сообщением о конфликте.
+  const ownDraft =
+    !!old &&
+    input.ownDraft === true &&
+    old.author === user.id &&
+    (old._status === "draft" || old.needsChanges === true);
+  if (old && !retried && !ownDraft && old.updatedAt !== input.stamp)
     return {
       error:
         "Есть новая версия записи. Ваш текст остался в форме — сравните версии и повторите, если нужно.",
@@ -450,19 +496,8 @@ export async function saveEntity(
   // цели, должны остаться рабочими, поэтому известные фрагменты берём у неё.
   let knownClosed: string | null =
     (old?.closedFragments as string | null | undefined) ?? null;
-  if (!old && input.proposalFor) {
-    const target: any = await payload
-      .findByID({
-        collection: "entities",
-        id: Number(input.proposalFor),
-        overrideAccess: true,
-        draft: false,
-        depth: 0,
-        disableErrors: true,
-      })
-      .catch(() => null);
-    if (typeof target?.closedFragments === "string") knownClosed = target.closedFragments;
-  }
+  if (proposalTarget && typeof proposalTarget.closedFragments === "string")
+    knownClosed = proposalTarget.closedFragments;
   const closed =
     old && old.closedFragments === undefined
       ? { body: doc, closedFragments: undefined }

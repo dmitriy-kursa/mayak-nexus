@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { atLeast } from "@/access";
 import { session } from "../session";
 import { pendingApprovals, queueCounts } from "@/lib/cabinetCounts";
+import { changeIds } from "@/lib/applications";
 import { duty, includesUser } from "./workspace/team";
 import { CabinetNav } from "./_ui/CabinetNav";
 import c from "./cabinet.module.css";
@@ -67,70 +68,78 @@ export default async function CabinetLayout({
           .catch(() => null)
       : Promise.resolve(0);
 
-  const [materials, received, applications, approvalsRaw, queueRaw] =
-    await Promise.all([
-      gm
-        ? payload
-            .find({
-              collection: "entities",
-              user,
-              overrideAccess: false,
-              draft: true,
-              depth: 0,
-              limit: 1,
-              where: { author: { equals: user.id } },
-              select: { stage: true },
-            })
-            .then((r) => r.totalDocs)
-            .catch(() => null)
-        : Promise.resolve(0),
-      payload
+  const [materials, received, approvalsRaw, queueRaw] = await Promise.all([
+    (async (): Promise<number | null> => {
+      if (!gm) return 0;
+      const apps = await payload
         .find({
-          collection: "grants",
+          collection: "applications",
           user,
           overrideAccess: false,
+          draft: false,
           depth: 0,
-          limit: 1,
+          pagination: false,
+          limit: 0,
           where: {
             and: [
-              { user: { equals: user.id } },
-              { revoked: { not_equals: true } },
+              { author: { equals: user.id } },
+              { stage: { not_equals: "canon" } },
             ],
           },
-          select: { revoked: true },
+          select: { changes: true },
         })
-        .then((r) => r.totalDocs)
-        .catch(() => null),
-      gm
-        ? payload
-            .find({
-              collection: "applications",
-              user,
-              overrideAccess: false,
-              draft: false,
-              depth: 0,
-              limit: 1,
-              where: {
-                and: [
-                  { author: { equals: user.id } },
-                  {
-                    or: [
-                      { submittedAt: { equals: null } },
-                      { needsChanges: { equals: true } },
-                    ],
-                  },
+        .catch(() => null);
+      if (!apps) return null;
+      const bundled = apps.docs.flatMap((a: any) => changeIds(a.changes));
+      const legacy = await payload
+        .find({
+          collection: "entities",
+          user,
+          overrideAccess: false,
+          draft: true,
+          depth: 0,
+          pagination: false,
+          limit: 0,
+          where: {
+            and: [
+              { author: { equals: user.id } },
+              {
+                or: [
+                  { _status: { equals: "draft" } },
+                  { needsChanges: { equals: true } },
                 ],
               },
-              select: { stage: true },
-            })
-            .then((r) => r.totalDocs)
-            .catch(() => null)
-        : Promise.resolve(0),
-      curator && approvalWorldIds.length
-        ? pendingApprovals(payload, user, approvalWorldIds).catch(() => null)
-        : Promise.resolve(0),
-      queuePromise,
-    ]);
+              ...(bundled.length ? [{ id: { not_in: bundled } }] : []),
+            ],
+          },
+          select: { stage: true },
+        })
+        .catch(() => null);
+      if (!legacy) return null;
+      return apps.totalDocs + legacy.totalDocs;
+    })(),
+    payload
+      .find({
+        collection: "grants",
+        user,
+        overrideAccess: false,
+        depth: 0,
+        limit: 1,
+        where: {
+          and: [
+            { user: { equals: user.id } },
+            { revoked: { not_equals: true } },
+          ],
+        },
+        select: { revoked: true },
+      })
+      .then((r) => r.totalDocs)
+      .catch(() => null),
+    curator && approvalWorldIds.length
+      ? pendingApprovals(payload, user, approvalWorldIds).catch(() => null)
+      : Promise.resolve(0),
+    queuePromise,
+  ]);
 
   // Если список миров не загрузился, происхождение счётчиков очереди неизвестно:
   // не показываем ложный ноль.
@@ -153,7 +162,6 @@ export default async function CabinetLayout({
           materials,
           received,
           queue,
-          applications,
           approvals,
           decisions,
         }}

@@ -15,23 +15,23 @@ import s from "../workspace.module.css";
 import { Chips, Crumbs, PageHead, Tabs } from "../../_ui/parts";
 
 export const metadata = {
-  title: "Открытия · Выданные · Маяк Междумирья",
+  title: "Доступы · Выданные · Маяк Междумирья",
 };
 export const dynamic = "force-dynamic";
 
 const messages = {
-  created: "Открытие создано. Выдайте его получателям.",
-  granted: "Открытие выдано получателю.",
+  created: "Доступ создан. Выдайте его получателям.",
+  granted: "Доступ выдан получателю.",
   revoked: "Выдача отозвана — доступ закрыт.",
-  deleted: "Открытие удалено.",
+  deleted: "Доступ удалён.",
 } as const;
 
 const errors = {
   invalid: "Проверьте название и получателя.",
   rights: "Для этого действия нужны права команды мира.",
   materials:
-    "В открытие входят только доступные вам записи канона этого мира и их закрытые фрагменты. Нужен хотя бы один материал, и каждый фрагмент должен существовать.",
-  duplicate: "Открытие уже выдано этому получателю.",
+    "В доступ входят только доступные вам записи канона этого мира и их закрытые фрагменты. Нужен хотя бы один материал, и каждый фрагмент должен существовать.",
+  duplicate: "Доступ уже выдан этому получателю.",
   denied: "Изменения не применены: запись вне ваших миров или уже недоступна.",
 } as const;
 
@@ -73,7 +73,7 @@ export default async function OpeningsPage({
 
   const admin = atLeast(user, "admin");
   // Состав команды читаем служебно и отбираем миры в JS: поле masters закрыто
-  // для фильтрации в where, а мастер мира должен видеть свои открытия.
+  // для фильтрации в where, а мастер мира должен видеть свои доступы.
   const allWorlds = (
     await payload.find({
       collection: "worlds",
@@ -194,16 +194,29 @@ export default async function OpeningsPage({
     <main className={s.main}>
       <Crumbs />
       <PageHead
-        title="Открытия · Выданные"
-        lead="Открытие — группа материалов мира: записи канона и закрытые фрагменты. Выдайте его получателю одним действием. Открытия бессрочны и действуют, пока выдачу не отзовут."
+        title="Доступы · Выданные"
+        lead="Доступ — группа материалов мира: записи канона и закрытые фрагменты. Выдайте его получателю одним действием. Доступы бессрочны и действуют, пока выдачу не отзовут."
       />
       <Tabs
-        label="Открытия"
+        label="Доступы"
         items={[
           { href: CABINET.received, label: "Полученные" },
           { href: CABINET.openings, label: "Выданные", current: true },
         ]}
       />
+
+      <section className={s.panel} aria-labelledby="access-instruction">
+        <h2 id="access-instruction">Инструкция: как выдавать Доступы</h2>
+        <p>
+          Доступ — группа материалов мира: записи канона и скрытые фрагменты. Выдайте его
+          человеку — и эти материалы откроются ему в энциклопедии и в тексте записей.
+        </p>
+        <ul>
+          <li>Создайте доступ и отметьте записи канона и скрытые фрагменты, которые он открывает.</li>
+          <li>Выдайте доступ получателю: он появится у него в разделе «Доступы · Полученные».</li>
+          <li>Отзыв закрывает доступ, но история выдач сохраняется — выдать доступ можно снова.</li>
+        </ul>
+      </section>
 
       {typeof query.done === "string" &&
         messages[query.done as keyof typeof messages] && (
@@ -222,7 +235,7 @@ export default async function OpeningsPage({
             <section className={s.panel}>
               <h2>Управляемых миров пока нет</h2>
               <p>
-                Открытия выдаёт команда мира: его Куратор или Мастер, а также
+                Доступы выдаёт команда мира: его Куратор или Мастер, а также
                 Администратор и Хранитель. Вам пока не назначен ни один мир.
               </p>
               <div className={s.links}>
@@ -246,7 +259,7 @@ export default async function OpeningsPage({
 
           {worlds.length > 0 && !selected && (
             <p className={s.hint}>
-              Открытия каждого мира собраны отдельно — выберите мир.
+              Доступы каждого мира собраны отдельно — выберите мир.
             </p>
           )}
 
@@ -306,13 +319,13 @@ function WorldOpenings({
   return (
     <>
       <section className={s.panel}>
-        <small>Открытия мира</small>
+        <small>Доступы мира</small>
         <h2>
           <a href={`/worlds/${encodeURIComponent(slug)}`}>{world.name}</a>
         </h2>
         <div className={s.counters}>
           <span>
-            Открытий <b>{openings.length}</b>
+            Доступов <b>{openings.length}</b>
           </span>
           <span>
             Активных выдач <b>{grants.length}</b>
@@ -336,7 +349,7 @@ function WorldOpenings({
           id="new-opening"
           open={!openings.length}
         >
-          <summary>Новое открытие</summary>
+          <summary>Новый доступ</summary>
           <form action={createOpening} className={s.fields}>
             <input type="hidden" name="world" value={world.id} />
             <label className={s.field}>
@@ -413,21 +426,21 @@ function WorldOpenings({
               </div>
             )}
 
-            <button>Создать открытие</button>
+            <button>Создать доступ</button>
           </form>
         </details>
       </section>
 
       <section className={s.panel}>
-        <small>Выданные открытия</small>
+        <small>Выданные доступы</small>
         <h2>
           {openings.length
-            ? `Открытий: ${openings.length}`
-            : "Открытий пока нет"}
+            ? `Доступов: ${openings.length}`
+            : "Доступов пока нет"}
         </h2>
         {!openings.length && (
           <p>
-            Создайте открытие — группу материалов мира — и выдайте его
+            Создайте доступ — группу материалов мира — и выдайте его
             получателю. Получатель увидит открытые записи и закрытые фрагменты.{" "}
             <a href="#new-opening">Заполнить форму</a>
           </p>
@@ -514,7 +527,7 @@ function WorldOpenings({
                         <select
                           name="user"
                           required
-                          aria-label="Кому выдать открытие"
+                          aria-label="Кому выдать доступ"
                         >
                           <option value="">Кому выдать…</option>
                           {available.map((person) => (
@@ -533,7 +546,7 @@ function WorldOpenings({
                         <button>Выдать</button>
                       </form>
                     ) : (
-                      <small>Все пользователи уже получили это открытие.</small>
+                      <small>Все пользователи уже получили этот доступ.</small>
                     )}
                     <form action={deleteOpening}>
                       <input
@@ -542,7 +555,7 @@ function WorldOpenings({
                         value={opening.id}
                       />
                       <input type="hidden" name="world" value={world.id} />
-                      <button className={s.ghost}>Удалить открытие</button>
+                      <button className={s.ghost}>Удалить доступ</button>
                     </form>
                   </div>
                 </li>

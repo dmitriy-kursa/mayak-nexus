@@ -382,7 +382,7 @@ export const Entities: CollectionConfig = {
           return (
             atLeast(u, "admin") ||
             u.id === (doc?.author?.id ?? doc?.author) ||
-            hasID((await assignments(req)).lead, worldIdOf(doc))
+            hasID((await assignments(req)).team, worldIdOf(doc))
           );
         },
       },

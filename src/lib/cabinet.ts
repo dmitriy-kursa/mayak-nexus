@@ -2,10 +2,12 @@
 export const CABINET = {
   desk: "/workspace",
   worlds: "/workspace/worlds",
+  /** Единая форма заявки: новые записи и правки канона в одной заявке. */
+  create: "/workspace/create",
   materials: "/workspace/materials",
-  quick: "/workspace/quick",
-  /** TABLE-01 (v0.6.7): «Стол мастера» — заметки и карточки за партией. */
-  table: "/workspace/table",
+  /** История изменений записей мира: кто, когда и что менял. */
+  history: "/workspace/history",
+  /** Старый адрес «Пакетов заявок» — оставлен для перенаправления. */
   applications: "/workspace/applications",
   openings: "/workspace/openings",
   received: "/workspace/openings/received",
@@ -20,15 +22,13 @@ export const CABINET = {
 } as const;
 
 export const TITLES = {
-  desk: "Рабочий стол",
   worlds: "Мои миры",
-  materials: "Мои материалы",
-  quick: "Быстрая заявка",
-  table: "Стол мастера",
-  applications: "Пакеты заявок",
-  openings: "Открытия",
-  received: "Открытия · Полученные",
-  issued: "Открытия · Выданные",
+  create: "Новая заявка",
+  materials: "Мои заявки",
+  history: "История изменений",
+  openings: "Доступы",
+  received: "Доступы · Полученные",
+  issued: "Доступы · Выданные",
   decisions: "Центр решений",
   queue: "Очередь заявок",
   approvals: "Согласования",

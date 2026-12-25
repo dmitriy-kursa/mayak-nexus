@@ -260,6 +260,39 @@ function Toolbar({
     focus();
   }
 
+  /** Скрытый фрагмент: выделенный текст оборачивается метками [closed]…[/closed].
+   *  При сохранении они превращаются в [closed:ключ], а текст уходит в closedFragments. */
+  function hideSelection() {
+    if (disabled) return;
+    let multi = false;
+    let empty = false;
+    editor.update(() => {
+      const selection = $getSelection();
+      if (!$isRangeSelection(selection)) return;
+      if (selection.isCollapsed()) {
+        empty = true;
+        return;
+      }
+      const text = selection.getTextContent();
+      if (!text.trim()) {
+        empty = true;
+        return;
+      }
+      if (text.includes("\n")) {
+        multi = true;
+        return;
+      }
+      selection.insertText(`[closed]${text}[/closed]`);
+    });
+    focus();
+    if (multi)
+      window.alert(
+        "Скрытый фрагмент не может пересекать абзацы: выделите текст внутри одного абзаца.",
+      );
+    else if (empty)
+      window.alert("Сначала выделите текст, который нужно скрыть.");
+  }
+
   function applyBlock(value: BlockKind) {
     if (disabled) return;
     editor.update(() => {
@@ -386,6 +419,18 @@ function Toolbar({
           onClick={() => toggleList("check")}
         >
           ☑ Чек-лист
+        </button>
+                <span className={s.richSep} aria-hidden="true" />
+        <button
+          type="button"
+          className={s.richBtn}
+          title="Скрытый фрагмент: текст увидят только те, кому он открыт в «Доступах»"
+          aria-label="Скрытый фрагмент"
+          disabled={disabled}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={hideSelection}
+        >
+          🔒 Скрытый фрагмент
         </button>
         <span className={s.richSep} aria-hidden="true" />
         <button

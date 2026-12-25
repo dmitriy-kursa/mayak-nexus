@@ -32,6 +32,25 @@
   border: 1px solid var(--c-border);
   border-radius: var(--r-md);
 }
+.createBtn {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: var(--sp-2);
+  padding: 12px var(--sp-3);
+  border: 1px solid var(--c-accent);
+  border-radius: var(--r-sm);
+  background: var(--c-accent);
+  color: var(--c-accent-ink);
+  font-size: var(--fs-ui);
+  font-weight: var(--fw-semibold);
+  line-height: 1.2;
+}
+.createBtn:hover {
+  filter: brightness(1.08);
+}
+
 .nav nav {
   display: grid;
   gap: 2px;

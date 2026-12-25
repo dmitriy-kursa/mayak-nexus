@@ -3,25 +3,63 @@ import { RichText } from "@payloadcms/richtext-lexical/react";
 import { atLeast } from "@/access";
 import { entityType, visibilityLabels } from "@/lib/entities";
 import { CABINET } from "@/lib/cabinet";
-import { applicationState } from "@/lib/applications";
+import {
+  applicationState,
+  applicationStateLabels,
+  changeIds,
+} from "@/lib/applications";
 import { mediaAlt, mediaUrl } from "@/lib/media";
-import { canProposeChange } from "@/lib/proposals";
+import { richJson } from "@/lib/richDoc";
 import { session } from "../../../session";
 import { Editor } from "./Editor";
 import { History } from "./History";
-import { SendButton } from "./SendButton";
 import { DeleteButton } from "./DeleteButton";
-import { richJson } from "@/lib/richDoc";
 import { canonChoices, labels, state, worldsFor, path } from "./model";
 import s from "./desk.module.css";
 import c from "../../cabinet.module.css";
 import { Chips, Crumbs, PageHead, Tabs } from "../../_ui/parts";
+
 export const dynamic = "force-dynamic";
 export const metadata = {
-  title: "Мои материалы · Маяк Междумирья",
+  title: "Мои заявки · Маяк Междумирье",
   robots: { index: false },
 };
+
 const status = { ...labels, draft: "Черновик" };
+
+const refId = (value: unknown): number =>
+  typeof value === "object" && value
+    ? Number((value as { id?: unknown }).id ?? 0)
+    : Number(value);
+
+const idOf = (value: unknown): number => {
+  const id = Number(
+    typeof value === "object" && value ? (value as { id?: unknown }).id : value,
+  );
+  return Number.isSafeInteger(id) && id > 0 ? id : 0;
+};
+
+const shortDate = (value: unknown) => {
+  const date = new Date(String(value ?? ""));
+  return Number.isNaN(date.getTime())
+    ? ""
+    : date.toLocaleDateString("ru-RU", {
+        timeZone: "UTC",
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+};
+
+/** Комментарий Куратора у заявки, возвращённой на доработку. */
+const revisionComment = (app: any) => {
+  const log: any[] = Array.isArray(app.reviewLog) ? app.reviewLog : [];
+  const last = [...log]
+    .reverse()
+    .find((row: any) => row?.action === "Возврат на доработку");
+  return String(last?.note ?? "");
+};
+
 export default async function Materials({
   searchParams,
 }: {
@@ -30,17 +68,27 @@ export default async function Materials({
     new?: string;
     proposal?: string;
     tab?: string;
-    saved?: string;
-    page?: string;
+    sent?: string;
     world?: string;
-    q?: string;
   }>;
 }) {
   const { payload, user } = await session();
   if (!user) redirect("/login?next=/workspace");
   if (!atLeast(user, "gm")) notFound();
   const q = await searchParams;
+
+  // Старые адреса: «Новая запись» и «Предложить изменение» теперь открывают единую форму заявки.
+  if (q.new) {
+    const world = q.new !== "choose" && /^[1-9]\d{0,6}$/.test(q.new) ? q.new : "";
+    redirect(world ? `${CABINET.create}?world=${world}` : CABINET.create);
+  }
+  if (q.proposal && /^[1-9]\d{0,6}$/.test(q.proposal))
+    redirect(`${CABINET.create}?edit=${q.proposal}`);
+
   const worlds = await worldsFor(payload, user);
+  const worldName = new Map<number, string>(worlds.map((w) => [w.id, w.name]));
+
+  // Все мои записи (для одиночных заявок-записей и для карточки ?id=).
   const { docs } = await payload.find({
     collection: "entities",
     user,
@@ -71,232 +119,73 @@ export default async function Materials({
       updatedAt: true,
     },
   });
+
+  const applications = (
+    await payload.find({
+      collection: "applications",
+      user,
+      overrideAccess: false,
+      draft: false,
+      depth: 0,
+      pagination: false,
+      limit: 0,
+      sort: "-updatedAt",
+      where: { author: { equals: user.id } },
+    })
+  ).docs as any[];
+
+  // Запись, которая входит в заявку, отдельно не показываем — она внутри заявки.
+  const bundled = new Set<number>(
+    applications.flatMap((a) => changeIds(a.changes)),
+  );
+  const single = docs.filter((e) => !bundled.has(Number(e.id)));
+
+  // «Мои заявки»: сначала те, что требуют действия, затем остальные.
+  const stateOf = (a: any) => applicationState(a);
+  const grouped = {
+    revision: applications.filter((a) => stateOf(a) === "revision"),
+    waiting: applications.filter((a) => stateOf(a) === "waiting"),
+    draft: applications.filter((a) => stateOf(a) === "draft"),
+    approved: applications.filter((a) => stateOf(a) === "approved"),
+    canon: applications.filter((a) => stateOf(a) === "canon"),
+  };
+
   const tab = q.tab && Object.hasOwn(labels, q.tab) ? q.tab : "all";
+  const legacy = single.filter((e) => tab === "all" || state(e) === tab);
   const worldId = worlds.find((w) => String(w.id) === q.world)?.id ?? 0;
-  const query = String(q.q ?? "")
-    .trim()
-    .slice(0, 80);
-  const needle = query.toLocaleLowerCase("ru");
-  // Связь «мир» в выборке приходит и числом, и документом — приводим к id.
-  const worldOf = (e: { world: unknown }) =>
-    typeof e.world === "object" && e.world
-      ? (e.world as { id: number }).id
-      : Number(e.world);
-  // REV-01 — предложение к канону. ?proposal=<id> открывает редактор новой записи, заполненный
-  // полями канонической записи; ссылку proposalFor на сервер передаёт редактор.
-  const proposalId =
-    typeof q.proposal === "string" && /^[1-9]\d{0,6}$/.test(q.proposal)
-      ? Number(q.proposal)
-      : 0;
-  const proposalTarget = proposalId
-    ? await payload
-        .findByID({
-          collection: "entities",
-          id: proposalId,
-          user,
-          overrideAccess: false,
-          draft: false,
-          depth: 1,
-          disableErrors: true,
-        })
-        .catch(() => null)
-    : null;
-  const proposeWorld = proposalTarget ? worldOf(proposalTarget) : 0;
-  const proposeTarget =
-    proposalTarget &&
-    proposalTarget._status === "published" &&
-    proposalTarget.stage === "canon" &&
-    !proposalTarget.proposalFor &&
-    worlds.some((w) => w.id === proposeWorld) &&
-    (await canProposeChange(payload, user, proposeWorld))
-      ? proposalTarget
-      : null;
-  const scoped = docs.filter(
-    (e) =>
-      (!worldId || worldOf(e) === worldId) &&
-      (!needle ||
-        `${e.name} ${e.summary ?? ""}`
-          .toLocaleLowerCase("ru")
-          .includes(needle)),
-  );
-  const list = scoped.filter((e) => tab === "all" || state(e) === tab);
-  // Ссылки внутри раздела сохраняют выбранные мир, поиск и вкладку.
-  const keep = (
-    over: { tab?: string; world?: number | ""; q?: string; page?: number } = {},
-  ) => {
-    const params = new URLSearchParams();
-    const nextTab = over.tab ?? tab;
-    if (nextTab && nextTab !== "all") params.set("tab", nextTab);
-    const nextWorld = over.world === undefined ? worldId : over.world;
-    if (nextWorld) params.set("world", String(nextWorld));
-    const nextQuery = over.q === undefined ? query : over.q;
-    if (nextQuery) params.set("q", nextQuery);
-    if (over.page && over.page > 1) params.set("page", String(over.page));
-    const search = params.toString();
-    return search ? `${path}?${search}` : path;
-  };
-  const cardHref = (id: number) => {
-    const base = keep();
-    return `${base}${base.includes("?") ? "&" : "?"}id=${id}`;
-  };
-  const page = Math.max(
-    1,
-    Math.min(Math.ceil(list.length / 12), Math.floor(Number(q.page)) || 1),
-  );
-  const selected = docs.find((e) => String(e.id) === q.id);
+
+  const worldOf = (e: { world: unknown }) => refId(e.world);
+
+  // ---------- Карточка одиночной заявки (старые записи вне заявок) ----------
+  const selected = q.id ? docs.find((e) => String(e.id) === q.id) : undefined;
   if (q.id && !selected) notFound();
   const item = selected
-    ? await payload.findByID({
-        collection: "entities",
-        id: selected.id,
-        depth: 0,
-        user,
-        overrideAccess: false,
-        draft: true,
-      })
-    : null;
-  if (item && item.author !== user.id) notFound();
-
-  // Запись запрошена без глубины, поэтому в item.image лежит идентификатор,
-  // а не документ. Дочитываем файл: нужны имя для ссылки и подпись.
-  const pictureRef = item?.image;
-  const pictureId =
-    typeof pictureRef === "object" && pictureRef
-      ? pictureRef.id
-      : typeof pictureRef === "number"
-        ? pictureRef
-        : null;
-  const picture = pictureId
     ? await payload
         .findByID({
-          collection: "media",
-          id: pictureId,
-          depth: 0,
-          user,
-          overrideAccess: false,
-          disableErrors: true,
-        })
-        .catch(() => null)
-    : null;
-  const world = worlds.find((w) =>
-    item
-      ? w.id === item.world
-      : proposeTarget
-        ? w.id === proposeWorld
-        : String(w.id) === q.new,
-  );
-  // Опубликованные миры для выбора затронутых (v0.6.0): нужны только в форме.
-  const scopeWorlds = worlds.length
-    ? (
-        await payload.find({
-          collection: "worlds",
-          overrideAccess: true,
-          draft: false,
-          depth: 0,
-          pagination: false,
-          limit: 0,
-          sort: "name",
-          where: { _status: { equals: "published" } },
-          select: { name: true },
-        })
-      ).docs.map((w) => ({ id: w.id, name: w.name }))
-    : [];
-  if (q.new && q.new !== "choose" && !world) notFound();
-  const edit = world && (!item || ["draft", "revision"].includes(state(item)));
-
-  // Запись может входить в пакет заявок: тогда она уходит Куратору и решается
-  // только вместе с пакетом — предупреждаем об этом прямо в карточке.
-  const bundle = item
-    ? await payload
-        .find({
-          collection: "applications",
-          user,
-          overrideAccess: false,
-          draft: false,
-          depth: 0,
-          limit: 1,
-          where: { changes: { in: [item.id] } },
-          select: {
-            title: true,
-            stage: true,
-            needsChanges: true,
-            submittedAt: true,
-          },
-        })
-        .then((r) => r.docs[0] ?? null)
-        .catch(() => null)
-    : null;
-  const bundleNote = bundle
-    ? {
-        draft:
-          "пакет ещё не отправлен — отправьте его целиком в «Пакетах заявок»",
-        waiting:
-          "пакет ждёт решения Куратора — оно принимается сразу по всем его заявкам",
-        approved:
-          "пакет ждёт решения Куратора — оно принимается сразу по всем его заявкам",
-        revision:
-          "пакет на доработке — поправьте записи и отправьте пакет снова",
-        canon: "пакет уже в каноне",
-      }[applicationState(bundle as any)]
-    : "";
-
-  // Связанные записи: выбирают из канона этого мира, доступного автору.
-  // В просмотре показываем только те связанные записи, что автору видны.
-  const source = item ?? proposeTarget;
-  const linkedIds = (source?.related ?? [])
-    .map((row: any) => (typeof row.entity === "number" ? row.entity : row.entity?.id))
-    .filter((id: unknown): id is number => typeof id === "number");
-  const choices: { id: number; name: string; type: string }[] =
-    edit && world
-      ? await canonChoices(payload, user, world.id, item?.id ?? 0)
-      : [];
-  const linkedDocs = linkedIds.length
-    ? (
-        await payload.find({
           collection: "entities",
+          id: selected.id,
+          depth: 0,
           user,
           overrideAccess: false,
-          draft: false,
-          depth: 0,
-          limit: 50,
-          where: { id: { in: linkedIds } },
-          select: { name: true, type: true },
+          draft: true,
         })
-      ).docs
-    : [];
-  const names = new Map<number, { name: string; type: string }>();
-  for (const choice of choices) names.set(choice.id, choice);
-  for (const doc of linkedDocs)
-    names.set(doc.id, { name: doc.name, type: doc.type ?? "" });
-  const links = (source?.related ?? []).map((row: any) => {
-    const id =
-      typeof row.entity === "number" ? row.entity : (row.entity?.id ?? 0);
-    const found = names.get(id);
-    return {
-      entity: id,
-      label: row.label ?? "",
-      name: found?.name ?? `Запись №${id}`,
-      type: found?.type ?? "",
-    };
-  });
-  // Связанная запись могла выйти из канона — в списке выбора она всё равно нужна, чтобы её можно было снять.
-  for (const link of links)
-    if (link.entity && !choices.some((c) => c.id === link.entity))
-      choices.push({ id: link.entity, name: link.name, type: link.type });
-  // REV-01: поля формы предложения берём из канонической записи; картинку — её же.
-  const proposalImageRef = proposeTarget?.image;
-  const proposalImageId =
-    typeof proposalImageRef === "object" && proposalImageRef
-      ? proposalImageRef.id
-      : typeof proposalImageRef === "number"
-        ? proposalImageRef
-        : null;
-  const proposalPictureDoc =
-    proposeTarget && !item && proposalImageId
+        .catch(() => null)
+    : null;
+  if (selected && (!item || item.author !== user.id)) notFound();
+
+  if (item) {
+    const pictureRef = item.image;
+    const pictureId =
+      typeof pictureRef === "object" && pictureRef
+        ? pictureRef.id
+        : typeof pictureRef === "number"
+          ? pictureRef
+          : null;
+    const picture = pictureId
       ? await payload
           .findByID({
             collection: "media",
-            id: proposalImageId,
+            id: pictureId,
             depth: 0,
             user,
             overrideAccess: false,
@@ -304,361 +193,374 @@ export default async function Materials({
           })
           .catch(() => null)
       : null;
-  const proposalPicture = proposalPictureDoc
-    ? {
-        id: proposalPictureDoc.id,
-        url: mediaUrl(proposalPictureDoc as any) ?? "",
-        alt: proposalPictureDoc.alt ?? "",
-      }
-    : null;
-  const proposalInitial =
-    proposeTarget && !item
-      ? {
-          id: 0,
-          stamp: "",
-          name: proposeTarget.name,
-          type: proposeTarget.type,
-          visibility: proposeTarget.visibility,
-          summary: proposeTarget.summary ?? "",
-          body: richJson(proposeTarget.body),
-          gameDate: proposeTarget.gameDate
-            ? String(proposeTarget.gameDate).slice(0, 10)
-            : "",
-          scope: "world",
-          affectedWorlds: [] as number[],
-          tags: (proposeTarget.tags ?? [])
-            .map((row: any) => row.tag ?? "")
-            .join(", "),
-          code: proposeTarget.code ?? "",
-          related: links.map((l) => ({ entity: l.entity, label: l.label })),
-          picture: proposalPicture,
-        }
-      : undefined;
+    const world = worlds.find((w) => w.id === item.world);
+    const scopeWorlds = worlds.length
+      ? (
+          await payload.find({
+            collection: "worlds",
+            overrideAccess: true,
+            draft: false,
+            depth: 0,
+            pagination: false,
+            limit: 0,
+            sort: "name",
+            where: { _status: { equals: "published" } },
+            select: { name: true },
+          })
+        ).docs.map((w) => ({ id: Number(w.id), name: String(w.name ?? "") }))
+      : [];
+    const edit = world && ["draft", "revision"].includes(state(item));
+    const linkedIds = (item.related ?? [])
+      .map((row: any) => idOf(row?.entity))
+      .filter((id: number) => id > 0);
+    const choices: { id: number; name: string; type: string }[] =
+      edit && world
+        ? await canonChoices(payload, user, world.id, item.id)
+        : [];
+    const linkedDocs = linkedIds.length
+      ? (
+          await payload.find({
+            collection: "entities",
+            user,
+            overrideAccess: false,
+            draft: false,
+            depth: 0,
+            limit: 50,
+            where: { id: { in: linkedIds } },
+            select: { name: true, type: true },
+          })
+        ).docs
+      : [];
+    const names = new Map<number, { name: string; type: string }>();
+    for (const choice of choices) names.set(choice.id, choice);
+    for (const doc of linkedDocs)
+      names.set(Number(doc.id), {
+        name: String(doc.name ?? ""),
+        type: String(doc.type ?? ""),
+      });
+    const links = (item.related ?? [])
+      .map((row: any) => {
+        const entity = idOf(row?.entity);
+        return {
+          entity,
+          label: String(row?.label ?? ""),
+          name: names.get(entity)?.name ?? `Запись №${entity}`,
+        };
+      })
+      .filter((l: any) => l.entity > 0);
+    const granted =
+      state(item) === "revision"
+        ? (() => {
+            const log: any[] = Array.isArray(item.reviewLog)
+              ? item.reviewLog
+              : [];
+            const last = [...log]
+              .reverse()
+              .find((row: any) => row?.action === "Возврат на доработку");
+            return String(last?.note ?? "");
+          })()
+        : "";
+
+    return (
+      <main className={s.main}>
+        <Crumbs />
+        <PageHead
+          title="Карточка заявки"
+          lead="Запись вне общей заявки: одна запись — одна заявка. Отправить её можно кнопкой под формой."
+          actions={
+            <a className={c.btnGhost} href={path}>
+              ← К моим заявкам
+            </a>
+          }
+        />
+        <section className={s.card}>
+          <small>
+            {world?.name ?? "Архив"} · {status[state(item)]}
+          </small>
+          <h2>{item.name}</h2>
+          {granted && (
+            <p className={s.flag} role="status">
+              Комментарий Куратора: {granted}
+            </p>
+          )}
+          <History value={item.reviewLog} />
+          {edit && world ? (
+            <Editor
+              key={`id:${item.id}`}
+              world={world.id}
+              auto={world.job !== "Мастер"}
+              owner={user.role === "lorekeeper"}
+              canCode={atLeast(user, "curator")}
+              canMultiverse={atLeast(user, "admin")}
+              worlds={scopeWorlds}
+              choices={choices}
+              initial={{
+                id: item.id,
+                name: item.name,
+                stamp: item.updatedAt,
+                type: item.type,
+                visibility: item.visibility,
+                summary: item.summary ?? "",
+                body: richJson(item.body),
+                gameDate: item.gameDate
+                  ? String(item.gameDate).slice(0, 10)
+                  : "",
+                scope:
+                  item.scope ?? (item.affectsWorlds ? "crossworld" : "world"),
+                affectedWorlds: (item.affectedWorlds ?? [])
+                  .map((w: any) => refId(w))
+                  .filter((id: number) => id > 0),
+                tags: (item.tags ?? []).map((t: any) => t.tag).join(", "),
+                code: item.code ?? "",
+                related: links.map((l) => ({ entity: l.entity, label: l.label })),
+                picture: picture
+                  ? {
+                      id: picture.id,
+                      url: mediaUrl(picture as any) ?? "",
+                      alt: picture.alt ?? "",
+                    }
+                  : null,
+              }}
+            />
+          ) : (
+            <>
+              <p>
+                {entityType(item.type)?.singular} ·{" "}
+                {visibilityLabels[item.visibility]}
+              </p>
+              {item.image && mediaUrl(item.image) && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  className={s.thumb}
+                  src={mediaUrl(item.image)}
+                  alt={mediaAlt(item.image)}
+                />
+              )}
+              <p>{item.summary}</p>
+              {links.length > 0 && (
+                <>
+                  <p>Связанные записи</p>
+                  <ul className={s.relatedList}>
+                    {links.map((link) => (
+                      <li key={link.entity}>
+                        {link.name}
+                        {link.label && <small> · {link.label}</small>}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {item.body && <RichText data={item.body} />}
+              {world &&
+                item.slug &&
+                state(item) === "canon" &&
+                !item.proposalFor && (
+                  <p>
+                    <a
+                      href={`/worlds/${encodeURIComponent(world.slug)}/${encodeURIComponent(item.slug)}`}
+                    >
+                      В энциклопедию →
+                    </a>
+                  </p>
+                )}
+            </>
+          )}
+        </section>
+      </main>
+    );
+  }
+
+  // ---------- Список: заявки и одиночные записи ----------
+  const hasAnything =
+    applications.length > 0 || single.length > 0;
+
   return (
     <main className={s.main}>
       <Crumbs />
       <PageHead
-        title={
-          item
-            ? "Карточка материала"
-            : proposeTarget
-              ? "Предложение к канону"
-              : q.new
-                ? "Новая запись"
-                : "Мои материалы"
-        }
-        lead={
-          !q.new && !item && !proposeTarget
-            ? "Ваши записи и одиночные заявки: черновик можно дописать и отправить Куратору по одной. Несколько заявок сразу собирает пакет заявок — Куратор решает его целиком."
-            : undefined
-        }
+        title="Мои заявки"
+        lead="Ваши заявки и одиночные записи. Новые записи и правки записей канона создаются одной кнопкой «Создать» — в заявке может быть сколько угодно изменений."
         actions={
-          !q.new && !proposeTarget && worlds.length > 0 ? (
+          worlds.length > 0 ? (
             <a
               className={c.btn}
-              href={`${path}?new=${
-                worlds.length === 1 ? worlds[0].id : "choose"
+              href={`${CABINET.create}?world=${
+                worlds.length === 1 ? worlds[0].id : ""
               }`}
             >
-              ＋ Создать запись
+              ＋ Новая заявка
             </a>
           ) : undefined
         }
       />
-      <Tabs
-        label="Статусы материалов"
-        items={Object.entries({ all: "Все материалы", ...labels }).map(
-          ([k, v]) => ({
-            href: keep({ tab: k, page: 0 }),
-            label: `${v} (${
-              k === "all"
-                ? scoped.length
-                : scoped.filter((e) => state(e) === k).length
-            })`,
-            current: !item && !q.new && tab === k,
-          }),
-        )}
-      />
-      {worlds.length > 1 && (
-        <Chips
-          label="Миры"
-          items={[
-            {
-              href: keep({ world: "", page: 0 }),
-              label: "Все миры",
-              current: !worldId,
-            },
-            ...worlds.map((w) => ({
-              href: keep({ world: w.id, page: 0 }),
-              label: w.name,
-              count: docs.filter((e) => worldOf(e) === w.id).length,
-              current: worldId === w.id,
-            })),
-          ]}
-        />
+      {q.sent === "1" && (
+        <p className={s.banner} role="status">
+          Заявка отправлена Куратору — все её изменения ушли на рассмотрение
+          вместе.
+        </p>
       )}
-          {q.new === "choose" ? (
-            <section className={s.card}>
-              <h2>Выберите мир</h2>
-              {worlds.map((w) => (
-                <p key={w.id}>
-                  <a href={`${path}?new=${w.id}`}>{w.name} →</a> · {w.job}
+
+      {!hasAnything && (
+        <section className={s.card}>
+          <h2>Здесь появятся ваши заявки</h2>
+          <p>
+            {worlds.length
+              ? "Нажмите «＋ Новая заявка»: добавьте новые записи или правки к записям канона, сохраните черновик и отправьте Куратору."
+              : "Для заявок нужно назначение в опубликованном мире — попросите Куратора мира назначить вас Мастером."}
+          </p>
+        </section>
+      )}
+
+      {applications.length > 0 && (
+        <>
+          <h2 className={s.filterTitle}>Заявки</h2>
+          {(
+            [
+              ["revision", "На доработке"],
+              ["waiting", "На рассмотрении"],
+              ["draft", "Черновики"],
+              ["approved", "Одобрено"],
+              ["canon", "В каноне"],
+            ] as const
+          ).map(([key, title]) => {
+            const rows = grouped[key];
+            if (!rows.length) return null;
+            return (
+              <section key={key}>
+                <p className={s.flag}>
+                  {title} · {rows.length}
                 </p>
-              ))}
-            </section>
-          ) : item || q.new || proposeTarget ? (
-            <section className={s.card}>
-              <small>
-                {world?.name ?? "Архив"} ·{" "}
-                {item
-                  ? status[state(item)]
-                  : proposeTarget
-                    ? "Предложение к канону"
-                    : world?.job}
-              </small>
-              {item && (
-                <>
-                  <h2>{item.name}</h2>
-                  {q.saved === "1" && (
-                    <p role="status">
-                      Изменения сохранены. Статус: {status[state(item)]}.
-                    </p>
-                  )}
-                  <History value={item.reviewLog} />
-                  {bundle && (
-                    <p>
-                      Запись входит в пакет заявок{" "}
-                      <a
-                        href={`${CABINET.applications}#package-${bundle.id}`}
-                      >
-                        «{bundle.title}»
-                      </a>{" "}
-                      — {bundleNote}. Пакет решается только целиком.
-                    </p>
-                  )}
-                </>
-              )}
-              {!item && proposeTarget && (
-                <>
-                  <h2>Предложение к записи «{proposeTarget.name}»</h2>
-                  <p>
-                    Вы предлагаете изменение канонической записи. Пока предложение не утвердит
-                    Куратор, канон не меняется. Отправьте предложение на рассмотрение — оно
-                    появится в очереди заявок со сравнением «Было / Предлагается / Сейчас».
-                  </p>
-                </>
-              )}
-              {edit && world ? (
-                <Editor
-                  // EDIT-01: ключ без updatedAt — штамп меняется при каждом автосохранении,
-                  // и пересборка страницы не должна пересоздавать редактор (значения и фокус остаются).
-                  key={
-                    item
-                      ? item.id
-                      : proposeTarget
-                        ? `proposal:${proposeTarget.id}`
-                        : `new:${world.id}`
-                  }
-                  world={world.id}
-                  auto={world.job !== "Мастер"}
-                  owner={user.role === "lorekeeper"}
-                  canCode={atLeast(user, "curator")}
-                  canMultiverse={atLeast(user, "admin")}
-                  worlds={scopeWorlds}
-                  choices={choices}
-                  proposalFor={proposeTarget?.id}
-                  initial={
-                    item
-                      ? {
-                          id: item.id,
-                          name: item.name,
-                          stamp: item.updatedAt,
-                          type: item.type,
-                          visibility: item.visibility,
-                          summary: item.summary ?? "",
-                          body: richJson(item.body),
-                          gameDate: item.gameDate
-                            ? item.gameDate.slice(0, 10)
-                            : "",
-                          scope:
-                            item.scope ??
-                            (item.affectsWorlds ? "crossworld" : "world"),
-                          affectedWorlds: (item.affectedWorlds ?? []).map(
-                            (w: any) =>
-                              typeof w === "object" && w ? w.id : Number(w),
-                          ),
-                          tags: (item.tags ?? [])
-                            .map((t) => t.tag)
-                            .join(", "),
-                          code: item.code ?? "",
-                          related: links.map((l) => ({
-                            entity: l.entity,
-                            label: l.label,
-                          })),
-                          picture: picture
-                            ? {
-                                id: picture.id,
-                                url: mediaUrl(picture) ?? "",
-                                alt: picture.alt ?? "",
-                              }
-                            : null,
-                        }
-                      : proposalInitial
-                  }
-                />
-              ) : (
-                item && (
-                  <>
-                    <p>
-                      {entityType(item.type)?.singular} ·{" "}
-                      {visibilityLabels[item.visibility]}
-                    </p>
-                    {item.image && mediaUrl(item.image) && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        className={s.thumb}
-                        src={mediaUrl(item.image)}
-                        alt={mediaAlt(item.image)}
-                      />
-                    )}
-                    <p>{item.summary}</p>
-                    {links.length > 0 && (
-                      <>
-                        <p>Связанные записи</p>
-                        <ul className={s.relatedList}>
-                          {links.map((link) => (
-                            <li key={link.entity}>
-                              {link.name}
-                              {link.label && <small> · {link.label}</small>}
-                            </li>
-                          ))}
-                        </ul>
-                      </>
-                    )}
-                    {item.body && <RichText data={item.body} />}
-                    {world && item.slug && state(item) === "canon" && !item.proposalFor && (
-                      <a
-                        href={`/worlds/${encodeURIComponent(world.slug)}/${encodeURIComponent(item.slug)}`}
-                      >
-                        В энциклопедию
-                      </a>
-                    )}
-                  </>
-                )
-              )}
-            </section>
-          ) : (
-            <>
-              <form
-                className={s.search}
-                method="get"
-                action={path}
-                role="search"
-              >
-                {tab !== "all" && (
-                  <input type="hidden" name="tab" value={tab} />
-                )}
-                {worldId ? (
-                  <input type="hidden" name="world" value={worldId} />
-                ) : null}
-                <input
-                  type="search"
-                  name="q"
-                  defaultValue={query}
-                  maxLength={80}
-                  placeholder="Поиск по названию и описанию"
-                  aria-label="Поиск по моим материалам"
-                />
-                <button type="submit">Найти</button>
-                {(query || worldId) && (
-                  <a
-                    className={s.reset}
-                    href={keep({ q: "", world: "", page: 0 })}
-                  >
-                    Сбросить
-                  </a>
-                )}
-              </form>
-              {!list.length && (
-                <section className={s.card}>
-                  <h2>
-                    {query || worldId
-                      ? "Ничего не найдено"
-                      : tab === "all"
-                        ? "Здесь пока нет материалов"
-                        : "В этом разделе пока пусто"}
-                  </h2>
-                  <p>
-                    {query || worldId
-                      ? "Измените запрос или выберите другой мир."
-                      : worlds.length
-                        ? "Создайте запись и сохраните её как личный черновик."
-                        : "Для новых записей нужно назначение в опубликованном мире."}
-                  </p>
-                </section>
-              )}
-              {list.slice(12 * (page - 1), 12 * page).map((e) => (
-                <section className={s.card} data-state={state(e)} key={e.id}>
-                  <small>
-                    {status[state(e)]} ·{" "}
-                    {worlds.find((w) => w.id === worldOf(e))?.name ?? "Архив"}
-                  </small>
-                  {mediaUrl(e.image) && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      className={s.mini}
-                      src={mediaUrl(e.image)}
-                      alt={mediaAlt(e.image)}
-                      loading="lazy"
-                    />
-                  )}
-                  <h2>{e.name}</h2>
-                  <p>
-                    {entityType(e.type)?.singular} ·{" "}
-                    {visibilityLabels[e.visibility]} ·{" "}
-                    {new Date(e.updatedAt).toLocaleDateString("ru-RU")}
-                    {e.gameDate
-                      ? ` · игра ${new Date(e.gameDate).toLocaleDateString("ru-RU")}`
-                      : ""}
-                  </p>
-                  {e.affectsWorlds && (
-                    <p className={s.flag}>Затрагивает другие миры</p>
-                  )}
-                  {e.tags?.length ? (
-                    <p className={s.flag}>
-                      {e.tags.map((t) => t.tag).join(" · ")}
-                    </p>
-                  ) : null}
-                  {e.related?.length ? (
-                    <p className={s.flag}>
-                      Связанные записи: {e.related.length}
-                    </p>
-                  ) : null}
-                  {e.summary && <p>{e.summary.slice(0, 210)}</p>}
-                  <a href={cardHref(e.id)}>
-                    {state(e) === "revision"
-                      ? "Прочитать комментарий"
-                      : state(e) === "draft"
-                        ? "Продолжить работу"
-                        : "Открыть материал"}{" "}
-                    →
-                  </a>
-                  {(state(e) === "draft" || state(e) === "revision") && (
-                    <>
-                      <SendButton id={e.id} />
-                      <DeleteButton id={e.id} />
-                    </>
-                  )}
-                </section>
-              ))}
-              {page > 1 && (
-                <a href={keep({ page: page - 1 })}>← Назад　</a>
-              )}
-              {page * 12 < list.length && (
-                <a href={keep({ page: page + 1 })}>Далее →</a>
-              )}
-            </>
+                {rows.map((app) => {
+                  const st = stateOf(app);
+                  const worldIdOfApp = refId(app.world);
+                  const count = changeIds(app.changes).length;
+                  const comment = st === "revision" ? revisionComment(app) : "";
+                  return (
+                    <section
+                      className={s.card}
+                      data-state={st}
+                      key={app.id}
+                    >
+                      <small>
+                        {title} ·{" "}
+                        {worldName.get(worldIdOfApp) ?? "Архив"} ·{" "}
+                        {count} {pluralChanges(count)}
+                      </small>
+                      <h2>
+                        <a href={`${CABINET.create}?app=${app.id}`}>
+                          {app.title}
+                        </a>
+                      </h2>
+                      <p>
+                        {st === "draft"
+                          ? "Черновик сохраняется сам, пока вы вносите изменения. Отправьте его, когда закончите."
+                          : st === "revision"
+                            ? "Куратор вернул заявку на доработку — исправьте изменения и отправьте снова."
+                            : st === "waiting"
+                              ? "Заявка у Куратора. После возврата на доработку её снова можно править."
+                              : st === "approved"
+                                ? "Изменения одобрены и скоро попадут в канон."
+                                : "Заявка в каноне — все её изменения вступили в силу."}
+                        {app.note ? ` ${String(app.note)}` : ""}
+                      </p>
+                      {comment && (
+                        <p className={s.flag} role="status">
+                          Комментарий Куратора: {comment}
+                        </p>
+                      )}
+                      <p>
+                        Изменено {shortDate(app.updatedAt)} ·{" "}
+                        <a href={`${CABINET.create}?app=${app.id}`}>
+                          {st === "waiting" || st === "approved" || st === "canon"
+                            ? "Открыть заявку"
+                            : "Продолжить работу"}
+                        </a>
+                      </p>
+                    </section>
+                  );
+                })}
+              </section>
+            );
+          })}
+        </>
+      )}
+
+      {single.length > 0 && (
+        <>
+          <h2 className={s.filterTitle}>Одиночные заявки-записи</h2>
+          <p className={s.hint}>
+            Записи, созданные до единой формы: одна запись — одна заявка. Их
+            по-прежнему можно открыть, дописать и отправить по одной.
+          </p>
+          <Tabs
+            label="Статусы одиночных заявок"
+            items={Object.entries({ all: "Все", ...labels }).map(([k, v]) => ({
+              href: `${path}${k === "all" ? "" : `?tab=${k}`}`,
+              label: `${v} (${
+                k === "all"
+                  ? single.length
+                  : single.filter((e) => state(e) === k).length
+              })`,
+              current: tab === k,
+            }))}
+          />
+          {worlds.length > 1 && (
+            <Chips
+              label="Миры"
+              items={[
+                {
+                  href: `${path}${tab === "all" ? "" : `?tab=${tab}`}`,
+                  label: "Все миры",
+                  current: !worldId,
+                },
+                ...worlds.map((w) => ({
+                  href: `${path}?${tab === "all" ? "" : `tab=${tab}&`}world=${w.id}`,
+                  label: w.name,
+                  count: single.filter((e) => worldOf(e) === w.id).length,
+                  current: worldId === w.id,
+                })),
+              ]}
+            />
           )}
+          {!legacy.length && (
+            <section className={s.card}>
+              <h2>В этом разделе пока пусто</h2>
+            </section>
+          )}
+          {legacy
+            .filter((e) => !worldId || worldOf(e) === worldId)
+            .slice(0, 60)
+            .map((e) => (
+              <section className={s.card} data-state={state(e)} key={e.id}>
+                <small>
+                  {status[state(e)]} ·{" "}
+                  {worldName.get(worldOf(e)) ?? "Архив"}
+                </small>
+                <h2>
+                  <a href={`${path}?id=${e.id}`}>{e.name}</a>
+                </h2>
+                <p>
+                  {entityType(e.type)?.singular} ·{" "}
+                  {visibilityLabels[e.visibility]} ·{" "}
+                  {shortDate(e.updatedAt)}
+                </p>
+                {e.needsChanges && e.id && (
+                  <p className={s.flag}>Возвращена Куратором на доработку</p>
+                )}
+                {e.summary && <p>{String(e.summary).slice(0, 210)}</p>}
+              </section>
+            ))}
+        </>
+      )}
     </main>
   );
+}
+
+function pluralChanges(count: number) {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return "изменение";
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14))
+    return "изменения";
+  return "изменений";
 }

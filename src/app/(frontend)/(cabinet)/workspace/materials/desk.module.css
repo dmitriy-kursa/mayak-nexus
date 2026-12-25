@@ -1111,3 +1111,139 @@
     flex-direction: column;
   }
 }
+
+/* ===== UI-08 · v0.6.15 — единая форма заявки: отступы и шапка изменения =====
+   Форма заявки (`/workspace/create`) живёт в контейнере .main этого модуля (см. create/page.tsx),
+   а сама форма получает классы .form и .appForm (CreateForm.tsx).
+   Шапка изменения (.changeHead): название — своей строкой, под ним сообщение
+   о сохранении, ещё ниже — ряд кнопок (.saveActions). Так текст не сливается с кнопками,
+   а поля и пары полей — друг с другом. */
+.main .form.appForm {
+  display: grid;
+  gap: 14px;
+}
+.main .form.appForm > .card {
+  margin-bottom: 0;
+}
+.main .form.appForm > .card > h2 {
+  margin: 0 0 12px;
+  font-size: 24px;
+  line-height: 1.25;
+}
+.main .form.appForm .card > .hint {
+  margin: 8px 0 16px;
+}
+.main .form.appForm .card > label {
+  margin: 18px 0;
+}
+.main .form.appForm .card .pair {
+  margin: 18px 0;
+}
+.main .form.appForm .card .pair label {
+  margin: 0;
+}
+.main .form.appForm .card .textField,
+.main .form.appForm .card .links,
+.main .form.appForm .card .picture {
+  margin: 18px 0;
+}
+.main .form.appForm .card > [role="status"],
+.main .form.appForm .card > [role="alert"] {
+  margin: 12px 0 0;
+}
+
+/* Панель «новая запись / правка канона» под карточками изменений. */
+.main .form.appForm .addBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+.main .form.appForm .addBar .cta,
+.main .form.appForm .addBar .secondary {
+  width: auto;
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: 4px;
+  font: 600 14px system-ui;
+  cursor: pointer;
+}
+.main .form.appForm .addBar .cta {
+  background: var(--g);
+  color: #10151b;
+  border: 1px solid transparent;
+}
+.main .form.appForm .addBar .secondary {
+  background: transparent;
+  color: var(--g);
+  border: 1px solid #71583a;
+}
+.main .form.appForm .addBar .secondary:hover:not(:disabled) {
+  background: #221b13;
+}
+
+/* Шапка карточки изменения: название — своя строка, под ним статус и кнопки. */
+.main .form.appForm .editorBar.changeHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 6px;
+  margin: 0 0 18px;
+  padding: 4px 0 12px;
+}
+.main .form.appForm .editorBar.changeHead > small {
+  padding: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--g);
+}
+.main .form.appForm .editorBar .saveBox {
+  align-items: flex-start;
+  gap: 8px;
+  text-align: left;
+}
+.main .form.appForm .editorBar .saveFail {
+  display: block;
+  max-width: 72ch;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #ffb396;
+}
+.main .form.appForm .editorBar [role="alert"] {
+  margin: 0;
+}
+.main .form.appForm .editorBar .saveActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 8px;
+}
+.main .form.appForm .editorBar .secondary {
+  width: auto;
+  margin: 0;
+  padding: 8px 14px;
+  font-size: 13px;
+}
+.main .form.appForm .formActions {
+  gap: 12px;
+  margin: 0;
+}
+.main .form.appForm .formActions button {
+  width: auto;
+  margin: 0;
+}
+.main .form.appForm > .hint {
+  margin: 0;
+  max-width: 78ch;
+}
+@media (max-width: 760px) {
+  .main .form.appForm .editorBar .secondary,
+  .main .form.appForm .addBar .cta,
+  .main .form.appForm .addBar .secondary,
+  .main .form.appForm .formActions button {
+    width: auto;
+  }
+}
