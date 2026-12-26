@@ -9,7 +9,8 @@
     "start": "next start -p 3001",
     "payload": "payload",
     "generate:types": "payload generate:types",
-    "generate:importmap": "payload generate:importmap"
+    "generate:importmap": "payload generate:importmap",
+    "build:clean": "node -e \"require('fs').rmSync('.next',{recursive:true,force:true})\" && next build"
   },
   "dependencies": {
     "@lexical/history": "0.50.0",
