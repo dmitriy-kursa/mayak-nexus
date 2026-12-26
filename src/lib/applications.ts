@@ -41,17 +41,32 @@ export const applicationStateLabels: Record<ApplicationState, string> = {
 };
 
 /**
- * Состояние пакета заявок:
- * черновик → на рассмотрении → канон либо на доработке (и снова на рассмотрении).
+ * Состояние заявки (записи-предложения). v0.6.18: пакет — только группировка,
+ * поэтому состояние и пакета, и одиночной заявки считается по её записям.
  */
-export function applicationState(
-  a: Pick<Application, "submittedAt" | "needsChanges" | "stage">,
+export function entityState(
+  e: Pick<Application, "needsChanges" | "stage"> & { _status?: string | null },
 ): ApplicationState {
-  if (a.needsChanges === true) return "revision";
-  if (!a.submittedAt) return "draft";
-  if (a.stage === "canon") return "canon";
-  if (a.stage === "approved") return "approved";
+  if (e.needsChanges === true) return "revision";
+  if (e._status === "draft") return "draft";
+  if (e.stage === "canon") return "canon";
+  if (e.stage === "approved") return "approved";
   return "waiting";
+}
+
+/** Состояние группы заявок: у всех в пакете оно одинаковое. */
+export function packageState(
+  entities: (Pick<Application, "needsChanges" | "stage"> & {
+    _status?: string | null;
+  })[],
+): ApplicationState {
+  if (!entities.length) return "canon";
+  const states = entities.map(entityState);
+  if (states.includes("revision")) return "revision";
+  if (states.includes("waiting")) return "waiting";
+  if (states.includes("draft")) return "draft";
+  if (states.every((s) => s === "canon")) return "canon";
+  return "approved";
 }
 
 /** Запись можно включить в заявку или поправить, пока она черновик либо на доработке. */
@@ -77,11 +92,11 @@ export const changeIds = (value: unknown): number[] => [
   ),
 ];
 
-/** Запись входит в пакет заявок, который ждёт решения Куратора? */
-export async function inBundle(
+/** Пакет (группировка), в который входит запись, или null. */
+export async function bundleOf(
   payload: Payload,
   entityId: number,
-): Promise<boolean> {
+): Promise<any | null> {
   const found = await payload
     .find({
       collection: "applications",
@@ -90,17 +105,52 @@ export async function inBundle(
       depth: 0,
       limit: 1,
       pagination: false,
-      where: {
-        and: [
-          { changes: { in: [entityId] } },
-          { submittedAt: { not_equals: null } },
-          { needsChanges: { not_equals: true } },
-          { stage: { in: ["draft", "approved"] } },
-        ],
-      },
+      where: { changes: { in: [entityId] } },
     })
     .catch(() => null);
-  return Boolean(found?.docs?.length);
+  return found?.docs?.[0] ?? null;
+}
+
+/** Запись входит в пакет из нескольких заявок, который ждёт решения Куратора? */
+export async function inBundle(
+  payload: Payload,
+  entityId: number,
+): Promise<boolean> {
+  const app = await bundleOf(payload, entityId);
+  if (!app || changeIds(app.changes).length < 2) return false;
+  return Boolean(app.submittedAt) && app.needsChanges !== true;
+}
+
+/**
+ * Заявка выходит из пакета: решение по ней принято или её перенесли.
+ * Если в пакете осталась одна заявка — пакет расформировывается (запись
+ * группировки удаляется, заявка продолжает жить как одиночная).
+ */
+export async function leaveBundle(
+  payload: Payload,
+  user: any,
+  entityId: number,
+): Promise<void> {
+  const app = await bundleOf(payload, entityId);
+  if (!app) return;
+  const rest = changeIds(app.changes).filter((id) => id !== entityId);
+  if (rest.length >= 2) {
+    await payload
+      .update({
+        collection: "applications",
+        id: app.id,
+        user,
+        overrideAccess: false,
+        depth: 0,
+        context: { regroup: true },
+        data: { changes: rest },
+      })
+      .catch(() => null);
+    return;
+  }
+  await payload
+    .delete({ collection: "applications", id: app.id, user, overrideAccess: false })
+    .catch(() => null);
 }
 
 /**
@@ -180,9 +230,10 @@ export async function submitBundle(
 }
 
 /**
- * Решение по пакету заявок: одна судьба на все его заявки.
+ * Решение по пакету заявок: одна судьба на все его оставшиеся заявки.
  * Сначала проверяем, что все изменения ещё ждут решения, и только потом
- * переводим их — чтобы заявка не распалась на половину.
+ * переводим их — чтобы пакет не распался на половину. После решения пакет
+ * расформировывается: все его заявки решены и в группировке больше не нуждаются.
  */
 export async function decideApplication(
   payload: Payload,
@@ -209,7 +260,8 @@ export async function decideApplication(
   )
     return "invalid";
   const ids = changeIds(app.changes);
-  if (!ids.length) return "invalid";
+  // Решение по пакету целиком — только пока в нём больше одной заявки.
+  if (ids.length < 2) return "invalid";
 
   const rows = (
     await payload.find({
@@ -234,8 +286,11 @@ export async function decideApplication(
     )
   )
     return "invalid";
+  // Все заявки пакета должны быть в одном статусе.
+  const stages = new Set(rows.map((row) => row.stage));
+  if (stages.size > 1) return "invalid";
 
-  // GAME-01 (v0.6.6): решение по пакету — одной транзакцией: либо все записи и история
+  // GAME-01 (v0.6.6): решение по пакету — одной транзакцией: либо все записи
   // переходят вместе, либо ничего не меняется и пакет остаётся на рассмотрении.
   await withTransaction(payload, async (req) => {
     for (const row of rows)
@@ -252,15 +307,13 @@ export async function decideApplication(
         data: { stage: "canon" },
       });
 
-    await payload.update({
+    // Все заявки пакета решены — группировка больше не нужна.
+    await payload.delete({
       collection: "applications",
       id,
       user,
       overrideAccess: false,
-      depth: 0,
       req,
-      context: { decision: true, revision, reason },
-      data: { stage: revision ? "draft" : "canon" },
     });
   });
   return "ok";

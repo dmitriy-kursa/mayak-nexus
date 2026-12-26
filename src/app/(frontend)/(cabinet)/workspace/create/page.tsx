@@ -1,9 +1,9 @@
 import { notFound, redirect } from "next/navigation";
 import { atLeast } from "@/access";
 import {
-  applicationState,
   applicationStateLabels,
   changeIds,
+  packageState,
 } from "@/lib/applications";
 import { CABINET } from "@/lib/cabinet";
 import { mediaUrl } from "@/lib/media";
@@ -65,7 +65,7 @@ function entityValues(entity: any, picture: { id: number; url: string; alt: stri
 export default async function CreatePage({
   searchParams,
 }: {
-  searchParams: Promise<{ world?: string; app?: string; edit?: string }>;
+  searchParams: Promise<{ world?: string; app?: string; edit?: string; review?: string }>;
 }) {
   const q = await searchParams;
   const { payload, user } = await session();
@@ -92,15 +92,60 @@ export default async function CreatePage({
     if (refId(app.author) !== Number(user.id)) notFound();
   }
 
+  // «Редактировать» / «Предложить изменение» из карточки записи: мир берём из
+  // самой записи — экран выбора мира не показываем, сразу открываем редактор.
+  const editId =
+    !app && /^[1-9]\d{0,6}$/.test(String(q.edit ?? "")) ? Number(q.edit) : 0;
+  // Куратор мира и выше правит заявку, пришедшую ему на одобрение (?review=<id>).
+  const reviewId =
+    !app && !editId && /^[1-9]\d{0,6}$/.test(String(q.review ?? ""))
+      ? Number(q.review)
+      : 0;
+  let recordWorldId = 0;
+  let reviewEntity: any = null;
+  if (editId) {
+    const target: any = await payload
+      .findByID({
+        collection: "entities",
+        id: editId,
+        user,
+        overrideAccess: false,
+        draft: true,
+        depth: 0,
+        disableErrors: true,
+      })
+      .catch(() => null);
+    recordWorldId = target ? (refId(target.world) ?? 0) : 0;
+  }
+  if (reviewId) {
+    const target: any = await payload
+      .findByID({
+        collection: "entities",
+        id: reviewId,
+        user,
+        overrideAccess: false,
+        draft: false,
+        depth: 0,
+        disableErrors: true,
+      })
+      .catch(() => null);
+    if (
+      !target ||
+      target._status !== "published" ||
+      target.needsChanges === true ||
+      !["draft", "approved"].includes(target.stage)
+    )
+      notFound();
+    reviewEntity = target;
+    recordWorldId = refId(target.world) ?? 0;
+  }
+
   const worldId = app
     ? refId(app.world)
     : (worlds.find((w) => String(w.id) === q.world)?.id ??
+      worlds.find((w) => w.id === recordWorldId)?.id ??
       (worlds.length === 1 ? worlds[0].id : 0));
   const world = worlds.find((w) => w.id === worldId) ?? null;
-
-  // «Предложить изменение» из энциклопедии: сразу карточка правки выбранной записи.
-  const editId =
-    !app && /^[1-9]\d{0,6}$/.test(String(q.edit ?? "")) ? Number(q.edit) : 0;
 
   const head = (
     <>
@@ -223,6 +268,66 @@ export default async function CreatePage({
   );
 
   const initialChanges: ChangeStart[] = [];
+  // Правка куратором: в форме одна заявка, пришедшая на одобрение.
+  if (reviewEntity) {
+    const imageId = reviewEntity.image ? refId(reviewEntity.image) : 0;
+    const picture = imageId
+      ? (
+          await payload
+            .findByID({
+              collection: "media",
+              id: imageId,
+              user,
+              overrideAccess: false,
+              draft: false,
+              depth: 0,
+              disableErrors: true,
+            })
+            .catch(() => null)
+        )
+      : null;
+    const targetId = reviewEntity.proposalFor
+      ? (refId(reviewEntity.proposalFor) ?? 0)
+      : 0;
+    const targetName = targetId
+      ? ((
+          await payload
+            .findByID({
+              collection: "entities",
+              id: targetId,
+              overrideAccess: true,
+              draft: false,
+              depth: 0,
+              disableErrors: true,
+            })
+            .catch(() => null)
+        )?.name ?? "")
+      : "";
+    initialChanges.push({
+      entityId: Number(reviewEntity.id),
+      stamp: String(reviewEntity.updatedAt ?? ""),
+      kind: targetId ? "edit" : "new",
+      targetId,
+      targetName,
+      values: entityValues(
+        reviewEntity,
+        picture
+          ? {
+              id: Number(picture.id),
+              url: mediaUrl(picture) ?? "",
+              alt: String(picture.alt ?? ""),
+            }
+          : null,
+      ),
+      picture: picture
+        ? {
+            id: Number(picture.id),
+            url: mediaUrl(picture) ?? "",
+            alt: String(picture.alt ?? ""),
+          }
+        : null,
+    });
+  }
   for (const id of ids) {
     const doc = docById.get(id);
     if (!doc) continue;
@@ -298,22 +403,110 @@ export default async function CreatePage({
     })
   ).docs.map((w: any) => ({ id: Number(w.id), name: String(w.name ?? "") }));
 
-  const state = app ? applicationState(app) : "draft";
+  // Состояние заявки — по её записям (у пакета своего статуса нет).
+  const state = reviewEntity
+    ? "waiting"
+    : app && docs.length
+      ? packageState(docs as any[])
+      : "draft";
   const readOnly =
-    state === "waiting" || state === "approved" || state === "canon";
+    !reviewEntity &&
+    (state === "waiting" || state === "approved" || state === "canon");
   const stateLabel = app ? applicationStateLabels[state] : "Черновик";
 
   let revisionNote = "";
   if (state === "revision") {
-    const log: any[] = Array.isArray(app.reviewLog) ? app.reviewLog : [];
-    const last = [...log]
-      .reverse()
-      .find((row: any) => row?.action === "Возврат на доработку");
-    revisionNote = String(last?.note ?? "");
+    for (const doc of docs as any[]) {
+      const log: any[] = Array.isArray(doc?.reviewLog) ? doc.reviewLog : [];
+      const last = [...log]
+        .reverse()
+        .find((row: any) => row?.action === "Возврат на доработку");
+      if (last?.note) {
+        revisionNote = String(last.note);
+        break;
+      }
+    }
+  }
+
+  // Объединение черновиков в пакет (только автор и только черновики).
+  const bundleOptions: { id: number; label: string }[] = [];
+  const looseOptions: { id: number; name: string; type: string; summary: string }[] = [];
+  if (app && !reviewEntity && state === "draft") {
+    const mine = (
+      await payload.find({
+        collection: "applications",
+        user,
+        overrideAccess: false,
+        draft: false,
+        depth: 0,
+        pagination: false,
+        limit: 0,
+        where: {
+          and: [
+            { author: { equals: user.id } },
+            { world: { equals: world.id } },
+            { submittedAt: { equals: null } },
+          ],
+        },
+        select: { changes: true },
+      })
+    ).docs as any[];
+    const mineIds = mine.flatMap((row) => changeIds(row.changes));
+    const entityRows = mineIds.length
+      ? (
+          await payload.find({
+            collection: "entities",
+            user,
+            overrideAccess: false,
+            draft: true,
+            depth: 0,
+            pagination: false,
+            limit: 0,
+            where: { id: { in: mineIds } },
+            select: {
+              name: true,
+              type: true,
+              summary: true,
+              stage: true,
+              _status: true,
+              needsChanges: true,
+            },
+          })
+        ).docs
+      : [];
+    const entityById = new Map<number, any>(
+      entityRows.map((row: any) => [Number(row.id), row]),
+    );
+    const isDraft = (row: any) =>
+      !!row && row._status === "draft" && row.needsChanges !== true;
+    for (const row of mine) {
+      const rowIds = changeIds(row.changes);
+      const rows = rowIds.map((id) => entityById.get(id));
+      if (!rows.length || !rows.every(isDraft)) continue;
+      if (Number(row.id) === Number(app.id)) continue;
+      if (rowIds.length >= 2) {
+        const names = rows
+          .map((r: any) => String(r?.name ?? ""))
+          .filter(Boolean)
+          .slice(0, 3)
+          .join(", ");
+        bundleOptions.push({
+          id: Number(row.id),
+          label: `Пакет · ${rowIds.length} заявок${names ? `: ${names}` : ""}`,
+        });
+      } else if (rowIds.length === 1) {
+        looseOptions.push({
+          id: Number(row.id),
+          name: String(rows[0]?.name ?? "Заявка"),
+          type: String(rows[0]?.type ?? "event"),
+          summary: String(rows[0]?.summary ?? "").slice(0, 160),
+        });
+      }
+    }
   }
 
   const worldChips =
-    !app && worlds.length > 1 ? (
+    !app && !editId && !reviewId && worlds.length > 1 ? (
       <Chips
         label="Мир заявки"
         items={worlds.map((w) => ({
@@ -333,8 +526,6 @@ export default async function CreatePage({
         world={world.id}
         worldName={world.name}
         appId={app ? Number(app.id) : 0}
-        title={String(app?.title ?? "")}
-        note={String(app?.note ?? "")}
         changes={initialChanges}
         targets={targets}
         choices={choices}
@@ -345,6 +536,9 @@ export default async function CreatePage({
         readOnly={readOnly}
         stateLabel={stateLabel}
         revisionNote={revisionNote}
+        curatorMode={Boolean(reviewEntity)}
+        bundleOptions={bundleOptions}
+        looseOptions={looseOptions}
       />
       {!app && worlds.length > 1 && (
         <p>

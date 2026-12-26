@@ -1,7 +1,6 @@
 import type { Entity } from '@/payload-types'
 import { entityType, stageLabels, visibilityLabels } from '@/lib/entities'
 import { mediaAlt, mediaUrl } from '@/lib/media'
-import { WorldDescription } from '../WorldDescription'
 import { FavoriteButton } from './FavoriteButton'
 import styles from '../worlds.module.css'
 
@@ -9,8 +8,8 @@ import styles from '../worlds.module.css'
  * v0.6.16 — карточка записи мира для энциклопедии и вкладки «Избранное».
  *
  * Одна разметка на два вида: `cards` — плитка с обложкой, `list` — строка списка.
- * Под кратким описанием — разворачивающаяся панель «Полный текст» с телом записи
- * (закрытые фрагменты показываются по тем же правилам, что на странице записи).
+ * v0.6.17: панель «Полный текст» убрана — карточка показывает краткое описание,
+ * полный текст открывается на странице записи.
  * Внизу — звёздочка «В избранное» (любому вошедшему) и кнопка правки для Мастера и выше.
  */
 export type CardEntity = {
@@ -22,8 +21,6 @@ export type CardEntity = {
   visibility?: string | null
   code?: string | null
   summary?: string | null
-  body?: Entity['body']
-  closedFragments?: string | null
   image?: Entity['image']
   world?: unknown
   updatedAt?: string | null
@@ -42,7 +39,6 @@ export function EntityCard({
   base,
   view = 'cards',
   favorite = false,
-  fragmentSource = null,
   editHref = '',
   editLabel = '',
   signedIn = false,
@@ -54,8 +50,6 @@ export function EntityCard({
   base: string
   view?: CardView
   favorite?: boolean
-  /** Источник открытых закрытых фрагментов (как на странице записи). */
-  fragmentSource?: string | null
   /** Кнопка правки; пустая строка — кнопки нет. */
   editHref?: string
   editLabel?: string
@@ -69,13 +63,6 @@ export function EntityCard({
       : null
   const guest = !!home && Number(home.id) !== worldId
   const href = entity.slug ? `${base}/${encodeURIComponent(entity.slug)}` : null
-  const hasBody = Boolean(
-    entity.body?.root?.children?.some(
-      (node: any) =>
-        node.type !== 'paragraph' ||
-        (Array.isArray(node.children) && node.children.length > 0),
-    ),
-  )
   const showActions = signedIn || Boolean(editHref)
 
   const meta = (
@@ -87,14 +74,6 @@ export function EntityCard({
   )
   const title = <h2>{href ? <a href={href}>{entity.name}</a> : entity.name}</h2>
   const summary = entity.summary ? <p>{entity.summary}</p> : null
-  const fullText = hasBody ? (
-    <details className={styles.fullText}>
-      <summary>Полный текст</summary>
-      <div className={styles.fullTextBody}>
-        <WorldDescription data={entity.body!} source={fragmentSource} />
-      </div>
-    </details>
-  ) : null
   const badges = (
     <div className={styles.cardBadges}>
       {entity.stage && (
@@ -144,7 +123,6 @@ export function EntityCard({
           {meta}
           {title}
           {summary}
-          {fullText}
         </div>
         <div className={styles.rowSide}>
           {badges}
@@ -169,7 +147,6 @@ export function EntityCard({
         {meta}
         {title}
         {summary}
-        {fullText}
         {badges}
         {actions}
       </div>

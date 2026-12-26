@@ -53,6 +53,11 @@ export type Save = {
    * Канон и чужие записи по-прежнему защищены штампом.
    */
   ownDraft?: boolean;
+  /**
+   * v0.6.18 — правка заявки куратором мира и выше, пока она ждёт решения:
+   * запись остаётся опубликованной заявкой, стадия и автор прежние.
+   */
+  curatorEdit?: boolean;
 };
 /** Снимок серверной версии при конфликте: показываем отличия, текст пользователя не теряем. */
 export type ConflictValues = {
@@ -417,12 +422,22 @@ export async function saveEntity(
     }
   }
 
-  if (old && (old.author !== user.id || old.world !== world.id))
+  const curatorEdit =
+    input.curatorEdit === true &&
+    atLeast(user, "curator") &&
+    !!old &&
+    old.world === world.id &&
+    old._status === "published" &&
+    old.needsChanges !== true &&
+    old.stage !== "canon";
+  if (curatorEdit) {
+    // Куратор правит чужую заявку из очереди: автор и мир прежние, содержимое — его.
+  } else if (old && (old.author !== user.id || old.world !== world.id))
     return {
       error: "Этот материал принадлежит другому автору или миру.",
       reason: "denied",
     };
-  if (old && !old.needsChanges && old._status !== "draft") {
+  if (!curatorEdit && old && !old.needsChanges && old._status !== "draft") {
     // Повтор отправки, которая уже дошла до сервера: это тот же результат, а не отказ.
     if (retried && input.send) return { id: old.id, stamp: old.updatedAt };
     return {
@@ -544,6 +559,20 @@ export async function saveEntity(
             draft: true,
             data: { ...data, stage: "draft", slug, _status: "draft" },
           });
+    } else if (curatorEdit) {
+      row = await payload.update({
+        ...opts,
+        id: old.id,
+        draft: false,
+        overrideLock: false,
+        context: { curatorEdit: true },
+        data: {
+          ...data,
+          stage: old.stage,
+          needsChanges: false,
+          _status: "published",
+        },
+      });
     } else if (!input.send && !old.needsChanges) {
       row = await payload.update({
         ...opts,

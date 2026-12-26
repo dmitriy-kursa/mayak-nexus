@@ -27,8 +27,7 @@ export type CountKey =
   | "materials"
   | "received"
   | "queue"
-  | "approvals"
-  | "decisions";
+  | "approvals";
 
 export type NavSection = {
   key: NavKey;
@@ -85,7 +84,6 @@ export const NAV_SECTIONS: readonly NavSection[] = [
     count: "received",
     also: [CABINET.openings],
   },
-  { key: "decisions", href: CABINET.decisions, group: "curation", rank: 3, count: "decisions" },
   { key: "queue", href: CABINET.queue, group: "curation", rank: 3, count: "queue" },
   { key: "approvals", href: CABINET.approvals, group: "curation", rank: 3, count: "approvals" },
   { key: "summary", href: CABINET.summary, group: "curation", rank: 3, exact: true },

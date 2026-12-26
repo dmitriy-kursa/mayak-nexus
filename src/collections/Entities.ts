@@ -231,6 +231,24 @@ export const Entities: CollectionConfig = {
           );
         }
         data.needsChanges = !!old?.needsChanges;
+        // v0.6.18 — куратор мира и выше правит заявку, пришедшую ему на одобрение:
+        // содержимое меняется, стадия и автор прежние, в канон заявка не уходит.
+        if (req.context.curatorEdit === true) {
+          if (
+            !editor ||
+            old?._status !== "published" ||
+            privateCopy ||
+            old?.stage === "canon"
+          )
+            return deny();
+          data.stage = old.stage;
+          data.needsChanges = false;
+          data._status = "published";
+          data.author = old.author;
+          log("Отредактировано куратором");
+          data.reviewLog = history;
+          return data;
+        }
         if (req.context.queueStamp) {
           if (
             !editor ||

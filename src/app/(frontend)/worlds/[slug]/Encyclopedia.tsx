@@ -6,7 +6,7 @@ import { favoriteIdsFor } from '@/lib/favorites'
 import { canProposeIn, proposableWorldIds } from '@/lib/proposals'
 import { EntityCard, type CardView } from './EntityCard'
 import { SortSelect } from './SortSelect'
-import { entityCardSelect, fragmentSourcesFor, worldScope } from './shared'
+import { entityCardSelect, worldScope } from './shared'
 import styles from '../worlds.module.css'
 
 /** Сортировки энциклопедии (v0.6.16). Значение — ключ в адресе страницы. */
@@ -80,10 +80,6 @@ export async function Encyclopedia({
     sort: sortOf(sort),
     select: entityCardSelect,
   })
-
-  // Закрытые фрагменты открываются по тем же правилам, что на странице записи.
-  const sources = await fragmentSourcesFor(payload, user, result.docs as any[])
-  const sourceFor = (doc: any): string | null => sources.get(Number(doc.id)) ?? null
 
   // Звёздочки избранного и кнопки правки — только вошедшим.
   const favIds = user
@@ -183,7 +179,6 @@ export async function Encyclopedia({
               base={base}
               view={view}
               favorite={favIds.has(Number(entity.id))}
-              fragmentSource={sourceFor(entity)}
               editHref={canEdit ? `/workspace/create?edit=${entity.id}` : ''}
               editLabel={admin ? 'Редактировать' : 'Предложить изменение'}
               signedIn={Boolean(user)}

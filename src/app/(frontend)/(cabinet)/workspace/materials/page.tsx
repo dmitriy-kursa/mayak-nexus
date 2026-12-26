@@ -3,11 +3,7 @@ import { RichText } from "@payloadcms/richtext-lexical/react";
 import { atLeast } from "@/access";
 import { entityType, visibilityLabels } from "@/lib/entities";
 import { CABINET } from "@/lib/cabinet";
-import {
-  applicationState,
-  applicationStateLabels,
-  changeIds,
-} from "@/lib/applications";
+import { changeIds, packageState } from "@/lib/applications";
 import { mediaAlt, mediaUrl } from "@/lib/media";
 import { richJson } from "@/lib/richDoc";
 import { session } from "../../../session";
@@ -141,7 +137,18 @@ export default async function Materials({
   const single = docs.filter((e) => !bundled.has(Number(e.id)));
 
   // «Мои заявки»: сначала те, что требуют действия, затем остальные.
-  const stateOf = (a: any) => applicationState(a);
+  // v0.6.18: у пакета своего статуса нет — состояние считается по его заявкам.
+  const docById = new Map<number, any>(
+    docs.map((d: any) => [Number(d.id), d]),
+  );
+  const appRows = (a: any) =>
+    changeIds(a.changes)
+      .map((id) => docById.get(id))
+      .filter(Boolean) as any[];
+  const stateOf = (a: any) => {
+    const rows = appRows(a);
+    return rows.length ? packageState(rows) : "canon";
+  };
   const grouped = {
     revision: applications.filter((a) => stateOf(a) === "revision"),
     waiting: applications.filter((a) => stateOf(a) === "waiting"),
@@ -448,7 +455,9 @@ export default async function Materials({
                       </small>
                       <h2>
                         <a href={`${CABINET.create}?app=${app.id}`}>
-                          {app.title}
+                          {count >= 2
+                            ? `Пакет · ${count} ${pluralChanges(count)}`
+                            : (appRows(app)[0]?.name ?? "Заявка")}
                         </a>
                       </h2>
                       <p>
@@ -461,7 +470,6 @@ export default async function Materials({
                               : st === "approved"
                                 ? "Изменения одобрены и скоро попадут в канон."
                                 : "Заявка в каноне — все её изменения вступили в силу."}
-                        {app.note ? ` ${String(app.note)}` : ""}
                       </p>
                       {comment && (
                         <p className={s.flag} role="status">

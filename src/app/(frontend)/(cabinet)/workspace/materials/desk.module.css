@@ -1294,3 +1294,86 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* v0.6.18 — объединение черновиков в пакет: список заявок с галочками. */
+.main .form.appForm .checkList {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 8px;
+}
+.main .form.appForm .checkRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: #d7dbe1;
+  cursor: pointer;
+}
+.main .form.appForm .checkRow input {
+  width: auto;
+  margin: 0;
+}
+
+/* v0.6.19 — список черновиков для пакета: у каждого видно, что это за заявка. */
+.main .form.appForm .checkList {
+  gap: 6px;
+  margin: 10px 0 14px;
+}
+.main .form.appForm .checkRow {
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #2b333c;
+  border-radius: 4px;
+  background: #131920;
+}
+.main .form.appForm .checkRow:hover {
+  border-color: #71583a;
+  background: #1a1611;
+}
+.main .form.appForm .checkRow:has(input:checked) {
+  border-color: var(--g);
+  background: #221b13;
+}
+.main .form.appForm .checkRow input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  padding: 0;
+  accent-color: var(--g);
+}
+.main .form.appForm .checkBody {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  line-height: 1.4;
+}
+.main .form.appForm .checkName {
+  font-size: 14px;
+  color: #eef1f5;
+}
+.main .form.appForm .checkName i {
+  font-style: normal;
+  color: #8b96a3;
+  font-size: 13px;
+}
+.main .form.appForm .checkNote {
+  font-size: 13px;
+  color: #b9c2cc;
+  overflow-wrap: anywhere;
+}
+.main .form.appForm .checkMeta {
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #8b96a3;
+}
+
+/* v0.6.19 — открытая панель пакета: кнопка выглядит нажатой. */
+.main .form.appForm .actionGrid .secondary[aria-pressed="true"] {
+  border-color: var(--g);
+  background: #221b13;
+  color: #f0e2c4;
+}

@@ -708,50 +708,6 @@
 }
 
 /* Разворачивающийся полный текст записи под кратким описанием. */
-.fullText {
-  margin: 0 0 14px;
-  width: 100%;
-}
-.fullText summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border: 1px solid #6f5a34;
-  border-radius: 5px;
-  color: var(--g);
-  font-size: 13px;
-  cursor: pointer;
-  list-style: none;
-  user-select: none;
-}
-.fullText summary::-webkit-details-marker {
-  display: none;
-}
-.fullText summary::before {
-  content: "▸";
-}
-.fullText[open] summary::before {
-  content: "▾";
-}
-.fullText summary:hover {
-  background: #221b13;
-}
-.fullTextBody {
-  margin-top: 10px;
-  padding: 14px 16px;
-  border: 1px solid var(--b);
-  border-radius: 5px;
-  background: #10151b;
-}
-.fullTextBody :global(.payload-richtext) {
-  max-width: 75ch;
-  line-height: 1.7;
-}
-.fullTextBody :global(.payload-richtext) > :last-child {
-  margin-bottom: 0;
-}
-
 /* Действия карточки: звёздочка избранного и кнопка правки. */
 .cardActions {
   display: flex;
@@ -807,7 +763,6 @@
 }
 
 /* Карточка: интерактивные части поверх ссылки-обложки (::after заголовка). */
-.card .cardBody > .fullText,
 .card .cardBody > .cardBadges,
 .card .cardBody > .cardActions {
   position: relative;

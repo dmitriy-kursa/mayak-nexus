@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { atLeast } from "@/access";
-import { decideApplication, inBundle } from "@/lib/applications";
+import { decideApplication, leaveBundle } from "@/lib/applications";
 import {
   approvesDirectly,
   clearApprovals,
@@ -65,7 +65,8 @@ export async function decide(formData: FormData) {
   if (revision && (!reason || reason.length > 2000))
     redirect(withParam(back, "error", "invalid"));
 
-  // Пакет заявок: решение принимается сразу по всем его заявкам.
+  // Пакет заявок: решение принимается сразу по всем его оставшимся заявкам,
+  // после чего пакет расформировывается.
   if (Number.isSafeInteger(bundleId) && bundleId > 0) {
     let outcome: "ok" | "invalid" | "denied" = "denied";
     try {
@@ -83,8 +84,8 @@ export async function decide(formData: FormData) {
 
   if (!Number.isSafeInteger(id) || id <= 0 || !stamp)
     redirect(withParam(back, "error", "invalid"));
-  // Запись из пакета заявок поодиночке не решается.
-  if (await inBundle(payload, id)) redirect(withParam(back, "error", "bundle"));
+  // v0.6.18 — заявку можно решить и внутри пакета: она выйдет из пакета
+  // (в канон или автору на доработку), остальные останутся в пакете.
 
   const entity: any = await payload
     .findByID({
@@ -151,6 +152,10 @@ export async function decide(formData: FormData) {
       await openApprovals(payload, entity);
     }
   }
+
+  // Решение по заявке из пакета: заявка выходит из пакета; если в пакете
+  // осталась одна заявка, пакет расформировывается.
+  if (saved) await leaveBundle(payload, user, id);
 
   refresh();
 

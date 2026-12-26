@@ -145,13 +145,6 @@ export default async function CabinetLayout({
   // не показываем ложный ноль.
   const queue = worldsRes === null ? null : queueRaw;
   const approvals = worldsRes === null ? null : approvalsRaw;
-  // Центр решений: те же задачи, что в очереди и согласованиях, одним числом.
-  const decisions =
-    worldsRes === null
-      ? null
-      : queue === null || approvals === null
-        ? null
-        : queue + approvals;
 
   return (
     <div className={c.frame}>
@@ -163,7 +156,6 @@ export default async function CabinetLayout({
           received,
           queue,
           approvals,
-          decisions,
         }}
       />
       <div className={c.col}>{children}</div>

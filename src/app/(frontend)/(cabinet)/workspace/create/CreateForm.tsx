@@ -11,9 +11,10 @@ import {
 } from "../materials/actions";
 import { path as materialsPath } from "../materials/model";
 import {
+  addToBundle,
+  createBundle,
   loadTarget,
   removeChange,
-  saveApplicationMeta,
   saveDraft,
   submitApplication,
 } from "./actions";
@@ -40,8 +41,6 @@ type Props = {
   world: number;
   worldName: string;
   appId: number;
-  title: string;
-  note: string;
   changes: ChangeStart[];
   targets: Target[];
   choices: { id: number; name: string; type: string }[];
@@ -52,6 +51,12 @@ type Props = {
   readOnly: boolean;
   stateLabel: string;
   revisionNote: string;
+  /** v0.6.18 — куратор мира и выше правит заявку из очереди: одна заявка, без отправки. */
+  curatorMode: boolean;
+  /** Пакеты черновиков автора этого мира: «Добавить в пакет». */
+  bundleOptions: { id: number; label: string }[];
+  /** Одиночные черновики автора этого мира: «Создать пакет». */
+  looseOptions: { id: number; name: string; type: string; summary: string }[];
 };
 
 type Phase =
@@ -125,8 +130,6 @@ export function CreateForm({
   world,
   worldName,
   appId: initialAppId,
-  title: initialTitle,
-  note: initialNote,
   changes: initialChanges,
   targets,
   choices,
@@ -137,6 +140,9 @@ export function CreateForm({
   readOnly,
   stateLabel,
   revisionNote,
+  curatorMode,
+  bundleOptions,
+  looseOptions,
 }: Props) {
   const router = useRouter();
 
@@ -150,19 +156,18 @@ export function CreateForm({
     })),
   );
   const [appId, setAppId] = useState(initialAppId);
-  const [title, setTitle] = useState(initialTitle);
-  const [note, setNote] = useState(initialNote);
   const [status, setStatus] = useState<Phase>({ kind: "idle" });
+  const [bundlePanel, setBundlePanel] = useState<"" | "add" | "new">("");
+  const [bundlePick, setBundlePick] = useState(0);
+  const [loosePick, setLoosePick] = useState<number[]>([]);
+  const [bundleBusy, setBundleBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [sending, setSending] = useState(false);
   const [uploadingKey, setUploadingKey] = useState("");
 
   const changesRef = useRef(changes);
   const appIdRef = useRef(appId);
-  const titleRef = useRef(title);
-  const noteRef = useRef(note);
   const dirtyRef = useRef<Set<string>>(new Set());
-  const metaDirtyRef = useRef(false);
   const timerRef = useRef<number | null>(null);
   const savingRef = useRef(false);
   const againRef = useRef(false);
@@ -207,8 +212,7 @@ export function CreateForm({
       result = await saveDraft({
         appId: appIdRef.current || undefined,
         world,
-        title: titleRef.current,
-        note: noteRef.current,
+        curator: curatorMode || undefined,
         change: {
           entityId: change.entityId || undefined,
           stamp: change.stamp || undefined,
@@ -229,11 +233,10 @@ export function CreateForm({
       });
       return false;
     }
-    const created = !appIdRef.current && result.appId;
+    const created = !curatorMode && !appIdRef.current && result.appId;
     if (result.appId && result.appId !== appIdRef.current) {
       appIdRef.current = result.appId;
       setAppId(result.appId);
-      metaDirtyRef.current = false;
       if (created && typeof window !== "undefined")
         window.history.replaceState(null, "", `${SCREEN_PATH}?app=${result.appId}`);
     }
@@ -258,24 +261,6 @@ export function CreateForm({
     try {
       do {
         againRef.current = false;
-        if (appIdRef.current && metaDirtyRef.current) {
-          metaDirtyRef.current = false;
-          try {
-            const res = await saveApplicationMeta({
-              appId: appIdRef.current,
-              title: titleRef.current,
-              note: noteRef.current,
-            });
-            if (res.error) {
-              metaDirtyRef.current = true;
-              failed = true;
-              setNotice(res.error);
-            }
-          } catch {
-            metaDirtyRef.current = true;
-            failed = true;
-          }
-        }
         const keys = [...dirtyRef.current];
         dirtyRef.current.clear();
         for (const key of keys) {
@@ -381,7 +366,7 @@ export function CreateForm({
     const change = changesRef.current.find((c) => c.key === key);
     if (!change) return;
     dirtyRef.current.delete(key);
-    if (readOnlyRef.current) return;
+    if (readOnlyRef.current || curatorMode) return;
     if (change.entityId && appIdRef.current) {
       const res = await removeChange({ appId: appIdRef.current, entityId: change.entityId });
       if (res.error) {
@@ -477,24 +462,6 @@ export function CreateForm({
     schedule(0);
   }
 
-  function onTitle(value: string) {
-    setTitle(value);
-    titleRef.current = value;
-    if (readOnlyRef.current) return;
-    metaDirtyRef.current = true;
-    setNotice("");
-    schedule();
-  }
-
-  function onNote(value: string) {
-    setNote(value);
-    noteRef.current = value;
-    if (readOnlyRef.current) return;
-    metaDirtyRef.current = true;
-    setNotice("");
-    schedule();
-  }
-
   async function saveNow() {
     if (readOnlyRef.current) return;
     setNotice("");
@@ -542,10 +509,60 @@ export function CreateForm({
     }
   }
 
+  async function putInBundle() {
+    if (bundleBusy || !bundlePick) return;
+    setBundleBusy(true);
+    setNotice("");
+    try {
+      clearTimer();
+      while (savingRef.current) await new Promise((r) => window.setTimeout(r, 80));
+      await flush();
+      const res = await addToBundle({
+        appId: appIdRef.current,
+        bundleId: bundlePick,
+      });
+      if (res.error || !res.appId) {
+        setNotice(res.error ?? "Не удалось добавить заявку в пакет.");
+        return;
+      }
+      router.push(`${SCREEN_PATH}?app=${res.appId}`);
+      router.refresh();
+    } catch {
+      setNotice("Нет связи с сервером — попробуйте ещё раз.");
+    } finally {
+      setBundleBusy(false);
+    }
+  }
+
+  async function makeBundle() {
+    if (bundleBusy || !loosePick.length) return;
+    setBundleBusy(true);
+    setNotice("");
+    try {
+      clearTimer();
+      while (savingRef.current) await new Promise((r) => window.setTimeout(r, 80));
+      await flush();
+      const res = await createBundle({
+        appId: appIdRef.current,
+        appIds: loosePick,
+      });
+      if (res.error) {
+        setNotice(res.error);
+        return;
+      }
+      setLoosePick([]);
+      setBundlePanel("");
+      router.refresh();
+    } catch {
+      setNotice("Нет связи с сервером — попробуйте ещё раз.");
+    } finally {
+      setBundleBusy(false);
+    }
+  }
+
   useEffect(() => {
     const onOnline = () => {
-      if (!readOnlyRef.current && (dirtyRef.current.size > 0 || metaDirtyRef.current))
-        void flush();
+      if (!readOnlyRef.current && dirtyRef.current.size > 0) void flush();
     };
     window.addEventListener("online", onOnline);
     return () => window.removeEventListener("online", onOnline);
@@ -556,7 +573,7 @@ export function CreateForm({
 
   return (
     <form
-      className={s.form}
+      className={`${s.form} ${s.appForm}`}
       onSubmit={(event) => {
         event.preventDefault();
         void saveNow();
@@ -575,33 +592,19 @@ export function CreateForm({
             Комментарий Куратора: {revisionNote}
           </p>
         )}
-        <label>
-          Название заявки
-          <input
-            name="title"
-            maxLength={200}
-            value={title}
-            disabled={readOnly}
-            onChange={(event) => onTitle(event.target.value)}
-            placeholder={`Например: Итоги игры в мире «${worldName}»`}
-          />
-        </label>
-        <label>
-          Пояснение для Куратора (необязательно)
-          <textarea
-            name="note"
-            rows={2}
-            maxLength={2000}
-            value={note}
-            disabled={readOnly}
-            onChange={(event) => onNote(event.target.value)}
-            placeholder="Что меняется в этой заявке и почему"
-          />
-        </label>
-        <p className={s.hint}>
-          В заявке может быть сколько угодно изменений: новые записи и правки
-          записей канона. Куратор рассматривает заявку целиком.
-        </p>
+        {curatorMode && (
+          <p className={s.hint}>
+            Заявка пришла на одобрение. Правка меняет только её содержимое: автор и
+            стадия прежние, в канон заявка сама не уходит — решение принимается
+            кнопкой «Канонизировать» в очереди.
+          </p>
+        )}
+        {!curatorMode && (
+          <p className={s.hint}>
+            В заявке может быть сколько угодно изменений: новые записи и правки
+            записей канона. Куратор рассматривает заявку целиком.
+          </p>
+        )}
         {status.kind === "working" && <p role="status">Сохраняем…</p>}
         {status.kind === "saved" && (
           <p role="status">Черновик сохранён в {status.at}</p>
@@ -654,7 +657,7 @@ export function CreateForm({
                       Повторить
                     </button>
                   )}
-                  {!readOnly && (
+                  {!readOnly && !curatorMode && (
                     <button
                       type="button"
                       className={s.secondary}
@@ -982,7 +985,18 @@ export function CreateForm({
         );
       })}
 
-      {!readOnly && (
+      {!readOnly && curatorMode && (
+        <div className={s.formActions}>
+          <button type="button" className={s.cta} disabled={sending} onClick={() => void saveNow()}>
+            Сохранить правку
+          </button>
+          <p className={s.hint}>
+            Правка сохраняется сама, пока вы вводите текст. Стадия заявки и автор не
+            меняются.
+          </p>
+        </div>
+      )}
+      {!readOnly && !curatorMode && (
         <>
           <div className={s.actionGrid}>
             <div className={s.addBar}>
@@ -1001,7 +1015,137 @@ export function CreateForm({
                 {sending ? "Отправляем…" : "Отправить на рассмотрение"}
               </button>
             </div>
+            {appId > 0 && (
+              <div className={s.addBar}>
+                <button
+                  type="button"
+                  className={s.secondary}
+                  aria-pressed={bundlePanel === "add"}
+                  onClick={() =>
+                    setBundlePanel(bundlePanel === "add" ? "" : "add")
+                  }
+                >
+                  Добавить в пакет
+                </button>
+                <button
+                  type="button"
+                  className={s.secondary}
+                  aria-pressed={bundlePanel === "new"}
+                  onClick={() =>
+                    setBundlePanel(bundlePanel === "new" ? "" : "new")
+                  }
+                >
+                  Создать пакет
+                </button>
+              </div>
+            )}
           </div>
+          {appId > 0 && bundlePanel === "add" && (
+            <section className={s.card}>
+              <h2>Добавить в пакет</h2>
+              <p className={s.hint}>
+                Пакет — это группировка черновиков. Выберите пакет черновиков
+                этого мира: текущая заявка встанет в него, остальные заявки пакета
+                не меняются.
+              </p>
+              {bundleOptions.length ? (
+                <>
+                  <label>
+                    Пакет
+                    <select
+                      value={bundlePick}
+                      onChange={(event) =>
+                        setBundlePick(Number(event.target.value))
+                      }
+                    >
+                      <option value={0}>— выберите пакет —</option>
+                      {bundleOptions.map((row) => (
+                        <option key={row.id} value={row.id}>
+                          {row.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className={s.formActions}>
+                    <button
+                      type="button"
+                      className={s.cta}
+                      disabled={!bundlePick || bundleBusy}
+                      onClick={() => void putInBundle()}
+                    >
+                      {bundleBusy ? "Добавляем…" : "Добавить в пакет"}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <p className={s.hint}>
+                  Пакетов черновиков пока нет — соберите новый кнопкой «Создать
+                  пакет».
+                </p>
+              )}
+            </section>
+          )}
+          {appId > 0 && bundlePanel === "new" && (
+            <section className={s.card}>
+              <h2>Создать пакет</h2>
+              <p className={s.hint}>
+                Отметьте одиночные черновики этого мира — вместе с текущей заявкой
+                они станут одним пакетом и уйдут Куратору одним решением.
+              </p>
+              {looseOptions.length ? (
+                <>
+                  <div className={s.checkList}>
+                    {looseOptions.map((row) => {
+                      const info = entityTypes.find((t) => t.value === row.type);
+                      return (
+                        <label key={row.id} className={s.checkRow}>
+                          <input
+                            type="checkbox"
+                            checked={loosePick.includes(row.id)}
+                            onChange={(event) =>
+                              setLoosePick((prev) =>
+                                event.target.checked
+                                  ? [...prev, row.id]
+                                  : prev.filter((id) => id !== row.id),
+                              )
+                            }
+                          />
+                          <span className={s.checkBody}>
+                            <span className={s.checkName}>
+                              <span aria-hidden="true">{info?.glyph ?? "·"}</span>{" "}
+                              {row.name}
+                              <i> · {info?.singular ?? "Запись"}</i>
+                            </span>
+                            {row.summary && (
+                              <small className={s.checkNote}>{row.summary}</small>
+                            )}
+                            <small className={s.checkMeta}>
+                              Заявка-черновик · {worldName}
+                            </small>
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <div className={s.formActions}>
+                    <button
+                      type="button"
+                      className={s.cta}
+                      disabled={!loosePick.length || bundleBusy}
+                      onClick={() => void makeBundle()}
+                    >
+                      {bundleBusy ? "Собираем…" : "Создать пакет"}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <p className={s.hint}>
+                  Других одиночных черновиков этого мира нет — добавьте записи в
+                  эту заявку.
+                </p>
+              )}
+            </section>
+          )}
           <p className={s.hint}>
             Черновик сохраняется сам, пока вы вводите текст. Отправка уходит Куратору
             со всеми изменениями сразу — после неё заявку можно смотреть, но менять

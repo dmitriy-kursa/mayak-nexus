@@ -4,7 +4,7 @@ import { atLeast } from '@/access'
 import { favoriteEntityIds } from '@/lib/favorites'
 import { canProposeIn, proposableWorldIds } from '@/lib/proposals'
 import { EntityCard } from './EntityCard'
-import { entityCardSelect, fragmentSourcesFor, worldScope } from './shared'
+import { entityCardSelect, worldScope } from './shared'
 import styles from '../worlds.module.css'
 
 /**
@@ -86,7 +86,6 @@ export async function Favorites({
     )
   }
 
-  const sources = await fragmentSourcesFor(payload, user, docs)
   const admin = atLeast(user, 'admin')
   const proposable = await proposableWorldIds(payload, user)
 
@@ -107,7 +106,6 @@ export async function Favorites({
               base={base}
               view="cards"
               favorite
-              fragmentSource={sources.get(Number(entity.id)) ?? null}
               editHref={canEdit ? `/workspace/create?edit=${entity.id}` : ''}
               editLabel={admin ? 'Редактировать' : 'Предложить изменение'}
               signedIn

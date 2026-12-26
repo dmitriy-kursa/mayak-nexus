@@ -85,33 +85,40 @@ async function checkChanges(
   });
   if (busy.docs.length)
     throw new APIError(
-      `Запись уже входит в пакет «${String(busy.docs[0].title ?? "")}». Одна запись — один пакет.`,
+      "Запись уже входит в другой пакет. Одна запись — один пакет.",
       400,
     );
   return ids;
 }
 
 /**
- * Пакет заявок (v0.5.1): несколько заявок одним пакетом.
- *
- * Автор (Мастер, ведущий Куратор, Администратор) собирает свои черновики и
- * записи на доработке в один пакет и отправляет его Куратору. Куратор видит
- * одну карточку, раскрывает каждую заявку пакета и решает судьбу всего пакета
- * сразу: «Канонизировать» переводит в канон все заявки, «Вернуть на
- * доработку» — возвращает автору все заявки с одним общим комментарием.
- *
- * Состав пакета фиксируется при отправке: пока пакет на рассмотрении,
- * менять его нельзя. Одиночные записи (без пакета) по-прежнему
- * рассматриваются по одной.
+ * Пакет заявок — только группировка нескольких заявок (v0.6.18). Своего статуса,
+ * названия и журнала у пакета нет: он показывает «Пакет · N заявок» и перечень,
+ * а состояние берётся у заявок — у всех в пакете оно одинаковое. Заявка выходит
+ * из пакета при решении по ней; если в пакете осталась одна заявка, пакет
+ * расформировывается (запись удаляется). Поле `title` осталось техническим
+ * (заполняется автоматически), `stage`/`submittedAt` — для прав доступа и
+ * отправки черновиков.
  */
+const DAY_LABEL = (date = new Date()) =>
+  date.toLocaleDateString("ru-RU", {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+
+/** Техническое название записи группировки: в интерфейсе пакет показывается как «Пакет · N заявок». */
+const defaultTitle = () => `Пакет от ${DAY_LABEL()}`;
+
 export const Applications: CollectionConfig = {
   slug: "applications",
   labels: { singular: "Пакет заявок", plural: "Пакеты заявок" },
   admin: {
     useAsTitle: "title",
-    defaultColumns: ["title", "world", "author", "stage", "needsChanges"],
+    defaultColumns: ["world", "author", "stage", "needsChanges"],
     description:
-      "Пакет заявок: несколько заявок одним решением. Куратор раскрывает каждую заявку пакета и канонизирует все или возвращает пакет на доработку с одним комментарием.",
+      "Пакет заявок — группировка нескольких заявок. Своего статуса у пакета нет: у всех заявок пакета он одинаковый. Решение можно принять по пакету целиком или по отдельной заявке.",
   },
   access: {
     read: readApplications,
@@ -141,18 +148,13 @@ export const Applications: CollectionConfig = {
         if (operation === "create") {
           const world = Number(worldIdOf({ world: doc.world }));
           if (!Number.isSafeInteger(world) || world < 1)
-            throw new APIError("Выберите мир пакета.", 400);
-          const title = String(doc.title ?? "").trim();
-          if (!title || title.length > 200)
-            throw new APIError("Укажите название пакета (до 200 знаков).", 400);
-          const note = String(doc.note ?? "").trim();
-          if (note.length > 2000)
-            throw new APIError("Пояснение длиннее 2000 знаков.", 400);
+            throw new APIError("Выберите мир заявки.", 400);
           const changes = await checkChanges(req, doc.changes, u.id, world, 0);
           if (!changes.length)
-            throw new APIError("Включите в пакет хотя бы одну заявку.", 400);
-          doc.title = title;
-          doc.note = note || null;
+            throw new APIError("Включите в заявку хотя бы одну запись.", 400);
+          // Названия у пакета больше нет: поле title техническое, заполняется само.
+          doc.title = defaultTitle();
+          doc.note = null;
           doc.world = world;
           doc.changes = changes;
           doc.author = u.id;
@@ -160,6 +162,21 @@ export const Applications: CollectionConfig = {
           doc.needsChanges = false;
           doc.submittedAt = null;
           doc.reviewLog = [];
+          return doc;
+        }
+
+        if (req.context.regroup === true) {
+          // Пересборка группировки (объединить, добавить, вывести заявку):
+          // меняется только состав, статусы и остальные поля не трогаем.
+          doc.title = old?.title;
+          doc.note = old?.note ?? null;
+          doc.world = old?.world;
+          doc.author = old?.author;
+          doc.stage = old?.stage ?? "draft";
+          doc.needsChanges = old?.needsChanges ?? false;
+          doc.submittedAt = old?.submittedAt ?? null;
+          doc.reviewLog = old?.reviewLog ?? [];
+          doc.changes = idsOf(doc.changes);
           return doc;
         }
 
@@ -213,9 +230,7 @@ export const Applications: CollectionConfig = {
             "Отправленный пакет рассматривает Куратор — менять его нельзя.",
             400,
           );
-        const title = String(doc.title ?? old?.title ?? "").trim();
-        if (!title || title.length > 200)
-          throw new APIError("Укажите название пакета (до 200 знаков).", 400);
+        const title = String(old?.title ?? defaultTitle()).slice(0, 200);
         const authorId = refId(old?.author) ?? Number(u.id);
         const changes =
           doc.changes === undefined
