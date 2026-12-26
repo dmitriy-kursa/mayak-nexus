@@ -22,6 +22,7 @@ export const Grants: CollectionConfig = {
   slug: "grants",
   labels: { singular: "Выдача открытия", plural: "Выдачи открытий" },
   admin: {
+    group: "Люди и доступ",
     defaultColumns: ["opening", "user", "revoked", "createdAt"],
     description:
       "Кому и когда выдано Открытие. Отзыв не удаляет историю: выдача остаётся с отметкой «Отозвано».",

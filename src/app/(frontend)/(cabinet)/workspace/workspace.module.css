@@ -377,3 +377,9 @@
   border-color: var(--g);
   box-shadow: 0 0 0 1px var(--g);
 }
+.main .counters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(156px,100%),1fr));gap:10px}
+.main .counters > *{padding:12px;background:var(--c-surface-3);border:1px solid var(--c-border);border-radius:6px;display:flex;flex-direction:column;justify-content:space-between;gap:6px}
+.main .counters b{font-variant-numeric:tabular-nums}
+.main .links{gap:8px;flex-wrap:wrap}
+.main .links a{display:inline-flex;min-height:40px;align-items:center;padding:8px 12px;border:1px solid var(--c-border-strong);border-radius:6px;font-size:14px;color:var(--c-accent-strong)}
+.main :is(.links,.counters) a:hover{border-color:var(--c-accent);background:var(--c-accent-soft)}

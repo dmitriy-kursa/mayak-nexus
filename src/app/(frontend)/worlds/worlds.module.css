@@ -940,3 +940,22 @@
 .entityFav {
   margin: 14px 0 0;
 }
+.main .worldHero,.main .entityHero,.main .panel{border-radius:10px}
+.main :is(.worldHero,.entityHero)>div{min-width:0}
+.main :is(.worldHero,.entityHero)>div:only-child{grid-column:1/-1}
+.main :is(.worldHero,.entityHero)>div>p{max-width:78ch;line-height:1.65;color:var(--c-text-body)}
+.main :is(.worldHero,.entityHero)>img{border-radius:8px;align-self:center;object-fit:contain;max-height:440px;aspect-ratio:auto}
+.main .entityHero>img{max-height:340px;object-fit:scale-down;background:var(--c-surface-3)}
+.main .sections>.panel:has(:global(.payload-richtext))>:is(h2,:global(.payload-richtext)){width:min(100%,760px);max-width:100%;margin-inline:auto;line-height:1.7}
+.main .sections>.panel:has(:global(.payload-richtext))>h2{max-width:none;width:min(100%,760px);font-size:26px}
+.main :is(.toolbar,.typeBar,.viewBar,.heroActions,.cardActions,.tabs){gap:8px;flex-wrap:wrap}
+.main .heroActions{display:flex;align-items:center;margin-top:20px}
+.main :is(.typeBar,.viewBar) a,.main :is(.favorite,.cardEdit,.heroBtn,.heroLink){display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 13px;line-height:1.3;white-space:normal;text-align:center;font-size:14px}
+.main :is(.typeBar,.viewBar) a[aria-current=true]{font-weight:600;border-color:var(--c-accent);color:var(--c-accent-strong)}
+.main .cardBody h2,.main .cardBody h3{font-size:24px;line-height:1.2;margin:8px 0}
+.main .cover[data-kind=character]{background:url('/mayak-ui/1.webp') center/cover}
+.main .cover[data-kind=location],.main .cover[data-kind=faction]{background:url('/mayak-ui/2.webp') center/cover}
+.main .cover[data-kind=artifact]{background:url('/mayak-ui/sky.webp') center/cover}
+.main .coverGlyph{color:#fff1d9;text-shadow:0 2px 8px #000}
+@media(min-width:861px){.main .entityHero{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}
+@media(max-width:860px){.main :is(.entityHero,.worldHero){grid-template-columns:minmax(0,1fr)}.main :is(.entityHero,.worldHero)>img{max-height:260px}.main .toolbar>*{min-width:0;max-width:100%}.main :is(.favorite,.cardEdit,.heroBtn,.heroLink){min-height:44px}}

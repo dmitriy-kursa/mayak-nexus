@@ -495,7 +495,7 @@ export default async function Materials({
 
       {single.length > 0 && (
         <>
-          <h2 className={s.filterTitle}>Одиночные заявки-записи</h2>
+          <h2 className={s.filterTitle}>Одиночные заявки</h2>
           <p className={s.hint}>
             Записи, созданные до единой формы: одна запись — одна заявка. Их
             по-прежнему можно открыть, дописать и отправить по одной.

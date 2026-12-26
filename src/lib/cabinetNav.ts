@@ -8,13 +8,14 @@ import { CABINET, TITLES } from "./cabinet";
  * добавляется здесь, а страница получает подпись и путь сама.
  */
 
-export type NavGroup = "mine" | "curation";
+export type NavGroup = "mine" | "curation" | "control";
 
 /**
  * Группы боковой панели в порядке показа. Подпись группы — она же подпись раздела.
  * v0.6.16: группа «Архив» убрана вместе с пунктом «Каталог миров» — каталог открывается из шапки.
  */
 export const NAV_GROUPS: ReadonlyArray<{ key: NavGroup; label: string }> = [
+  { key: "control", label: "Управление" },
   { key: "mine", label: "Моё" },
   { key: "curation", label: "Куратору" },
 ];
@@ -58,6 +59,8 @@ export function roleRank(role: string | null | undefined): number {
 /** Порядок здесь — порядок пунктов в боковой панели. */
 export const NAV_SECTIONS: readonly NavSection[] = [
   // «Создать» — кнопка в панели, а не пункт списка; раздел нужен для пути и подписи страницы.
+  { key: "manage", href: CABINET.manage, group: "control", rank: 4 },
+  { key: "admin", href: CABINET.admin, group: "control", rank: 4 },
   { key: "create", href: CABINET.create, group: "mine", rank: 2, exact: true, inNav: false },
   // v0.6.16: «Мои заявки» выше «Моих миров» — в кабинет сразу ведут заявки (CABINET.desk → materials).
   {

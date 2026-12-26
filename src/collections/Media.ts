@@ -81,6 +81,7 @@ export const Media: CollectionConfig = {
     ],
   },
   admin: {
+    group: "Архив",
     useAsTitle: "filename",
     defaultColumns: [
       "filename",

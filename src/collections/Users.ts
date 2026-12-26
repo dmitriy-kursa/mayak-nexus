@@ -7,6 +7,7 @@ export const Users: CollectionConfig = {
   labels: { singular: "Пользователь", plural: "Пользователи" },
   auth: true,
   admin: {
+    group: "Люди и доступ",
     useAsTitle: "displayName",
     defaultColumns: ["displayName", "email", "role"],
   },

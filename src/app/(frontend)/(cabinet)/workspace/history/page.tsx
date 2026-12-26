@@ -138,7 +138,7 @@ export default async function HistoryPage({
     value === "all" ? CABINET.history : `${CABINET.history}?scope=${value}`;
 
   return (
-    <main className={s.main}>
+    <main className={`${s.main} ${s.logPage}`}>
       <Crumbs />
       <PageHead
         title="История изменений"

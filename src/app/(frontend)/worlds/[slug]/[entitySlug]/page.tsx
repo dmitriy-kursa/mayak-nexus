@@ -239,25 +239,11 @@ export default async function EntityPage({
             </div>
           ) : null}
           {author && <p className={styles.byline}>Автор записи: {author}</p>}
-          {user && (
-            <p className={styles.entityFav}>
-              <FavoriteButton entityId={entity.id} initial={favorite} />
-            </p>
-          )}
-          {staff && (
-            <p>
-              <a href={"/admin/collections/entities/" + entity.id}>
-                Редактировать запись ↗
-              </a>
-            </p>
-          )}
-          {canPropose && !entity.proposalFor && (
-            <p>
-              <a href={`/workspace/create?edit=${entity.id}`}>
-                Предложить изменение
-              </a>
-            </p>
-          )}
+          {(user || staff || canPropose) && <div className={styles.heroActions}>
+            {user && <FavoriteButton entityId={entity.id} initial={favorite} />}
+            {staff && <a className={styles.cardEdit} href={"/admin/collections/entities/" + entity.id}>Редактировать запись ↗</a>}
+            {canPropose && !entity.proposalFor && <a className={styles.cardEdit} href={`/workspace/create?edit=${entity.id}`}>Предложить изменение</a>}
+          </div>}
         </div>
         {image && <img src={image} alt={mediaAlt(entity.image)} />}
       </section>

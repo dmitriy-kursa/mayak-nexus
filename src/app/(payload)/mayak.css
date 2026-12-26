@@ -1,0 +1,83 @@
+/* Leave Payload's warnings, destructive controls and light theme intact. */
+html[data-theme="dark"] {
+  --theme-bg: #0c0f11;
+  --theme-text: #e6edf3;
+  --theme-elevation-0: #0c0f11;
+  --theme-elevation-50: #11171e;
+  --theme-elevation-100: #151a20;
+  --theme-elevation-150: #1b222b;
+  --theme-elevation-200: #343a41;
+  --theme-elevation-250: #454c56;
+}
+html[data-theme="dark"] .nav {
+  background: #11171e;
+  border-inline-end: 1px solid #343a41;
+}
+html[data-theme="dark"] .nav-group__label,
+html[data-theme="dark"] .mayak-links strong {
+  color: #e8b775;
+}
+html[data-theme="dark"] .nav__link--active,
+html[data-theme="dark"] .nav__link:hover {
+  background: #30291f;
+  color: #efd2a6;
+}
+html[data-theme="dark"] .card {
+  background: #151a20;
+  border: 1px solid #454c56;
+  border-radius: 8px;
+}
+html[data-theme="dark"] .card:hover {
+  border-color: #e8b775;
+}
+html[data-theme="dark"] .table tbody tr:hover {
+  background: #1b222b;
+}
+html[data-theme="dark"]
+  .field-type
+  :is(input[type="text"], input[type="email"], textarea) {
+  border-color: #596573;
+}
+html[data-theme] .dashboard h2,
+html[data-theme] .collection-list__header h1,
+.mayak-links strong {
+  font-family: Georgia, serif;
+  line-height: 1.25;
+  letter-spacing: normal;
+}
+html[data-theme] .nav__link {
+  min-height: 36px;
+  padding-block: 7px;
+  border-radius: 5px;
+}
+.mayak-links {
+  display: grid;
+  gap: 6px;
+  border-top: 1px solid var(--theme-elevation-250);
+  margin-top: 20px;
+  padding-top: 16px;
+}
+.mayak-links strong {
+  font-size: 18px;
+  margin-bottom: 6px;
+}
+.mayak-links a {
+  padding: 10px;
+  border: 1px solid var(--theme-elevation-250);
+  border-radius: 5px;
+  text-decoration: none;
+  color: inherit;
+}
+.mayak-links a:hover {
+  border-color: currentColor;
+}
+html[data-theme] :is(a, button, input, textarea, select):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+@media (pointer: coarse) {
+  html[data-theme] .nav__link,
+  .mayak-links a {
+    min-height: 44px;
+  }
+}

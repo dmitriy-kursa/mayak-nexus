@@ -1377,3 +1377,13 @@
   background: #221b13;
   color: #f0e2c4;
 }
+
+/* UI-09 · Изменения и заявки */
+.main .filterTitle{margin:24px 0 8px;font:600 25px/1.25 var(--f-display);letter-spacing:normal;text-transform:none;color:var(--c-text-strong)}
+.main .filterTitle+.hint{margin:0 0 16px;max-width:72ch;line-height:1.55}
+.main.logPage>.card,.main>.card[data-state]{padding:16px 20px;margin:0 0 10px;overflow-wrap:anywhere}
+.main.logPage>.card{border-left:3px solid var(--c-accent-border)}
+.main.logPage>.card small,.main>.card[data-state] small{letter-spacing:.025em;text-transform:none;font-size:13px;line-height:1.5}
+.main.logPage>.card :is(h2,h3),.main>.card[data-state] :is(h2,h3){margin:6px 0;font-size:23px}
+.main.logPage>.card p,.main>.card[data-state] p{margin:6px 0;line-height:1.55}
+.main.logPage>.card a:hover,.main>.card[data-state] a:hover{text-decoration:underline;text-underline-offset:4px}

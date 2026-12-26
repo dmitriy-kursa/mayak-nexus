@@ -1,5 +1,6 @@
 /** Справочник адресов и названий разделов кабинета. */
 export const CABINET = {
+  manage: "/workspace/manage",
   desk: "/workspace",
   worlds: "/workspace/worlds",
   /** Единая форма заявки: новые записи и правки канона в одной заявке. */
@@ -33,6 +34,7 @@ export const TITLES = {
   summary: "Сводка миров",
   chronicle: "Летопись миров",
   team: "Команда мира",
+  manage: "Управление архивом",
   admin: "Админ-панель",
   profile: "Профиль",
 } as const;

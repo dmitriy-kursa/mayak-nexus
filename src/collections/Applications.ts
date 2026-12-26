@@ -115,6 +115,7 @@ export const Applications: CollectionConfig = {
   slug: "applications",
   labels: { singular: "Пакет заявок", plural: "Пакеты заявок" },
   admin: {
+    group: "Рассмотрение",
     useAsTitle: "title",
     defaultColumns: ["world", "author", "stage", "needsChanges"],
     description:

@@ -61,14 +61,14 @@ export function Shell({
   );
   return (
     <div
-      className={s.root}
+      className={`${s.root} ${s.siteShell}`}
       onKeyDown={(e) => {
         if (e.key === "Escape") toggle(false);
       }}
     >
       <header className={s.top}>
         {brand}
-        <nav>{links}</nav>
+        <nav aria-label="Основное меню">{links}</nav>
         <SearchDialog />
         <div
           className={s.account}
@@ -105,7 +105,7 @@ export function Shell({
                     Профиль
                   </a>
                   {["admin", "lorekeeper"].includes(viewer.role) && (
-                    <a href="/admin">Админ-панель ↗</a>
+                    <><a href="/workspace/manage">Управление архивом</a><a href="/admin">Админ-панель ↗</a></>
                   )}
                   <button onClick={logout}>Выйти</button>
                 </>

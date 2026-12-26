@@ -36,8 +36,8 @@
 .root * {
   box-sizing: border-box;
 }
-.root a,
-.root button {
+:where(.root a),
+:where(.root button) {
   font: inherit;
   color: var(--g);
   text-decoration: none;
@@ -49,7 +49,8 @@
 .root :is(button, a):hover {
   filter: brightness(1.17);
 }
-.root :is(header, footer, nav),
+.root > :is(header, footer),
+.root > header nav,
 .row,
 .root .brand {
   display: flex;
@@ -57,13 +58,13 @@
   flex-wrap: wrap;
   gap: 12px;
 }
-.root :is(header, footer),
+.root > :is(header, footer),
 .row {
   justify-content: space-between;
   color: var(--g);
 }
-.root header,
-.root footer {
+.root > header,
+.root > footer {
   background: var(--c-header);
   border: 1px solid var(--b);
   padding: 12px 24px;
@@ -83,15 +84,15 @@
   height: 34px;
   object-fit: contain;
 }
-.root nav {
+.root > header nav {
   gap: 26px;
 }
-.root nav a,
-.root span,
-.root p {
+.root > header nav a,
+:where(.root span:not([class])),
+:where(.root) p {
   color: var(--c-text-muted);
 }
-.root small {
+:where(.root) small {
   font-family: var(--f-text);
   font-size: var(--fs-meta);
   font-weight: var(--fw-semibold);
@@ -100,20 +101,20 @@
   letter-spacing: 0.115em;
   text-transform: uppercase;
 }
-.root :is(h1, h2, h3) {
+:where(.root) :is(h1, h2, h3) {
   font-family: var(--f-display);
   font-weight: var(--fw-semibold);
   line-height: var(--lh-tight);
   margin: 12px 0 0;
   color: var(--c-text-strong);
 }
-.root h1 {
+:where(.root) h1 {
   font-size: var(--fs-h1);
 }
-.root h2 {
+:where(.root) h2 {
   font-size: var(--fs-h2);
 }
-.root h3 {
+:where(.root) h3 {
   font-size: var(--fs-h3);
 }
 .hero {
@@ -280,7 +281,7 @@
   display: grid;
   gap: 15px;
 }
-.root input {
+:where(.root) input:not(:where([type=hidden],[type=checkbox],[type=radio],[type=file])) {
   display: block;
   background: var(--c-field);
   border: 1px solid var(--c-border-strong);
@@ -304,15 +305,15 @@
   .hero p {
     max-width: 55%;
   }
-  .root nav {
+  .root > header nav {
     gap: 14px;
   }
 }
 @media (max-width: 700px) {
-  .root :is(header, footer) {
+  .root > :is(header, footer) {
     padding: 12px 5vw;
   }
-  .root nav {
+  .root > header nav {
     order: 3;
     width: 100%;
   }
@@ -373,7 +374,7 @@
     .root .hero h1 { font-size: clamp(38px, 10vw, 64px); }
   }
 /* Account pages */
-.root .top,.root footer{padding-inline:max(3vw,calc(50% - 860px));min-height:72px}
+.root .top,.root > footer{padding-inline:max(3vw,calc(50% - 860px));min-height:72px}
 .root .top nav{width:auto}.account{position:relative;display:flex;align-items:center;gap:18px}
 .account button{min-height:44px}.account b{display:block;max-width:19vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .drop{position:absolute;right:0;top:100%;z-index:20;width:min(280px,90vw);background:var(--c-surface);border:1px solid var(--b);padding:15px 22px;box-shadow:0 18px 50px #0009;border-radius:7px}
@@ -391,9 +392,9 @@
 .root :focus-visible{outline:2px solid var(--g);outline-offset:3px}.root .gold:active{background:#c89252}
 .permit{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:18px 0;border-bottom:1px solid var(--b);margin-bottom:14px}
 @media(min-width:701px){.grid:has(>article:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:840px){.root .top nav,.root footer nav,.root .desktop{display:none}.root .mobile{display:block;font-size:21px;color:var(--g)}.drop .mobile{font-size:15px}.root .top,.root footer{padding:8px 5vw;min-height:60px}.root .brand{font-size:18px;gap:6px}.brand img{width:28px;height:28px}.split{grid-template-columns:100%;min-height:0}.art{grid-row:1;height:clamp(120px,42vw,255px);background-position:center 42%}.split>section{padding:22px}.inner{width:min(92%,580px);padding-top:16px}.inner>p{margin-bottom:16px}.form input,.form textarea{font-size:16px}.account>button{width:44px}}
+@media(max-width:840px){.root .top nav,.root > footer nav,.root .desktop{display:none}.root .mobile{display:block;font-size:21px;color:var(--g)}.drop .mobile{font-size:15px}.root .top,.root > footer{padding:8px 5vw;min-height:60px}.root .brand{font-size:18px;gap:6px}.brand img{width:28px;height:28px}.split{grid-template-columns:100%;min-height:0}.art{grid-row:1;height:clamp(120px,42vw,255px);background-position:center 42%}.split>section{padding:22px}.inner{width:min(92%,580px);padding-top:16px}.inner>p{margin-bottom:16px}.form input,.form textarea{font-size:16px}.account>button{width:44px}}
 
-.root.root{--pad:max(5vw,calc(50% - 720px))}.root .top,.root footer{padding-inline:var(--pad)}
+.root.root{--pad:max(5vw,calc(50% - 720px))}.root .top,.root > footer{padding-inline:var(--pad)}
 .root .cabinet {
   width: 100%;
 }
@@ -620,3 +621,20 @@
 .chgLine a {
   color: var(--c-text-strong);
 }
+/* UI-09: только оболочка, не вложенные страницы */
+.siteShell{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+.siteShell > footer{margin-top:auto}
+.siteShell > :not(header,footer){min-width:0}
+.siteShell > header > nav a{display:inline-flex;min-height:42px;align-items:center}
+.siteShell > header .account > button{min-height:42px}
+.siteShell > header .account > button b{color:var(--c-accent-strong)}
+.siteShell :is(a,button,summary,input,select,textarea):focus-visible{outline:3px solid var(--c-accent-strong);outline-offset:3px}
+.siteShell :is(a,button,summary,input,select,textarea){scroll-margin-block:90px 16px}
+.siteShell .recEdit{min-height:38px;display:inline-flex;align-items:center;white-space:normal}
+.siteShell .recFoot{flex-wrap:wrap;gap:8px}
+.recCover[data-tone='1']{background-image:url('/mayak-ui/1.webp')}
+.recCover[data-tone='2']{background-image:url('/mayak-ui/2.webp')}
+.recCover[data-tone='3']{background-image:url('/mayak-ui/sky.webp')}
+@media(min-width:861px){.siteShell .hero{padding-block:clamp(48px,6vw,96px);min-height:clamp(490px,44vw,760px)}.siteShell .hero h1{font-size:clamp(54px,5vw,76px);margin:20px 0}}
+@media(max-width:540px){.siteShell .top{padding:8px 12px;gap:6px}.siteShell .top .brand{font-size:17px}.siteShell .account{gap:6px}.siteShell .row{gap:10px}}
+@media(prefers-reduced-motion:reduce){.siteShell *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}

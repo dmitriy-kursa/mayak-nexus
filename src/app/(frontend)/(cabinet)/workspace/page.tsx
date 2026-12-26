@@ -13,5 +13,6 @@ export const dynamic = "force-dynamic";
 export default async function WorkspaceEntry() {
   const { user } = await session();
   if (!user) redirect("/login?next=/workspace");
+  if (atLeast(user, "admin")) redirect(CABINET.manage);
   redirect(atLeast(user, "gm") ? CABINET.materials : CABINET.worlds);
 }

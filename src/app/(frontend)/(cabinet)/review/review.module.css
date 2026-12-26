@@ -206,31 +206,9 @@
   font-size: 13px;
 }
 .empty {
-  display: grid;
-  gap: 10px;
-  justify-items: start;
   padding: 26px 0;
   border-top: 1px solid var(--b);
   color: #b7bfcc;
-}
-.empty h2 {
-  margin: 0;
-  font-size: clamp(22px, 2vw, 30px);
-  line-height: 1.2;
-}
-.empty p {
-  max-width: 72ch;
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.6;
-}
-.empty .link {
-  margin-left: 0;
-}
-a.primary {
-  display: inline-flex;
-  align-items: center;
-  text-decoration: none;
 }
 .pages {
   display: flex;
@@ -581,3 +559,7 @@ a.primary {
   font-size: 13px;
   cursor: pointer;
 }
+.main .bar{flex-wrap:wrap;gap:12px;border-bottom:none;padding-bottom:0}
+.main .worlds{gap:8px;flex-wrap:wrap}
+.main .worlds a{display:inline-flex;align-items:center;min-height:40px;white-space:normal}
+.main .empty{padding:24px;border:1px dashed var(--c-border-strong);border-radius:8px;background:var(--c-surface-3);line-height:1.6;color:var(--c-text-body)}

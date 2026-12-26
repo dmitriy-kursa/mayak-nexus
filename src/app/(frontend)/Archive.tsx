@@ -172,7 +172,7 @@ export function Archive({ hero, worlds, viewer, records, changes }: Props) {
             <Carousel label="Новые записи">
               {records.map((r) => (
                 <article className={styles.rec} data-slide key={r.id}>
-                  <div className={styles.recCover}>
+                  <div className={styles.recCover} data-tone={r.id % 4}>
                     {r.image ? (
                       <img
                         alt=""

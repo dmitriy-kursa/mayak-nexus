@@ -26,6 +26,7 @@ export const Entities: CollectionConfig = {
   slug: "entities",
   labels: { singular: "Сущность", plural: "Сущности" },
   admin: {
+    group: "Архив",
     useAsTitle: "name",
     defaultColumns: ["name", "type", "world", "stage", "visibility"],
     description: "Персонажи, локации, события, артефакты, фракции",

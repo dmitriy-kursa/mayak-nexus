@@ -20,6 +20,7 @@ export const Approvals: CollectionConfig = {
   slug: "approvals",
   labels: { singular: "Согласование", plural: "Согласования" },
   admin: {
+    group: "Рассмотрение",
     defaultColumns: ["entity", "world", "decision", "decidedAt"],
     description:
       "Согласования межмировых событий: Куратор затронутого мира отвечает, принимать ли изменения к себе в канон.",

@@ -28,6 +28,7 @@ export const Openings: CollectionConfig = {
   slug: "openings",
   labels: { singular: "Открытие", plural: "Открытия" },
   admin: {
+    group: "Люди и доступ",
     useAsTitle: "name",
     defaultColumns: ["name", "world", "updatedAt"],
     description:

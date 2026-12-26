@@ -134,7 +134,7 @@ export function EntityCard({
 
   return (
     <article className={styles.card} key={entity.id}>
-      <div className={styles.cover}>
+      <div className={styles.cover} data-kind={image ? undefined : entity.type}>
         {image ? (
           <img src={image} alt={mediaAlt(entity.image)} loading="lazy" />
         ) : (
