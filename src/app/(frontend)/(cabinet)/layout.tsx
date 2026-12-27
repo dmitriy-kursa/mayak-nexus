@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { atLeast } from "@/access";
 import { session } from "../session";
 import { pendingApprovals, queueCounts } from "@/lib/cabinetCounts";
-import { changeIds } from "@/lib/applications";
+import { changeIds, pruneAppliedOnce } from "@/lib/applications";
 import { duty, includesUser } from "./workspace/team";
 import { CabinetNav } from "./_ui/CabinetNav";
 import c from "./cabinet.module.css";
@@ -18,6 +18,10 @@ export default async function CabinetLayout({
 }) {
   const { payload, user } = await session();
   if (!user) redirect("/login?next=/workspace");
+
+  // v0.6.24 — один раз за запуск сервера убираем пакеты, зависшие после прямой публикации v0.6.22
+  // (заявка отправлена, а все её изменения уже в каноне).
+  await pruneAppliedOnce(payload);
 
   const admin = atLeast(user, "admin");
   const gm = atLeast(user, "gm");

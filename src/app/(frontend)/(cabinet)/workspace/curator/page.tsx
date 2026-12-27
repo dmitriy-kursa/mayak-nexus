@@ -125,7 +125,7 @@ export default async function CuratorWorkspace({
           },
           select: { title: true, world: true, changes: true },
         })
-      ).docs
+      ).docs.filter((b) => changeIds(b.changes).length >= 2) // v0.6.24 — как на /review: пакет — только 2+ заявок
     : [];
   const bundledIds = new Set<number>(bundles.flatMap((b) => changeIds(b.changes)));
   const pending = rows.filter(

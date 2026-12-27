@@ -229,7 +229,10 @@ export async function submitBundle(
         data: { _status: "published" },
       });
     }
-    const rest = ids.filter((item) => !removed.includes(item));
+    // v0.6.24 — прямая публикация (Админ/Хранитель): всё ушло в канон сразу, заявка больше не нужна.
+    // Раньше для новых записей (не предложений) пакет оставался: submittedAt ставился, стадия «draft»,
+    // и он висел в «Заявках → В каноне», в счётчике очереди и в админке.
+    const rest = direct ? [] : ids.filter((item) => !removed.includes(item));
     if (!rest.length) {
       await payload.delete({
         collection: "applications",
@@ -376,4 +379,84 @@ export async function decideApplication(
     }
   }
   return "ok";
+}
+
+/**
+ * v0.6.24 — убрать пакеты, оставшиеся после прямой публикации (v0.6.22): заявка отправлена,
+ * не возвращена на доработку, а все её изменения уже в каноне. Ждать им нечего: они
+ * показывались как «Заявки → В каноне», считались в «Очереди заявок» и висели в админке.
+ * Возвращает число удалённых пакетов.
+ */
+export async function pruneAppliedApplications(payload: Payload): Promise<number> {
+  const apps = await payload
+    .find({
+      collection: "applications",
+      overrideAccess: true,
+      draft: false,
+      depth: 0,
+      pagination: false,
+      limit: 0,
+      where: {
+        and: [
+          { submittedAt: { not_equals: null } },
+          { needsChanges: { not_equals: true } },
+          { stage: { in: ["draft", "approved"] } },
+        ],
+      },
+      select: { changes: true },
+    })
+    .catch(() => null);
+  const list = (apps?.docs ?? []) as any[];
+  if (!list.length) return 0;
+  const ids = [...new Set(list.flatMap((row) => changeIds(row.changes)))];
+  if (!ids.length) return 0;
+  const found = await payload
+    .find({
+      collection: "entities",
+      overrideAccess: true,
+      draft: true,
+      depth: 0,
+      pagination: false,
+      limit: 0,
+      where: { id: { in: ids } },
+      select: { stage: true, _status: true, needsChanges: true },
+    })
+    .catch(() => null);
+  const byId = new Map<number, any>(
+    ((found?.docs ?? []) as any[]).map((row) => [Number(row.id), row]),
+  );
+  let removed = 0;
+  for (const app of list) {
+    const rows = changeIds(app.changes)
+      .map((id) => byId.get(id))
+      .filter(Boolean) as any[];
+    // Пакет ещё чего-то ждёт, если хотя бы одна запись не в каноне.
+    if (
+      rows.some(
+        (row) =>
+          row._status !== "published" ||
+          row.stage !== "canon" ||
+          row.needsChanges === true,
+      )
+    )
+      continue;
+    await payload
+      .delete({
+        collection: "applications",
+        id: app.id,
+        overrideAccess: true,
+        depth: 0,
+      })
+      .catch(() => null);
+    removed += 1;
+  }
+  return removed;
+}
+
+let prunedOnce: Promise<number> | null = null;
+
+/** То же, но не чаще одного раза за запуск сервера: вызывается из каркаса кабинета. */
+export function pruneAppliedOnce(payload: Payload): Promise<number> {
+  if (!prunedOnce) prunedOnce = pruneAppliedApplications(payload).catch(() => 0);
+  return prunedOnce;
 }

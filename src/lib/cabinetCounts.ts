@@ -86,8 +86,14 @@ export async function queueCounts(
 ): Promise<QueueCounts> {
   if (!worldIds.length) return { single: 0, bundles: 0 };
 
-  const bundles = await findBundles(payload, user, worldIds);
-  const bundled = bundledIds(bundles.docs as { changes?: unknown }[]);
+  // v0.6.24 — пакет — это только группировка из двух и более заявок (как на /review):
+  // одиночная «заявка» показывается там обычной карточкой записи, поэтому в счётчике
+  // она не должна считаться отдельным пакетом (иначе цифра в меню есть, а в очереди пусто).
+  const found = await findBundles(payload, user, worldIds);
+  const bundles = (found.docs as any[]).filter(
+    (row) => changeIds(row.changes).length >= 2,
+  );
+  const bundled = bundledIds(bundles as { changes?: unknown }[]);
 
   // limit: 0 при pagination: false — иначе Payload вернёт totalDocs, равный
   // длине усечённой выборки, и счётчик «1» соврёт при нескольких записях.
@@ -103,7 +109,7 @@ export async function queueCounts(
     select: { stage: true },
   });
 
-  return { single: single.totalDocs, bundles: bundles.docs.length };
+  return { single: single.totalDocs, bundles: bundles.length };
 }
 
 /** Сколько согласований ждёт ответа Куратора в указанных мирах. */

@@ -23,6 +23,14 @@ export const metadata = {
 
 const status = { ...labels, draft: "Черновик" };
 
+/** Статусы одиночных заявок: запись канона — уже не заявка, её здесь не показываем. */
+const singleLabels = {
+  draft: labels.draft,
+  waiting: labels.waiting,
+  revision: labels.revision,
+  approved: labels.approved,
+};
+
 const refId = (value: unknown): number =>
   typeof value === "object" && value
     ? Number((value as { id?: unknown }).id ?? 0)
@@ -135,7 +143,11 @@ export default async function Materials({
   const bundled = new Set<number>(
     applications.flatMap((a) => changeIds(a.changes)),
   );
-  const single = docs.filter((e) => !bundled.has(Number(e.id)));
+  // v0.6.24 — в «Одиночных заявках» только то, что ещё в работе: записи канона — не заявки
+  // (раньше сюда попадали и новые записи, опубликованные напрямую, и старые записи канона).
+  const single = docs.filter(
+    (e) => !bundled.has(Number(e.id)) && state(e) !== "canon",
+  );
 
   // «Мои заявки»: сначала те, что требуют действия, затем остальные.
   // v0.6.18: у пакета своего статуса нет — состояние считается по его заявкам.
@@ -158,7 +170,7 @@ export default async function Materials({
     canon: applications.filter((a) => stateOf(a) === "canon"),
   };
 
-  const tab = q.tab && Object.hasOwn(labels, q.tab) ? q.tab : "all";
+  const tab = q.tab && Object.hasOwn(singleLabels, q.tab) ? q.tab : "all";
   const legacy = single.filter((e) => tab === "all" || state(e) === tab);
   const worldId = worlds.find((w) => String(w.id) === q.world)?.id ?? 0;
 
@@ -433,7 +445,6 @@ export default async function Materials({
               ["waiting", "На рассмотрении"],
               ["draft", "Черновики"],
               ["approved", "Одобрено"],
-              ["canon", "В каноне"],
             ] as const
           ).map(([key, title]) => {
             const rows = grouped[key];
@@ -508,7 +519,7 @@ export default async function Materials({
           </p>
           <Tabs
             label="Статусы одиночных заявок"
-            items={Object.entries({ all: "Все", ...labels }).map(([k, v]) => ({
+            items={Object.entries({ all: "Все", ...singleLabels }).map(([k, v]) => ({
               href: `${path}${k === "all" ? "" : `?tab=${k}`}`,
               label: `${v} (${
                 k === "all"

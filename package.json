@@ -4,14 +4,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev -p 3001",
+    "dev": "node scripts/dev.mjs",
     "build": "next build",
     "start": "next start -p 3001",
     "payload": "payload",
     "generate:types": "payload generate:types",
     "generate:importmap": "payload generate:importmap",
     "build:clean": "node -e \"const fs=require('fs');for(const p of ['.next','node_modules/.cache'])fs.rmSync(p,{recursive:true,force:true})\" && next build",
-    "dev:clean": "node -e \"const fs=require('fs');for(const p of ['.next','node_modules/.cache'])fs.rmSync(p,{recursive:true,force:true})\" && next dev -p 3001"
+    "dev:clean": "node scripts/dev.mjs --force"
   },
   "dependencies": {
     "@lexical/history": "0.50.0",
