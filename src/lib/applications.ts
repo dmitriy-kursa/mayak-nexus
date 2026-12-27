@@ -1,5 +1,7 @@
 import type { Payload, PayloadRequest } from "payload";
+import { atLeast } from "@/access";
 import type { Application } from "@/payload-types";
+import { cleanupProposal, publishProposalDirect } from "./proposals";
 
 /**
  * Несколько операций локального API одной транзакцией БД: либо применяются все
@@ -200,8 +202,20 @@ export async function submitBundle(
     ready.push(entity);
   }
 
+  // v0.6.22 — Администратор и Хранитель правят канон напрямую: правка записи канона
+  // применяется сразу, без очереди и без отдельной записи-предложения.
+  const direct = atLeast(user, "admin");
+  const removed: number[] = [];
   await withTransaction(payload, async (req) => {
     for (const entity of ready) {
+      if (direct && entity.proposalFor) {
+        const outcome = await publishProposalDirect(payload, user, entity.id, req, {
+          cleanup: false,
+        });
+        if (outcome !== "ok") throw new Error("proposal-not-applied");
+        removed.push(Number(entity.id));
+        continue;
+      }
       await payload.update({
         collection: "entities",
         id: entity.id,
@@ -215,16 +229,49 @@ export async function submitBundle(
         data: { _status: "published" },
       });
     }
-    await payload.update({
-      collection: "applications",
-      id,
-      user,
-      overrideAccess: false,
-      depth: 0,
-      req,
-      context: { submitted: true },
-      data: { stage: "draft" },
-    });
+    const rest = ids.filter((item) => !removed.includes(item));
+    if (!rest.length) {
+      await payload.delete({
+        collection: "applications",
+        id,
+        overrideAccess: true,
+        depth: 0,
+        req,
+      });
+    } else {
+      if (removed.length) {
+        await payload.update({
+          collection: "applications",
+          id,
+          overrideAccess: true,
+          depth: 0,
+          req,
+          context: { regroup: true },
+          data: { changes: rest },
+        });
+      }
+      await payload.update({
+        collection: "applications",
+        id,
+        user,
+        overrideAccess: false,
+        depth: 0,
+        req,
+        context: { submitted: true },
+        data: { stage: "draft" },
+      });
+    }
+    for (const proposalId of removed) {
+      await payload
+        .delete({
+          collection: "entities",
+          id: proposalId,
+          overrideAccess: true,
+          depth: 0,
+          req,
+        })
+        .catch(() => null);
+    }
   });
   return "ok";
 }
@@ -273,7 +320,13 @@ export async function decideApplication(
       limit: 0,
       pagination: false,
       where: { id: { in: ids } },
-      select: { updatedAt: true, stage: true, _status: true, needsChanges: true },
+      select: {
+        updatedAt: true,
+        stage: true,
+        _status: true,
+        needsChanges: true,
+        proposalFor: true,
+      },
     })
   ).docs as any[];
   if (rows.length !== ids.length) return "invalid";
@@ -316,5 +369,11 @@ export async function decideApplication(
       req,
     });
   });
+  // v0.6.22 — применённые предложения к канону убираем из админ-панели, чтобы не было дубля.
+  if (!revision) {
+    for (const row of rows as any[]) {
+      if (row.proposalFor) await cleanupProposal(payload, row.id);
+    }
+  }
   return "ok";
 }

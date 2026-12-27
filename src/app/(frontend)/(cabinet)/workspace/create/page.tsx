@@ -537,6 +537,7 @@ export default async function CreatePage({
         stateLabel={stateLabel}
         revisionNote={revisionNote}
         curatorMode={Boolean(reviewEntity)}
+        direct={atLeast(user, "admin")}
         bundleOptions={bundleOptions}
         looseOptions={looseOptions}
       />

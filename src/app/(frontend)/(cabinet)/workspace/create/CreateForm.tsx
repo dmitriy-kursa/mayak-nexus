@@ -57,6 +57,8 @@ type Props = {
   bundleOptions: { id: number; label: string }[];
   /** Одиночные черновики автора этого мира: «Создать пакет». */
   looseOptions: { id: number; name: string; type: string; summary: string }[];
+  /** v0.6.22 — Администратор и Хранитель: правка канона применяется сразу, без очереди. */
+  direct: boolean;
 };
 
 type Phase =
@@ -143,14 +145,17 @@ export function CreateForm({
   curatorMode,
   bundleOptions,
   looseOptions,
+  direct,
 }: Props) {
   const router = useRouter();
 
   const [changes, setChanges] = useState<Change[]>(() =>
-    initialChanges.map((item) => ({
+    initialChanges.map((item, index) => ({
       ...item,
       values: cloneValues(item.values),
-      key: item.entityId ? `e${item.entityId}` : newKey(),
+      // Ключ входит в id полей формы: он должен совпадать на сервере и в браузере,
+      // иначе React ругается на расхождение гидратации (v0.6.22).
+      key: item.entityId ? `e${item.entityId}` : `n${index}`,
       token: item.entityId ? "" : creationToken(),
       phase: { kind: "idle" },
     })),
@@ -502,7 +507,7 @@ export function CreateForm({
         setNotice(res.error);
         return;
       }
-      router.push(`${materialsPath}?sent=1`);
+      router.push(`${materialsPath}?${direct ? "published=1" : "sent=1"}`);
       router.refresh();
     } finally {
       setSending(false);
@@ -601,8 +606,9 @@ export function CreateForm({
         )}
         {!curatorMode && (
           <p className={s.hint}>
-            В заявке может быть сколько угодно изменений: новые записи и правки
-            записей канона. Куратор рассматривает заявку целиком.
+            {direct
+              ? "Администратор и Хранитель публикуют новые записи и правки канона сразу, без очереди. Межмировые и мультивселенские записи по-прежнему проходят согласование."
+              : "В заявке может быть сколько угодно изменений: новые записи и правки записей канона. Куратор рассматривает заявку целиком."}
           </p>
         )}
         {status.kind === "working" && <p role="status">Сохраняем…</p>}
@@ -699,8 +705,10 @@ export function CreateForm({
               <>
                 {change.kind === "edit" && (
                   <p className={s.hint}>
-                    Это правка записи канона «{change.targetName}». Изменённая версия
-                    появится в энциклопедии только после одобрения Куратора.
+                    Это правка записи канона «{change.targetName}».{" "}
+                    {direct
+                      ? "Изменения сразу попадут в канон — запись обновится без очереди."
+                      : "Изменённая версия появится в энциклопедии только после одобрения Куратора."}
                   </p>
                 )}
                 <label>
@@ -1012,10 +1020,16 @@ export function CreateForm({
                 Сохранить черновик
               </button>
               <button type="button" className={s.cta} disabled={sending} onClick={() => void sendNow()}>
-                {sending ? "Отправляем…" : "Отправить на рассмотрение"}
+                {sending
+                  ? "Отправляем…"
+                  : direct
+                    ? changes.some((item) => item.kind === "edit")
+                      ? "Сохранить в каноне"
+                      : "Опубликовать в каноне"
+                    : "Отправить на рассмотрение"}
               </button>
             </div>
-            {appId > 0 && (
+            {!direct && appId > 0 && (
               <div className={s.addBar}>
                 <button
                   type="button"
@@ -1040,7 +1054,7 @@ export function CreateForm({
               </div>
             )}
           </div>
-          {appId > 0 && bundlePanel === "add" && (
+          {!direct && appId > 0 && bundlePanel === "add" && (
             <section className={s.card}>
               <h2>Добавить в пакет</h2>
               <p className={s.hint}>
@@ -1085,7 +1099,7 @@ export function CreateForm({
               )}
             </section>
           )}
-          {appId > 0 && bundlePanel === "new" && (
+          {!direct && appId > 0 && bundlePanel === "new" && (
             <section className={s.card}>
               <h2>Создать пакет</h2>
               <p className={s.hint}>

@@ -65,6 +65,7 @@ export default async function Materials({
     proposal?: string;
     tab?: string;
     sent?: string;
+    published?: string;
     world?: string;
   }>;
 }) {
@@ -400,6 +401,11 @@ export default async function Materials({
           ) : undefined
         }
       />
+      {q.published === "1" && (
+        <p className={s.banner} role="status">
+          Изменения применены к канону. Запись обновлена в энциклопедии.
+        </p>
+      )}
       {q.sent === "1" && (
         <p className={s.banner} role="status">
           Заявка отправлена Куратору — все её изменения ушли на рассмотрение

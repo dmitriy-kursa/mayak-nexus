@@ -422,3 +422,123 @@ export function canProposeIn(
   const id = Number(worldId);
   return Number.isSafeInteger(id) && allowed.has(id);
 }
+
+
+const relIds = (value: unknown): number[] => [
+  ...new Set(
+    (Array.isArray(value) ? value : [])
+      .map(refNum)
+      .filter((id): id is number => id !== null),
+  ),
+];
+
+/**
+ * v0.6.22 — убрать предложение, которое уже применено к канону: запись-предложение
+ * удаляется, а из заявок, где она была, она вычёркивается. Иначе после утверждения
+ * в админ-панели рядом с каноном оставалась вторая запись (дубль).
+ */
+export async function cleanupProposal(
+  payload: Payload,
+  proposalId: number,
+  req?: Partial<PayloadRequest>,
+): Promise<void> {
+  const id = Number(proposalId);
+  if (!Number.isSafeInteger(id) || id <= 0) return;
+  const apps = await payload
+    .find({
+      collection: "applications",
+      overrideAccess: true,
+      draft: false,
+      depth: 0,
+      pagination: false,
+      limit: 0,
+      where: { changes: { in: [id] } },
+      select: { changes: true },
+      req,
+    })
+    .catch(() => null);
+  for (const app of (apps?.docs ?? []) as any[]) {
+    const rest = relIds(app.changes).filter((item) => item !== id);
+    if (rest.length) {
+      await payload
+        .update({
+          collection: "applications",
+          id: app.id,
+          overrideAccess: true,
+          depth: 0,
+          req,
+          context: { regroup: true },
+          data: { changes: rest },
+        })
+        .catch(() => null);
+    } else {
+      await payload
+        .delete({
+          collection: "applications",
+          id: app.id,
+          overrideAccess: true,
+          req,
+        })
+        .catch(() => null);
+    }
+  }
+  await payload
+    .delete({ collection: "entities", id, overrideAccess: true, depth: 0, req })
+    .catch(() => null);
+}
+
+/**
+ * v0.6.22 — Администратор и Хранитель правят канон напрямую: предложение
+ * применяется к записи канона и удаляется из черновиков. Очередь не пополняется,
+ * дубль записи в админ-панели не остаётся.
+ */
+export async function publishProposalDirect(
+  payload: Payload,
+  user: any,
+  proposalId: number,
+  req?: Partial<PayloadRequest>,
+  options?: { cleanup?: boolean },
+): Promise<"ok" | "missing" | "denied"> {
+  if (!user || !atLeast(user, "admin")) return "denied";
+  const id = Number(proposalId);
+  if (!Number.isSafeInteger(id) || id <= 0) return "missing";
+  const proposal: any = await payload
+    .findByID({
+      collection: "entities",
+      id,
+      overrideAccess: true,
+      draft: true,
+      depth: 0,
+      disableErrors: true,
+      req,
+    })
+    .catch(() => null);
+  if (!proposal) return "missing";
+  const targetId = refNum(proposal.proposalFor);
+  if (!targetId) return "missing";
+  // Права проверяем от имени пользователя: applyProposal обновляет запись с overrideAccess: false.
+  const call = {
+    payload,
+    user,
+    transactionID: req?.transactionID,
+  } as PayloadRequest;
+  let outcome = await applyProposal(call, proposal, "");
+  if (outcome === "stale") {
+    const target: any = await payload
+      .findByID({
+        collection: "entities",
+        id: targetId,
+        overrideAccess: true,
+        draft: false,
+        depth: 0,
+        disableErrors: true,
+        req,
+      })
+      .catch(() => null);
+    if (!target) return "missing";
+    outcome = await applyProposal(call, proposal, String(target.updatedAt ?? ""));
+  }
+  if (outcome !== "ok") return outcome === "missing" ? "missing" : "denied";
+  if (options?.cleanup !== false) await cleanupProposal(payload, id, req);
+  return "ok";
+}

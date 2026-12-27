@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { atLeast } from "@/access";
 import { decideApplication, leaveBundle } from "@/lib/applications";
+import { cleanupProposal } from "@/lib/proposals";
 import {
   approvesDirectly,
   clearApprovals,
@@ -156,6 +157,11 @@ export async function decide(formData: FormData) {
   // Решение по заявке из пакета: заявка выходит из пакета; если в пакете
   // осталась одна заявка, пакет расформировывается.
   if (saved) await leaveBundle(payload, user, id);
+  // v0.6.22 — предложение к канону применено к записи: сам черновик-предложение
+  // больше не нужен, иначе в админ-панели оставалась вторая запись (дубль канона).
+  if (saved && !revision && entity.proposalFor) {
+    await cleanupProposal(payload, id);
+  }
 
   refresh();
 

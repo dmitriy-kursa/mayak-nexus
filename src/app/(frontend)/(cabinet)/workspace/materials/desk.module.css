@@ -886,7 +886,7 @@
 .richLinkBox {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: flex-end;
   gap: 8px;
   padding: 8px;
   border-top: 1px solid #2a3440;
@@ -1061,7 +1061,7 @@
 .packageBar {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: flex-end;
   gap: 12px;
   min-width: 0;
 }
@@ -1387,3 +1387,6 @@
 .main.logPage>.card :is(h2,h3),.main>.card[data-state] :is(h2,h3){margin:6px 0;font-size:23px}
 .main.logPage>.card p,.main>.card[data-state] p{margin:6px 0;line-height:1.55}
 .main.logPage>.card a:hover,.main>.card[data-state] a:hover{text-decoration:underline;text-underline-offset:4px}
+
+/* v0.6.22 — основной текст в редакторе и на странице записи выровнен по ширине. */
+.rich .richContent p, .rich .richContent .richParagraph { text-align: justify; hyphens: auto; }

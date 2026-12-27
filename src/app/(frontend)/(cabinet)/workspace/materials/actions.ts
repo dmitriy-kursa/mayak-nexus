@@ -21,6 +21,7 @@ export type {
 } from "./save";
 import type { Save, Result, UpResult } from "./save";
 import { saveEntity } from "./save";
+import { publishProposalDirect } from "@/lib/proposals";
 
 // Что можно загружать из редактора. SVG сознательно не входит: он исполняет скрипты.
 const PICTURE_TYPES = new Map([
@@ -148,6 +149,20 @@ export async function send(id: number): Promise<{ error?: string }> {
 
   if (!richPlain(doc.body).trim())
     return { error: "Добавьте основной текст перед отправкой." };
+
+  // v0.6.22 — Администратор и Хранитель публикуют правку канона сразу, без очереди.
+  if (doc.proposalFor && atLeast(user, "admin")) {
+    const outcome = await publishProposalDirect(payload, user, doc.id);
+    if (outcome !== "ok")
+      return {
+        error:
+          "Не удалось применить правку к записи канона — обновите страницу и повторите.",
+      };
+    revalidatePath(path);
+    revalidatePath("/workspace");
+    revalidatePath("/review");
+    return {};
+  }
 
   try {
     // Тот же путь, что и в форме: writerStamp подтверждает, что запись

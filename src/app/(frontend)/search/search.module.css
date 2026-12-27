@@ -70,7 +70,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 190px) auto;
   gap: 12px;
-  align-items: end;
+  align-items: flex-end;
 }
 .panel .field {
   display: grid;

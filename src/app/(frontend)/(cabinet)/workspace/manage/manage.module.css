@@ -52,7 +52,7 @@
   border-radius: 10px;
 }
 .search {
-  align-items: end;
+  align-items: flex-end;
   gap: 12px;
 }
 .search label {

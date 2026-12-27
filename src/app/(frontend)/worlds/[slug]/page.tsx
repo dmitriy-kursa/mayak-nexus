@@ -8,6 +8,7 @@ import { fragmentsSource, openedKeysFor, openedMaterials } from '@/lib/openings'
 import { canProposeChange } from '@/lib/proposals'
 import { session } from '../../session'
 import { WorldDescription } from '../WorldDescription'
+import { WorldMeta } from '../WorldMeta'
 import { Encyclopedia, encyclopediaSorts, type EncyclopediaSort } from './Encyclopedia'
 import { Chronicle } from './Chronicle'
 import { Favorites } from './Favorites'
@@ -154,8 +155,8 @@ export default async function WorldPage({
         <a href="/">Главная</a> / <a href="/worlds">Миры</a> / {world.name}
       </div>
       <section className={styles.worldHero}>
-        <div>
-          <small>{[world.genre, world.system].filter(Boolean).join(' · ')}</small>
+        <div className={cover ? styles.heroText : `${styles.heroText} ${styles.heroSolo}`}>
+          <WorldMeta genre={world.genre} system={world.system} />
           <h1>{world.name}</h1>
           <span className={styles.status}>
             {world.worldStatus === 'active' ? 'Активен' : 'В разработке'}
@@ -175,25 +176,25 @@ export default async function WorldPage({
               )}
             </div>
           )}
-          {hasOverview && (
-            <details className={styles.more}>
-              <summary>Подробнее</summary>
-              <div className={styles.moreBody}>
-                <Section
-                  title="Описание мира"
-                  data={world.description}
-                  closed={{ source: fragmentSource }}
-                />
-                {atLeast(user, 'gm') && <Section title="Мастерская" data={world.gmNotes} />}
-                {atLeast(user, 'curator') && (
-                  <Section title="Секретная информация" data={world.curatorNotes} />
-                )}
-                {atLeast(user, 'lorekeeper') && <Section title="Тайна" data={world.ownerNotes} />}
-              </div>
-            </details>
-          )}
         </div>
         {cover && <img src={cover} alt="" />}
+        {hasOverview && (
+          <details className={styles.more}>
+            <summary>Подробнее</summary>
+            <div className={styles.moreBody}>
+              <Section
+                title="Описание мира"
+                data={world.description}
+                closed={{ source: fragmentSource }}
+              />
+              {atLeast(user, 'gm') && <Section title="Мастерская" data={world.gmNotes} />}
+              {atLeast(user, 'curator') && (
+                <Section title="Секретная информация" data={world.curatorNotes} />
+              )}
+              {atLeast(user, 'lorekeeper') && <Section title="Тайна" data={world.ownerNotes} />}
+            </div>
+          </details>
+        )}
       </section>
 
       <nav className={styles.tabs} aria-label="Разделы мира">

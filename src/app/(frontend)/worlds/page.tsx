@@ -2,6 +2,7 @@ import { session } from "../session";
 import type { Where } from "payload";
 import { canProposeIn, proposableWorldIds } from "@/lib/proposals";
 import styles from "./worlds.module.css";
+import { WorldMeta } from "./WorldMeta";
 import archive from "../archive.module.css";
 
 export const metadata = { title: "Миры архива · Маяк Междумирья" };
@@ -110,9 +111,7 @@ export default async function Worlds({
               )}
             </div>
             <div className={styles.cardBody}>
-              <small>
-                {[world.genre, world.system].filter(Boolean).join(" · ")}
-              </small>
+              <WorldMeta genre={world.genre} system={world.system} />
               <h2>
                 <a href={"/worlds/" + encodeURIComponent(world.slug)}>
                   {world.name}
