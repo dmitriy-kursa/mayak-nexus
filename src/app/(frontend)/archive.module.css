@@ -192,7 +192,9 @@
 .grid article:focus-within {
   border-color: var(--g);
 }
-.grid article > div {
+.grid article > div,
+.grid article > .coverLink {
+  display: block;
   aspect-ratio: var(--ar-card);
   background-size: cover;
   background-position: center;
@@ -519,6 +521,7 @@
 
 /* v0.6.16 — «Новые записи» и «Последние изменения» на главной: карточки карусели. */
 .rec {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -638,3 +641,57 @@
 @media(min-width:861px){.siteShell .hero{padding-block:clamp(48px,6vw,96px);min-height:clamp(490px,44vw,760px)}.siteShell .hero h1{font-size:clamp(54px,5vw,76px);margin:20px 0}}
 @media(max-width:540px){.siteShell .top{padding:8px 12px;gap:6px}.siteShell .top .brand{font-size:17px}.siteShell .account{gap:6px}.siteShell .row{gap:10px}}
 @media(prefers-reduced-motion:reduce){.siteShell *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* v0.6.26 — карточки главной и каталога: вторичная строка (жанр, система,
+   мир, тип записи) спокойного цвета и мельче, название — крупнее и первым
+   по весу. Раньше жанр и тип шли золотыми прописными и перебивали название. */
+small.cardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  margin: 0;
+  color: var(--c-text-dim);
+  font-family: var(--f-text);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.cardMeta .cardMetaItem {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.cardMeta .cardMetaKey,
+.cardMeta .cardNum {
+  color: var(--c-text-dim);
+  font-size: 10px;
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+.grid h3,
+.rec h3 {
+  font-size: 24px;
+  line-height: 1.2;
+  margin-top: 10px;
+}
+
+/* v0.6.26 — картинка карточки — такая же ссылка, как название. */
+.recCoverLink {
+  display: block;
+  color: inherit;
+}
+/* Вся карточка записи кликабельна по ссылке названия (как в карточках миров). */
+.rec h3 a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.rec .recFoot {
+  position: relative;
+  z-index: 1;
+}

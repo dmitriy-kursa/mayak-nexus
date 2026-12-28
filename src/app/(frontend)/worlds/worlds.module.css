@@ -77,8 +77,10 @@
   border-color: var(--g);
 }
 .cover {
+  display: block;
   aspect-ratio: var(--ar-card);
   background: url("/mayak-ui/0.webp") center / cover;
+  color: inherit;
 }
 .cover img {
   display: block;
@@ -104,8 +106,9 @@
   padding: 20px;
 }
 .card h2 {
-  font-size: var(--fs-h3);
-  margin: 8px 0 14px;
+  font-size: 24px;
+  line-height: 1.2;
+  margin: 8px 0 12px;
 }
 .card h2 a {
   color: inherit;
@@ -350,9 +353,13 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  color: var(--g);
-  font-size: 11px;
-  letter-spacing: 0.115em;
+  /* v0.6.26: тип и код записи — вторичная строка: спокойный цвет,
+     мелкий кегль, ровное начертание. Золотыми прописными они перебивали название. */
+  color: var(--c-text-dim);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 .code {
@@ -799,6 +806,8 @@
   background: #10151b;
   color: #ffffff33;
   font-size: 26px;
+  /* v0.6.26: миниатюра в виде списка — ссылка на запись. */
+  text-decoration: none;
 }
 .rowGlyph img {
   width: 100%;

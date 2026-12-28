@@ -115,9 +115,16 @@ export function Archive({ hero, worlds, viewer, records, changes }: Props) {
             <a className={styles.outline} href="/worlds">Весь каталог ↗</a>
           </div>
           <div className={styles.grid}>
-            {visible.map((w, i) => (
+            {visible.map((w, i) => {
+              const href = "/worlds/" + encodeURIComponent(w.slug);
+              return (
               <article key={w.id}>
-                <div
+                {/* v0.6.26: обложка — отдельная ссылка, клик по картинке ведёт в мир. */}
+                <a
+                  className={styles.coverLink}
+                  href={href}
+                  tabIndex={-1}
+                  aria-hidden="true"
                   style={{ backgroundImage: `url(/mayak-ui/${i % 3}.webp)` }}
                 >
                   {w.cover && (
@@ -129,14 +136,30 @@ export function Archive({ hero, worlds, viewer, records, changes }: Props) {
                       }}
                     />
                   )}
-                </div>
+                </a>
                 <section>
-                  <small>
-                    {String(i + 1).padStart(2, "0")}　/　
-                    {w.genre || w.system || "Мир"}
+                  <small className={styles.cardMeta}>
+                    <span className={styles.cardNum}>
+                      {String(i + 1).padStart(2, "0")}
+                    </span>
+                    {w.genre && (
+                      <span className={styles.cardMetaItem}>
+                        <span className={styles.cardMetaKey}>Жанр</span>
+                        {w.genre}
+                      </span>
+                    )}
+                    {w.system && (
+                      <span className={styles.cardMetaItem}>
+                        <span className={styles.cardMetaKey}>Система</span>
+                        {w.system}
+                      </span>
+                    )}
+                    {!w.genre && !w.system && (
+                      <span className={styles.cardMetaItem}>Мир</span>
+                    )}
                   </small>
                   <h3>
-                    <a href={"/worlds/" + encodeURIComponent(w.slug)}>{w.name}</a>
+                    <a href={href}>{w.name}</a>
                   </h3>
                   <p>{w.summary}</p>
                   <div className={styles.row}>
@@ -147,7 +170,8 @@ export function Archive({ hero, worlds, viewer, records, changes }: Props) {
                   </div>
                 </section>
               </article>
-            ))}
+              );
+            })}
           </div>
           {!visible.length && (
             <p>
@@ -172,22 +196,32 @@ export function Archive({ hero, worlds, viewer, records, changes }: Props) {
             <Carousel label="Новые записи">
               {records.map((r) => (
                 <article className={styles.rec} data-slide key={r.id}>
-                  <div className={styles.recCover} data-tone={r.id % 4}>
-                    {r.image ? (
-                      <img
-                        alt=""
-                        loading="lazy"
-                        src={r.image}
-                        onError={(e) => {
-                          e.currentTarget.hidden = true;
-                        }}
-                      />
-                    ) : null}
-                  </div>
+                  {/* v0.6.26: обложка — ссылка; вся карточка тоже кликабельна (::after заголовка). */}
+                  <a
+                    className={styles.recCoverLink}
+                    href={r.href}
+                    tabIndex={-1}
+                    aria-hidden="true"
+                  >
+                    <div className={styles.recCover} data-tone={r.id % 4}>
+                      {r.image ? (
+                        <img
+                          alt=""
+                          loading="lazy"
+                          src={r.image}
+                          onError={(e) => {
+                            e.currentTarget.hidden = true;
+                          }}
+                        />
+                      ) : null}
+                    </div>
+                  </a>
                   <section>
-                    <small>
-                      {r.worldName}
-                      {r.typeLabel ? ` · ${r.typeLabel}` : ""}
+                    <small className={styles.cardMeta}>
+                      <span className={styles.cardMetaItem}>{r.worldName}</span>
+                      {r.typeLabel && (
+                        <span className={styles.cardMetaItem}>{r.typeLabel}</span>
+                      )}
                     </small>
                     <h3>
                       <a href={r.href}>{r.name}</a>

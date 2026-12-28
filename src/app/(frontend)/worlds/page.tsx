@@ -103,19 +103,20 @@ export default async function Worlds({
         {(q || status || sort !== "name") && <a href="/worlds">Сбросить</a>}
       </form>
       <div className={styles.cards}>
-        {result.docs.map((world) => (
+        {result.docs.map((world) => {
+          const href = "/worlds/" + encodeURIComponent(world.slug);
+          return (
           <article key={world.id} className={styles.card}>
-            <div className={styles.cover}>
+            {/* v0.6.26: клик по обложке открывает мир, как и клик по названию. */}
+            <a className={styles.cover} href={href} tabIndex={-1} aria-hidden="true">
               {typeof world.cover === "object" && world.cover?.url && (
                 <img src={world.cover.url} alt="" loading="lazy" />
               )}
-            </div>
+            </a>
             <div className={styles.cardBody}>
               <WorldMeta genre={world.genre} system={world.system} />
               <h2>
-                <a href={"/worlds/" + encodeURIComponent(world.slug)}>
-                  {world.name}
-                </a>
+                <a href={href}>{world.name}</a>
               </h2>
               {world.summary && <p>{world.summary}</p>}
               <span className={styles.status}>
@@ -131,7 +132,8 @@ export default async function Worlds({
               )}
             </div>
           </article>
-        ))}
+          );
+        })}
       </div>
       {!result.docs.length && (
         <p className={styles.empty}>

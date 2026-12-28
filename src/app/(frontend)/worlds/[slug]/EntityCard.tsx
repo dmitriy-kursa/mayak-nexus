@@ -74,6 +74,30 @@ export function EntityCard({
   )
   const title = <h2>{href ? <a href={href}>{entity.name}</a> : entity.name}</h2>
   const summary = entity.summary ? <p>{entity.summary}</p> : null
+  // v0.6.26 — картинка карточки кликабельна так же, как название.
+  // Ссылка дублирует заголовок, поэтому убрана из обхода табом и от экранных дикторов.
+  const coverInner = image ? (
+    <img src={image} alt={mediaAlt(entity.image)} loading="lazy" />
+  ) : (
+    <span className={styles.coverGlyph} aria-hidden="true">
+      {typeInfo?.glyph}
+    </span>
+  )
+  const cover = href ? (
+    <a
+      className={styles.cover}
+      href={href}
+      tabIndex={-1}
+      aria-hidden="true"
+      data-kind={image ? undefined : entity.type}
+    >
+      {coverInner}
+    </a>
+  ) : (
+    <div className={styles.cover} data-kind={image ? undefined : entity.type}>
+      {coverInner}
+    </div>
+  )
   const badges = (
     <div className={styles.cardBadges}>
       {entity.stage && (
@@ -112,13 +136,28 @@ export function EntityCard({
   if (view === 'list') {
     return (
       <article className={styles.row} key={entity.id}>
-        <div className={styles.rowGlyph} aria-hidden="true">
-          {image ? (
-            <img src={image} alt="" loading="lazy" />
-          ) : (
-            <span>{typeInfo?.glyph}</span>
-          )}
-        </div>
+        {href ? (
+          <a
+            className={styles.rowGlyph}
+            href={href}
+            tabIndex={-1}
+            aria-hidden="true"
+          >
+            {image ? (
+              <img src={image} alt="" loading="lazy" />
+            ) : (
+              <span>{typeInfo?.glyph}</span>
+            )}
+          </a>
+        ) : (
+          <div className={styles.rowGlyph} aria-hidden="true">
+            {image ? (
+              <img src={image} alt="" loading="lazy" />
+            ) : (
+              <span>{typeInfo?.glyph}</span>
+            )}
+          </div>
+        )}
         <div className={styles.rowMain}>
           {meta}
           {title}
@@ -134,15 +173,7 @@ export function EntityCard({
 
   return (
     <article className={styles.card} key={entity.id}>
-      <div className={styles.cover} data-kind={image ? undefined : entity.type}>
-        {image ? (
-          <img src={image} alt={mediaAlt(entity.image)} loading="lazy" />
-        ) : (
-          <span className={styles.coverGlyph} aria-hidden="true">
-            {typeInfo?.glyph}
-          </span>
-        )}
-      </div>
+      {cover}
       <div className={styles.cardBody}>
         {meta}
         {title}
