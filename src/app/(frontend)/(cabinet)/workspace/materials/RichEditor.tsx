@@ -52,11 +52,12 @@ import {
 } from "lexical";
 import { mergeRegister } from "@lexical/utils";
 import { $unwrapNode } from "@lexical/utils";
-import { $setBlocksType, $wrapNodes } from "@lexical/selection";
+import { $setBlocksType } from "@lexical/selection";
 import {
   $createCabinetLinkNode,
   $isCabinetLinkNode,
   editorNodes,
+  type CabinetLinkNode,
   type LinkFields,
 } from "./editorNodes";
 import { parseRichDoc, safeHref } from "@/lib/richDoc";
@@ -360,21 +361,52 @@ function Toolbar({
     editor.update(() => {
       const selection = $getSelection();
       if (!$isRangeSelection(selection)) return;
-      const existing =
-        $findMatchingParent(selection.anchor.getNode(), $isCabinetLinkNode) ??
-        $findMatchingParent(selection.focus.getNode(), $isCabinetLinkNode);
+      const anchorLink = $findMatchingParent(selection.anchor.getNode(), $isCabinetLinkNode);
+      const focusLink = $findMatchingParent(selection.focus.getNode(), $isCabinetLinkNode);
       const fields: LinkFields = { linkType: "custom", url, newTab: linkNewTab };
-      if (existing) {
-        existing.setFields(fields);
-        return;
-      }
       if (selection.isCollapsed()) {
+        // Курсор внутри ссылки — меняем адрес всей ссылки; иначе вставляем адрес текстом-ссылкой.
+        if (anchorLink) {
+          anchorLink.setFields(fields);
+          return;
+        }
         const link = $createCabinetLinkNode(fields);
         link.append($createTextNode(url));
         selection.insertNodes([link]);
-      } else {
-        // Выделенный текст оборачиваем в ссылку.
-        $wrapNodes(selection, () => $createCabinetLinkNode(fields));
+        return;
+      }
+      // Выделение целиком внутри одной ссылки — просто меняем её адрес.
+      if (anchorLink && focusLink && anchorLink.is(focusLink)) {
+        anchorLink.setFields(fields);
+        return;
+      }
+      // Иначе снимаем все ссылки, которых касается выделение (вложенных ссылок не бывает),
+      // и оборачиваем выделенные узлы в новую ссылку. `$wrapNodes` здесь не годится: он
+      // переносит в обёртку все дочерние узлы абзаца, а не только выделенный кусок.
+      const touched: CabinetLinkNode[] = [];
+      for (const node of selection.getNodes()) {
+        const link = $findMatchingParent(node, $isCabinetLinkNode);
+        if (link && !touched.some((item) => item.is(link))) touched.push(link);
+      }
+      for (const link of touched) {
+        if (link.isAttached()) $unwrapNode(link);
+      }
+      const nodes = selection.extract();
+      let lastLink: CabinetLinkNode | null = null;
+      for (const node of nodes) {
+        if (!node.isAttached() || !node.isInline()) {
+          lastLink = null;
+          continue;
+        }
+        const prev = node.getPreviousSibling();
+        if (lastLink !== null && prev !== null && prev.is(lastLink)) {
+          lastLink.append(node);
+          continue;
+        }
+        const linkNode = $createCabinetLinkNode(fields);
+        node.insertAfter(linkNode);
+        linkNode.append(node);
+        lastLink = linkNode;
       }
     });
     setLinkOpen(false);

@@ -1,5 +1,10 @@
 # Журнал изменений — Маяк Междумирья
 
+## v0.6.28 — ссылки в тексте: наложение ссылок
+
+- `materials/RichEditor.tsx` (`applyLink`): выделение, касающееся существующей ссылки, не создаёт вложенных ссылок и не переписывает адрес всего абзаца. `$wrapNodes` заменён на обёртку по `selection.extract()`.
+- `scripts/check-link-edit.mjs`: проверка 7 сценариев применения ссылки (headless Lexical).
+
 ## v0.6.27 — import map для таблиц и совет по чистому кэшу
 
 - `importMap.js`: добавлен `TableFeatureClient` (`@payloadcms/richtext-lexical/client#TableFeatureClient`, md5 пути `e70f5e05f09f93e00b997edb1ef0c864`).
