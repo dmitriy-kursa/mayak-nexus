@@ -3,6 +3,8 @@ export const CABINET = {
   manage: "/workspace/manage",
   desk: "/workspace",
   worlds: "/workspace/worlds",
+  /** Создание мира из кабинета (Администратор и Хранитель). */
+  worldNew: "/workspace/worlds/new",
   /** Единая форма заявки: новые записи и правки канона в одной заявке. */
   create: "/workspace/create",
   materials: "/workspace/materials",

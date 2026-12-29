@@ -281,6 +281,13 @@ export default async function Materials({
           })()
         : "";
 
+    // Заметки записи: Мастерская — команде мира, Секретная — Куратору мира и выше, Тайна — Хранителю.
+    const noteAccess = {
+      gm: Boolean(world?.job),
+      secret: atLeast(user, "admin") || world?.job === "Куратор",
+      owner: user.role === "lorekeeper",
+    };
+
     return (
       <main className={s.main}>
         <Crumbs />
@@ -314,6 +321,7 @@ export default async function Materials({
               canMultiverse={atLeast(user, "admin")}
               worlds={scopeWorlds}
               choices={choices}
+              notes={noteAccess}
               initial={{
                 id: item.id,
                 name: item.name,
@@ -340,6 +348,13 @@ export default async function Materials({
                       alt: picture.alt ?? "",
                     }
                   : null,
+                ...(noteAccess.gm ? { gmNotes: richJson(item.gmNotes) } : {}),
+                ...(noteAccess.secret
+                  ? { curatorNotes: richJson(item.curatorNotes) }
+                  : {}),
+                ...(noteAccess.owner
+                  ? { ownerNotes: richJson(item.ownerNotes) }
+                  : {}),
               }}
             />
           ) : (

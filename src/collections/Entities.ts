@@ -709,7 +709,12 @@ export const Entities: CollectionConfig = {
       name: "gmNotes",
       type: "richText",
       label: "Мастерская",
-      access: { read: gmField, update: gmField },
+      access: {
+        read: gmField,
+        // Мастерская: Мастер правит её в своём предложении, Куратор — сразу (он же применяет предложение).
+        update: async (args) =>
+          Boolean(await gmField(args)) || Boolean(await curatorField(args)),
+      },
     },
     {
       name: "curatorNotes",
@@ -718,7 +723,7 @@ export const Entities: CollectionConfig = {
       access: {
         read: curatorField,
         update: curatorField,
-        create: ({ req }) => atLeast(req.user, "admin"),
+        create: ({ req }) => atLeast(req.user, "curator"),
       },
     },
     {

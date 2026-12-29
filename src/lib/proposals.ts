@@ -33,6 +33,8 @@ export type ProposalSnapshot = {
   text: string | null;
   /** Основной текст документом Lexical (канонический JSON, "" — текста нет). `null` — у старого снимка разметка неизвестна. */
   body: string | null;
+  /** Мастерская: канонический JSON Lexical, "" — заметки нет. */
+  gmNotes: string;
   gameDate: string;
   tags: string[];
   code: string;
@@ -62,6 +64,7 @@ export function proposalSnapshot(doc: any): ProposalSnapshot {
     summary: String(doc?.summary ?? ""),
     text: richPlain(doc?.body ?? null),
     body: bodyString(doc?.body ?? null),
+    gmNotes: bodyString(doc?.gmNotes ?? null),
     gameDate: doc?.gameDate ? String(doc.gameDate).slice(0, 10) : "",
     tags: (Array.isArray(doc?.tags) ? doc.tags : [])
       .map((row: any) => String(row?.tag ?? ""))
@@ -92,6 +95,7 @@ export function storedSnapshot(value: unknown): ProposalSnapshot {
         : typeof v.text === "string"
           ? bodyString(rich(v.text))
           : null,
+    gmNotes: typeof v.gmNotes === "string" ? bodyString(v.gmNotes) : "",
     gameDate: String(v.gameDate ?? ""),
     tags: (Array.isArray(v.tags) ? v.tags : []).map(String).filter(Boolean),
     code: String(v.code ?? ""),
@@ -190,6 +194,7 @@ export function proposalChanges(
     { key: "tags", label: "Метки", same: (a, b) => a.tags.join("\n") === b.tags.join("\n"), text: (s) => s.tags.join(", ") || "—" },
     { key: "code", label: "Код записи", same: (a, b) => a.code === b.code, text: (s) => s.code || "—" },
     { key: "related", label: "Связанные записи", same: (a, b) => sameRelated(a.related, b.related), text: (s) => rowText(s.related, names) },
+    { key: "gmNotes", label: "Мастерская", same: (a, b) => a.gmNotes === b.gmNotes, text: (s) => (s.gmNotes ? richPlain(s.gmNotes) : "").trim() || "—" },
     { key: "image", label: "Изображение", same: (a, b) => (a.image ?? null) === (b.image ?? null), text: (s) => pictureText(s.image) },
   ];
 
@@ -223,6 +228,7 @@ export function proposalChanges(
 }
 
 export const proposalFieldLabels: Record<string, string> = {
+  gmNotes: "мастерская",
   name: "название",
   type: "тип",
   visibility: "доступ",
@@ -259,6 +265,8 @@ export function proposalPatch(
       entity: row.entity,
       label: row.label || null,
     }));
+  if (proposed.gmNotes !== base.gmNotes)
+    data.gmNotes = proposed.gmNotes ? parseRichDoc(proposed.gmNotes) : null;
   if ((proposed.image ?? null) !== (base.image ?? null))
     data.image = proposed.image ?? null;
   if (

@@ -1015,6 +1015,32 @@
   border: 0;
   border-top: 1px solid #394350;
 }
+/* Таблицы редактора: тот же вид, что на сайте. */
+.richTableWrap {
+  overflow-x: auto;
+  margin: 0 0 0.75em;
+}
+.richTable {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 240px;
+}
+.rich .richContent th,
+.rich .richContent td {
+  border: 1px solid #394350;
+  padding: 6px 8px;
+  vertical-align: top;
+  text-align: left;
+  min-width: 48px;
+}
+.rich .richContent th {
+  background: #1b2430;
+  font-weight: 600;
+}
+.rich .richContent td p,
+.rich .richContent th p {
+  margin: 0;
+}
 .atom {
   margin: 0 0 0.75em;
   padding: 6px 10px;

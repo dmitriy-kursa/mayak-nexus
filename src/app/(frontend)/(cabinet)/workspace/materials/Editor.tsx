@@ -39,7 +39,16 @@ type Initial = {
   related: { entity: number; label: string }[];
   code: string;
   picture: Picture | null;
+  /** Заметки: JSON Lexical. Передаются только те, что доступны пользователю по роли. */
+  gmNotes?: string;
+  curatorNotes?: string;
+  ownerNotes?: string;
 };
+
+/** Какие заметки показывать и редактировать: Мастерская — команде мира,
+ * Секретная — Куратору мира и выше, Тайна — Хранителю. */
+export type NoteAccess = { gm: boolean; secret: boolean; owner: boolean };
+type NoteKey = "gmNotes" | "curatorNotes" | "ownerNotes";
 
 /** Состояние сохранения (EDIT-01 · UX §5). */
 type Phase =
@@ -57,7 +66,7 @@ const cloneValues = (v: Values): Values => ({
   related: (v.related ?? []).map((row) => ({ ...row })),
 });
 
-const initialValues = (initial?: Initial): Values => ({
+const initialValues = (initial?: Initial, notes?: NoteAccess): Values => ({
   name: initial?.name ?? "",
   type: initial?.type ?? "event",
   visibility: initial?.visibility ?? "gm",
@@ -71,6 +80,10 @@ const initialValues = (initial?: Initial): Values => ({
   code: initial?.code ?? "",
   image: initial?.picture?.id ?? null,
   alt: initial?.picture?.alt ?? "",
+  // Поле заметки отсутствует в запросе, если заметка недоступна: сервер такое поле не тронет.
+  ...(notes?.gm ? { gmNotes: initial?.gmNotes ?? "" } : {}),
+  ...(notes?.secret ? { curatorNotes: initial?.curatorNotes ?? "" } : {}),
+  ...(notes?.owner ? { ownerNotes: initial?.ownerNotes ?? "" } : {}),
 });
 
 const clock = () => {
@@ -272,6 +285,7 @@ export function Editor({
   choices,
   initial,
   proposalFor,
+  notes,
 }: {
   world: number;
   /** Можно ли завести мультивселенское событие (Администратор и Хранитель). */
@@ -287,6 +301,8 @@ export function Editor({
   initial?: Initial;
   /** REV-01: id канонической записи, к которой создаётся предложение (только для новой записи). */
   proposalFor?: number;
+  /** Заметки записи: какие из них видны и доступны для правки. */
+  notes: NoteAccess;
 }) {
   const router = useRouter();
   const picker = useRef<HTMLInputElement>(null);
@@ -299,8 +315,11 @@ export function Editor({
   );
   const titleId = useId();
   const bodyLabelId = useId();
+  const gmLabelId = useId();
+  const secretLabelId = useId();
+  const ownerLabelId = useId();
 
-  const [values, setValues] = useState<Values>(() => initialValues(initial));
+  const [values, setValues] = useState<Values>(() => initialValues(initial, notes));
   const [preview, setPreview] = useState<Picture | null>(initial?.picture ?? null);
   const [imageTouched, setImageTouched] = useState(false);
   const [meta, setMeta] = useState({ id: initial?.id ?? 0, stamp: initial?.stamp ?? "" });
@@ -330,7 +349,7 @@ export function Editor({
   const timerRef = useRef<number | null>(null);
   const inFlightRef = useRef<Promise<Result | null> | null>(null);
   const savedRef = useRef<Snap>({
-    values: cloneValues(initialValues(initial)),
+    values: cloneValues(initialValues(initial, notes)),
     preview: initial?.picture ?? null,
   });
   const flushRef = useRef<() => Promise<Result | null>>(async () => null);
@@ -584,6 +603,17 @@ export function Editor({
     const body = canon(next);
     if (body === canon(valuesRef.current.body)) return;
     apply({ ...valuesRef.current, body });
+  }
+
+  /** Заметка: то же правило, что и у основного текста — пустой редактор это пустая строка. */
+  function changeNote(key: NoteKey, next: string) {
+    const canon = (value: string) => {
+      const json = richJson(value);
+      return richPlain(json).trim() ? json : "";
+    };
+    const value = canon(next);
+    if (value === canon(valuesRef.current[key] ?? "")) return;
+    apply({ ...valuesRef.current, [key]: value });
   }
 
   /** Ручное сохранение черновика: та же очередь, что и у автосохранения. */
@@ -1126,6 +1156,58 @@ export function Editor({
             labelledBy={bodyLabelId}
           />
         </div>
+
+        {notes.gm && (
+          <div className={s.textField}>
+            <span id={gmLabelId} className={s.legend}>
+              Мастерская
+            </span>
+            <RichEditor
+              key={`gm:${editorEpoch}`}
+              initialBody={values.gmNotes ?? ""}
+              onChange={(next) => changeNote("gmNotes", next)}
+              disabled={locked}
+              labelledBy={gmLabelId}
+            />
+            <p className={s.hint}>
+              Видна только команде мира, Администратору и Хранителю. Правка Мастера
+              уходит в предложение, Куратора — применяется сразу.
+            </p>
+          </div>
+        )}
+        {notes.secret && (
+          <div className={s.textField}>
+            <span id={secretLabelId} className={s.legend}>
+              Секретная
+            </span>
+            <RichEditor
+              key={`secret:${editorEpoch}`}
+              initialBody={values.curatorNotes ?? ""}
+              onChange={(next) => changeNote("curatorNotes", next)}
+              disabled={locked}
+              labelledBy={secretLabelId}
+            />
+            <p className={s.hint}>
+              Видна только Куратору мира, Администратору и Хранителю. Правка
+              применяется сразу, без предложения и очереди.
+            </p>
+          </div>
+        )}
+        {notes.owner && (
+          <div className={s.textField}>
+            <span id={ownerLabelId} className={s.legend}>
+              Тайна
+            </span>
+            <RichEditor
+              key={`owner:${editorEpoch}`}
+              initialBody={values.ownerNotes ?? ""}
+              onChange={(next) => changeNote("ownerNotes", next)}
+              disabled={locked}
+              labelledBy={ownerLabelId}
+            />
+            <p className={s.hint}>Видна только Хранителю. Сохраняется сразу.</p>
+          </div>
+        )}
 
         <fieldset className={s.links}>
           <legend className={s.legend}>Связанные записи</legend>

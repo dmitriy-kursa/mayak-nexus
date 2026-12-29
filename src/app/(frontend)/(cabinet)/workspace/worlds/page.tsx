@@ -108,16 +108,23 @@ export default async function Worlds({
             : "Здесь собраны миры, в которых вы ведёте игры или получили допуск."
         }
         actions={
-          canCreate ? (
-            <a
-              className={c.btn}
-              href={`${CABINET.materials}?new=${
-                jobWorlds.length === 1 ? jobWorlds[0].id : "choose"
-              }`}
-            >
-              ＋ Новая запись
-            </a>
-          ) : undefined
+          <>
+            {admin || user.role === "lorekeeper" ? (
+              <a className={c.btn} href={CABINET.worldNew}>
+                ＋ Создать мир
+              </a>
+            ) : null}
+            {canCreate ? (
+              <a
+                className={c.btnGhost}
+                href={`${CABINET.materials}?new=${
+                  jobWorlds.length === 1 ? jobWorlds[0].id : "choose"
+                }`}
+              >
+                ＋ Новая запись
+              </a>
+            ) : null}
+          </>
         }
       />
       {admin && all.length > 0 && (

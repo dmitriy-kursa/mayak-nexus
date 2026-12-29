@@ -89,6 +89,10 @@ const emptyValues = (): Values => ({
   code: "",
   image: null,
   alt: "",
+  // Заметки. Чужие поля сервер отбросит по field access коллекции.
+  gmNotes: "",
+  curatorNotes: "",
+  ownerNotes: "",
 });
 
 const cloneValues = (v: Values): Values => ({
@@ -303,6 +307,19 @@ export function CreateForm({
     const body = canonBody(next);
     if (body === canonBody(change.values.body)) return;
     setValue(key, "body", body);
+  }
+
+  /** Заметка: те же правила, что у основного текста. */
+  function changeNote(
+    key: string,
+    field: "gmNotes" | "curatorNotes" | "ownerNotes",
+    next: string,
+  ) {
+    const change = changesRef.current.find((c) => c.key === key);
+    if (!change) return;
+    const value = canonBody(next);
+    if (value === canonBody(change.values[field] ?? "")) return;
+    setValue(key, field, value);
   }
 
   function addNew() {
@@ -894,6 +911,60 @@ export function CreateForm({
                     откроете его в «Доступах».
                   </p>
                 </div>
+
+                <div className={s.textField}>
+                  <span id={`gm-${change.key}`} className={s.legend}>
+                    Мастерская
+                  </span>
+                  <RichEditor
+                    key={`gm-${change.key}`}
+                    initialBody={values.gmNotes ?? ""}
+                    onChange={(next) => changeNote(change.key, "gmNotes", next)}
+                    disabled={readOnly}
+                    labelledBy={`gm-${change.key}`}
+                  />
+                  <p className={s.hint}>
+                    Видна только команде мира, Администратору и Хранителю. Правка Мастера
+                    уходит в предложение, Куратора — применяется сразу.
+                  </p>
+                </div>
+                {isEditor && (
+                  <div className={s.textField}>
+                    <span id={`secret-${change.key}`} className={s.legend}>
+                      Секретная
+                    </span>
+                    <RichEditor
+                      key={`secret-${change.key}`}
+                      initialBody={values.curatorNotes ?? ""}
+                      onChange={(next) =>
+                        changeNote(change.key, "curatorNotes", next)
+                      }
+                      disabled={readOnly}
+                      labelledBy={`secret-${change.key}`}
+                    />
+                    <p className={s.hint}>
+                      Видна только Куратору мира, Администратору и Хранителю.
+                      Правка применяется сразу, без предложения и очереди.
+                    </p>
+                  </div>
+                )}
+                {owner && (
+                  <div className={s.textField}>
+                    <span id={`owner-${change.key}`} className={s.legend}>
+                      Тайна
+                    </span>
+                    <RichEditor
+                      key={`owner-${change.key}`}
+                      initialBody={values.ownerNotes ?? ""}
+                      onChange={(next) => changeNote(change.key, "ownerNotes", next)}
+                      disabled={readOnly}
+                      labelledBy={`owner-${change.key}`}
+                    />
+                    <p className={s.hint}>
+                      Видна только Хранителю. Сохраняется сразу.
+                    </p>
+                  </div>
+                )}
 
                 <fieldset className={s.links}>
                   <legend className={s.legend}>Связанные записи</legend>

@@ -983,3 +983,29 @@
 .worldHero > .more .moreBody { margin-top: 12px; width: 100%; }
 .moreBody .panel { width: 100%; }
 .moreBody .panel > :global(.payload-richtext) { width: 100%; max-width: none; margin-inline: 0; text-align: justify; hyphens: auto; line-height: 1.7; }
+
+/* Таблицы в текстах записей и описания мира: тот же вид, что в кабинете. */
+.panel :global(.lexical-table-container),
+.moreBody :global(.lexical-table-container) {
+  overflow-x: auto;
+  margin: 0 0 0.75em;
+}
+.panel :global(.lexical-table),
+.moreBody :global(.lexical-table) {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 240px;
+}
+.panel :global(.lexical-table) :is(th, td),
+.moreBody :global(.lexical-table) :is(th, td) {
+  border: 1px solid var(--b, #394350);
+  padding: 6px 8px;
+  vertical-align: top;
+  text-align: left;
+  min-width: 48px;
+}
+.panel :global(.lexical-table) th,
+.moreBody :global(.lexical-table) th {
+  background: rgba(255, 255, 255, 0.04);
+  font-weight: 600;
+}

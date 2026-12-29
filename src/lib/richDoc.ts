@@ -467,6 +467,76 @@ function textParagraph(
   };
 }
 
+/**
+ * Таблица Lexical: строки → ячейки → блоки текста. Объединение ячеек не поддерживается:
+ * каждая ячейка хранится как 1×1, содержимое чистится тем же правилами, что и
+ * основной текст. Пустая ячейка получает пустой абзац — иначе Lexical не сможет её открыть.
+ */
+function cleanTable(raw: Record<string, unknown>, ctx: Ctx, depth: number): RichNode | null {
+  if (depth > MAX_DEPTH) return null;
+  const rowsRaw = Array.isArray(raw.children) ? raw.children : [];
+  const rows: RichNode[] = [];
+  for (const rowRaw of rowsRaw) {
+    if (rows.length >= 40) break;
+    if (!isObj(rowRaw) || rowRaw.type !== "tablerow") continue;
+    const cellsRaw = Array.isArray(rowRaw.children) ? rowRaw.children : [];
+    const cells: RichNode[] = [];
+    for (const cellRaw of cellsRaw) {
+      if (cells.length >= 20) break;
+      if (!isObj(cellRaw) || cellRaw.type !== "tablecell") continue;
+      if (!addNode(ctx)) break;
+      const blocks = cleanBlocks(
+        Array.isArray(cellRaw.children) ? cellRaw.children : [],
+        ctx,
+        depth + 2,
+      );
+      if (!blocks.length)
+        blocks.push({
+          type: "paragraph",
+          version: 1,
+          format: "",
+          indent: 0,
+          direction: "ltr",
+          textFormat: 0,
+          textStyle: "",
+          children: [],
+        });
+      cells.push({
+        type: "tablecell",
+        version: 1,
+        format: "",
+        indent: 0,
+        direction: direction(cellRaw.direction) ?? "ltr",
+        headerState: positiveInt(cellRaw.headerState, 0) > 0 ? 1 : 0,
+        colSpan: 1,
+        rowSpan: 1,
+        backgroundColor: null,
+        children: blocks,
+      });
+    }
+    if (!cells.length) continue;
+    if (!addNode(ctx)) break;
+    rows.push({
+      type: "tablerow",
+      version: 1,
+      format: "",
+      indent: 0,
+      direction: direction(rowRaw.direction) ?? "ltr",
+      children: cells,
+    });
+  }
+  if (!rows.length) return null;
+  if (!addNode(ctx)) return null;
+  return {
+    type: "table",
+    version: 1,
+    format: "",
+    indent: 0,
+    direction: direction(raw.direction) ?? "ltr",
+    children: rows,
+  };
+}
+
 function cleanBlocks(children: unknown[], ctx: Ctx, depth: number): RichNode[] {
   const out: RichNode[] = [];
   if (depth > MAX_DEPTH) return out;
@@ -533,6 +603,11 @@ function cleanBlocks(children: unknown[], ctx: Ctx, depth: number): RichNode[] {
     if (type === "upload") {
       const atom = cleanUpload(raw, ctx);
       if (atom) out.push(atom);
+      continue;
+    }
+    if (type === "table") {
+      const table = cleanTable(raw, ctx, depth + 1);
+      if (table) out.push(table);
       continue;
     }
     // Неизвестный блок: разворачиваем содержимое, не теряя текст.
@@ -698,6 +773,26 @@ export function richBlocks(input: unknown): RichBlock[] {
           runs: inlineRuns(Array.isArray(item.children) ? item.children : []),
         });
       }
+    } else if (type === "table") {
+      // Таблица в сравнении и предложениях: каждая строка — отдельный абзац,
+      // ячейки через « | ».
+      for (const row of Array.isArray(node.children) ? node.children : []) {
+        if (!isObj(row)) continue;
+        const runs: RichRun[] = [];
+        const cells = Array.isArray(row.children) ? row.children : [];
+        cells.forEach((cell, index) => {
+          if (index > 0) runs.push({ text: " | ", format: 0, link: null });
+          if (!isObj(cell)) return;
+          const paragraphs = Array.isArray(cell.children) ? cell.children : [];
+          paragraphs.forEach((block, blockIndex) => {
+            if (!isObj(block)) return;
+            const inner = inlineRuns(Array.isArray(block.children) ? block.children : []);
+            if (blockIndex > 0 && inner.length) runs.push({ text: " ", format: 0, link: null });
+            runs.push(...inner);
+          });
+        });
+        out.push({ kind: "paragraph", runs });
+      }
     } else if (type === "horizontalrule") {
       out.push({ kind: "paragraph", runs: [{ text: "———", format: 0, link: null }] });
     } else if (ATOM_TYPES.has(type)) {
@@ -840,6 +935,22 @@ export function richPlain(input: unknown): string {
     if (node.type === "list") {
       return (Array.isArray(node.children) ? node.children : [])
         .map((child) => (isObj(child) ? collect(child) : ""))
+        .join("\n");
+    }
+    if (node.type === "tablecell") {
+      return (Array.isArray(node.children) ? node.children : [])
+        .map((child) => (isObj(child) ? collect(child) : ""))
+        .join(" ");
+    }
+    if (node.type === "table") {
+      return (Array.isArray(node.children) ? node.children : [])
+        .map((row) =>
+          isObj(row)
+            ? (Array.isArray(row.children) ? row.children : [])
+                .map((cell) => (isObj(cell) ? collect(cell) : ""))
+                .join(" | ")
+            : "",
+        )
         .join("\n");
     }
     return "";

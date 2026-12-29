@@ -517,6 +517,9 @@ export async function loadTarget(input: {
         : [],
       image: picture ? picture.id : null,
       alt: picture?.alt ?? "",
+      gmNotes: richJson(target.gmNotes),
+      curatorNotes: richJson(target.curatorNotes),
+      ownerNotes: richJson(target.ownerNotes),
     },
     picture,
   };

@@ -9,6 +9,18 @@ import { ListPlugin } from "@lexical/react/LexicalListPlugin";
 import { CheckListPlugin } from "@lexical/react/LexicalCheckListPlugin";
 import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
+import { TablePlugin } from "@lexical/react/LexicalTablePlugin";
+import {
+  $deleteTableColumnAtSelection,
+  $deleteTableRowAtSelection,
+  $insertTableColumnAtSelection,
+  $insertTableRowAtSelection,
+  $isTableNode,
+  INSERT_TABLE_COMMAND,
+  TableCellNode,
+  TableNode,
+  TableRowNode,
+} from "@lexical/table";
 import {
   $createHeadingNode,
   $createQuoteNode,
@@ -76,6 +88,8 @@ type ToolbarState = {
   linkUrl: string;
   linkNewTab: boolean;
   inLink: boolean;
+  /** Курсор внутри таблицы — показываем кнопки строк и столбцов. */
+  inTable: boolean;
 };
 
 const IDLE: ToolbarState = {
@@ -91,6 +105,7 @@ const IDLE: ToolbarState = {
   linkUrl: "",
   linkNewTab: false,
   inLink: false,
+  inTable: false,
 };
 
 const TEXT_FORMATS = [
@@ -124,6 +139,8 @@ function themeOf() {
       nested: { listitem: s.richLi },
     },
     link: s.richLink,
+    table: s.richTable,
+    tableScrollableWrapper: s.richTableWrap,
     text: {
       bold: s.richBold,
       italic: s.richItalic,
@@ -176,6 +193,7 @@ function Toolbar({
       const listType = listNode ? listNode.getListType() : "none";
       const link = $findMatchingParent(anchor, $isCabinetLinkNode);
       const fields: LinkFields | null = link ? link.getFields() : null;
+      const table = $findMatchingParent(anchor, $isTableNode);
       setTb({
         bold: selection.hasFormat("bold"),
         italic: selection.hasFormat("italic"),
@@ -202,6 +220,7 @@ function Toolbar({
         linkUrl: fields?.url ?? "",
         linkNewTab: Boolean(fields?.newTab),
         inLink: Boolean(link),
+        inTable: Boolean(table),
       });
     });
   }, [editor]);
@@ -302,6 +321,31 @@ function Toolbar({
       else if (value === "h2") $setBlocksType(selection, () => $createHeadingNode("h2"));
       else if (value === "h3") $setBlocksType(selection, () => $createHeadingNode("h3"));
       else $setBlocksType(selection, () => $createParagraphNode());
+    });
+    focus();
+  }
+
+  /** Таблица 3×3 с заголовками — в том же формате Lexical, что и в админке. */
+  function insertTable() {
+    if (disabled) return;
+    editor.dispatchCommand(INSERT_TABLE_COMMAND, {
+      rows: "3",
+      columns: "3",
+      includeHeaders: true,
+    });
+    focus();
+  }
+
+  /** Строки и столбцы таблицы, в которой стоит курсор. */
+  function tableOp(op: "rowAdd" | "colAdd" | "rowDel" | "colDel") {
+    if (disabled) return;
+    editor.update(() => {
+      const selection = $getSelection();
+      if (!$isRangeSelection(selection)) return;
+      if (op === "rowAdd") $insertTableRowAtSelection(true);
+      else if (op === "colAdd") $insertTableColumnAtSelection(true);
+      else if (op === "rowDel") $deleteTableRowAtSelection();
+      else $deleteTableColumnAtSelection();
     });
     focus();
   }
@@ -436,6 +480,66 @@ function Toolbar({
         <button
           type="button"
           className={s.richBtn}
+          title="Вставить таблицу 3×3"
+          aria-label="Вставить таблицу"
+          disabled={disabled}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={insertTable}
+        >
+          ▦ Таблица
+        </button>
+        {tb.inTable && (
+          <>
+            <button
+              type="button"
+              className={s.richBtn}
+              title="Добавить строку ниже"
+              aria-label="Добавить строку"
+              disabled={disabled}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => tableOp("rowAdd")}
+            >
+              +↓ строка
+            </button>
+            <button
+              type="button"
+              className={s.richBtn}
+              title="Добавить столбец справа"
+              aria-label="Добавить столбец"
+              disabled={disabled}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => tableOp("colAdd")}
+            >
+              +→ столбец
+            </button>
+            <button
+              type="button"
+              className={s.richBtn}
+              title="Удалить строку"
+              aria-label="Удалить строку"
+              disabled={disabled}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => tableOp("rowDel")}
+            >
+              − строка
+            </button>
+            <button
+              type="button"
+              className={s.richBtn}
+              title="Удалить столбец"
+              aria-label="Удалить столбец"
+              disabled={disabled}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => tableOp("colDel")}
+            >
+              − столбец
+            </button>
+          </>
+        )}
+        <span className={s.richSep} aria-hidden="true" />
+        <button
+          type="button"
+          className={s.richBtn}
           title="Ссылка"
           aria-label={tb.inLink ? "Изменить ссылку" : "Добавить ссылку"}
           aria-pressed={linkOpen}
@@ -546,6 +650,9 @@ export function RichEditor({
         QuoteNode,
         ListNode,
         ListItemNode,
+        TableNode,
+        TableRowNode,
+        TableCellNode,
       ],
       theme: themeOf(),
       editable: !disabled,
@@ -591,6 +698,11 @@ export function RichEditor({
         <HistoryPlugin />
         <ListPlugin />
         <CheckListPlugin />
+        <TablePlugin
+          hasCellMerge={false}
+          hasCellBackgroundColor={false}
+          hasHorizontalScroll
+        />
         <EditablePlugin editable={!disabled} />
         <OnChangePlugin ignoreSelectionChange onChange={handleChange} />
       </LexicalComposer>

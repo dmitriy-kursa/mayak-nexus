@@ -59,6 +59,10 @@ function entityValues(entity: any, picture: { id: number; url: string; alt: stri
       : [],
     image: picture ? picture.id : null,
     alt: picture?.alt ?? "",
+    // Заметки: недоступные по роли поля сервер не вернёт — и они останутся пустыми.
+    gmNotes: richJson(entity.gmNotes),
+    curatorNotes: richJson(entity.curatorNotes),
+    ownerNotes: richJson(entity.ownerNotes),
   };
 }
 

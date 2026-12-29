@@ -35,6 +35,11 @@ export type Values = {
   code?: string;
   image?: number | null;
   alt: string;
+  /** Заметки записи: состояние редактора Lexical (JSON), пустая строка — заметки нет.
+   * Поле присутствует, только если заметка доступна пользователю по роли. */
+  gmNotes?: string;
+  curatorNotes?: string;
+  ownerNotes?: string;
 };
 export type Save = {
   id: number;
@@ -74,6 +79,10 @@ export type ConflictValues = {
   code: string;
   related: { entity: number; label: string }[];
   picture: Picture | null;
+  /** Заметки в снимке конфликта — только доступные пользователю. */
+  gmNotes?: string;
+  curatorNotes?: string;
+  ownerNotes?: string;
 };
 export type Conflict = { stamp: string; values: ConflictValues };
 export type Result = {
@@ -218,6 +227,13 @@ async function conflictOf(
       code: atLeast(user, "curator") ? (old.code ?? "") : "",
       related,
       picture,
+      ...(old.gmNotes !== undefined ? { gmNotes: richJson(old.gmNotes) } : {}),
+      ...(old.curatorNotes !== undefined
+        ? { curatorNotes: richJson(old.curatorNotes) }
+        : {}),
+      ...(old.ownerNotes !== undefined
+        ? { ownerNotes: richJson(old.ownerNotes) }
+        : {}),
     },
   };
 }
@@ -538,7 +554,71 @@ export async function saveEntity(
       : { closedFragments: closed.closedFragments }),
   };
   // REV-01: предложение создаётся только новой записью; основание сервер берёт из цели в хуке.
+  // Заметки. Кто что может писать, решает field access коллекции: чужие поля молча отбрасываются.
+  // Мастерская уходит в предложение, как основной текст; Секретная и Тайна пишутся сразу.
+  for (const key of ["gmNotes", "curatorNotes", "ownerNotes"] as const) {
+    const raw = input.values?.[key];
+    if (raw === undefined) continue;
+    if (raw.trim() && !isRichState(raw))
+      return {
+        error: "Заметка не удалось прочитать. Обновите страницу и повторите.",
+        reason: "invalid",
+      };
+    if (richTextLength(raw) > TEXT_LIMIT)
+      return {
+        error: "Заметка длиннее 40 000 знаков — сократите её.",
+        reason: "invalid",
+      };
+    Object.assign(data, { [key]: raw.trim() ? parseRichDoc(raw) : null });
+  }
   if (!old && input.proposalFor) Object.assign(data, { proposalFor: input.proposalFor });
+
+  // Заметки, которые не проходят через предложение: Секретную Куратор мира и выше,
+  // Тайну Хранитель пишут в запись канона сразу. В черновик-предложение эти поля
+  // не попадают: предложение их не применяет. Право писать ещё раз проверяет field access коллекции.
+  const noteTargetId =
+    Number(proposalTarget?.id) ||
+    Number(
+      typeof old?.proposalFor === "object" && old?.proposalFor
+        ? (old.proposalFor as { id?: unknown }).id
+        : old?.proposalFor,
+    ) ||
+    0;
+  if (noteTargetId) {
+    const record = data as Record<string, unknown>;
+    const direct: Record<string, unknown> = {};
+    const maySecret = atLeast(user, "admin") || world.job === "Куратор";
+    const mayOwner = user.role === "lorekeeper";
+    if (maySecret && record.curatorNotes !== undefined) {
+      direct.curatorNotes = record.curatorNotes;
+      delete record.curatorNotes;
+    }
+    if (mayOwner && record.ownerNotes !== undefined) {
+      direct.ownerNotes = record.ownerNotes;
+      delete record.ownerNotes;
+    }
+    if (Object.keys(direct).length) {
+      try {
+        await payload.update({
+          collection: "entities",
+          id: noteTargetId,
+          user,
+          overrideAccess: false,
+          draft: false,
+          depth: 0,
+          overrideLock: false,
+          data: direct,
+        });
+      } catch {
+        return {
+          error:
+            "Не удалось сохранить заметку в записи канона. Проверьте права и повторите.",
+          reason: "denied",
+        };
+      }
+    }
+  }
+
   const context = { writerStamp: old?.updatedAt, keepRevision: !input.send };
 
   try {

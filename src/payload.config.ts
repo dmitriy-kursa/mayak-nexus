@@ -3,7 +3,7 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 
 import { postgresAdapter } from '@payloadcms/db-postgres'
-import { lexicalEditor } from '@payloadcms/richtext-lexical'
+import { lexicalEditor, EXPERIMENTAL_TableFeature } from '@payloadcms/richtext-lexical'
 import { s3Storage } from '@payloadcms/storage-s3'
 import { buildConfig } from 'payload'
 
@@ -63,7 +63,13 @@ export default buildConfig({
 
   collections: [Users, Media, Worlds, Entities, Openings, Grants, Applications, Approvals, Favorites],
 
-  editor: lexicalEditor(),
+  // Таблицы в редакторе (админка и кабинет хранят один и тот же формат Lexical TableNode).
+  editor: lexicalEditor({
+    features: ({ defaultFeatures }) => [
+      ...defaultFeatures,
+      EXPERIMENTAL_TableFeature(),
+    ],
+  }),
 
   secret: process.env.PAYLOAD_SECRET || '',
 
