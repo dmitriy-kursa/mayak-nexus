@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import type { Where } from "payload";
 import { atLeast } from "@/access";
-import { entityType } from "@/lib/entities";
+import { entityDefaultCover, entityType } from "@/lib/entities";
 import { mediaUrl } from "@/lib/media";
 import { canProposeIn, proposableWorldIds } from "@/lib/proposals";
 import { session } from "./session";
@@ -146,7 +146,7 @@ export default async function HomePage() {
       worldName: home?.name ?? worldName.get(worldId) ?? "Архив",
       typeLabel: entityType(entity.type)?.singular ?? "",
       summary: String(entity.summary ?? ""),
-      image: mediaUrl(entity.image) ?? "",
+      image: mediaUrl(entity.image) ?? entityDefaultCover(entity.type) ?? "",
       updatedAt: String(entity.updatedAt ?? ""),
       date: dateLabel(entity.updatedAt),
       editHref: canPropose ? `/workspace/create?edit=${entity.id}` : "",

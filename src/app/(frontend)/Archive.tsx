@@ -1,5 +1,6 @@
 "use client";
 import { type CSSProperties } from "react";
+import { CABINET } from "@/lib/cabinet";
 import styles from "./archive.module.css";
 import { Carousel } from "./Carousel";
 
@@ -93,10 +94,7 @@ export function Archive({ hero, worlds, viewer, records, changes }: Props) {
                 Регистрация
               </button>
             ) : staff ? (
-              <a
-                className={styles.outline}
-                href="/admin/collections/worlds/create"
-              >
+              <a className={styles.outline} href={CABINET.worldNew}>
                 Создать мир
               </a>
             ) : (

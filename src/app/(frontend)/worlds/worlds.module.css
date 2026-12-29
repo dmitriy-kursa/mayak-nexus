@@ -963,10 +963,10 @@
 .main :is(.typeBar,.viewBar) a,.main :is(.favorite,.cardEdit,.heroBtn,.heroLink){display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 13px;line-height:1.3;white-space:normal;text-align:center;font-size:14px}
 .main :is(.typeBar,.viewBar) a[aria-current=true]{font-weight:600;border-color:var(--c-accent);color:var(--c-accent-strong)}
 .main .cardBody h2,.main .cardBody h3{font-size:24px;line-height:1.2;margin:8px 0}
-.main .cover[data-kind=character]{background:url('/mayak-ui/1.webp') center/cover}
-.main .cover[data-kind=location],.main .cover[data-kind=faction]{background:url('/mayak-ui/2.webp') center/cover}
-.main .cover[data-kind=artifact]{background:url('/mayak-ui/sky.webp') center/cover}
-.main .coverGlyph{color:#fff1d9;text-shadow:0 2px 8px #000}
+/* v0.6.29 — у записи без своей картинки подставляется нейтральная картинка её типа (EntityCard),
+   а если файла ещё нет — значок типа на нейтральном фоне. Пейзажи-заглушки убраны. */
+.main .cover[data-kind]{background:var(--c-surface-3)}
+.main .coverGlyph{color:#ffffff40;text-shadow:none}
 @media(min-width:861px){.main .entityHero{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}
 @media(max-width:860px){.main :is(.entityHero,.worldHero){grid-template-columns:minmax(0,1fr)}.main :is(.entityHero,.worldHero)>img{max-height:260px}.main .toolbar>*{min-width:0;max-width:100%}.main :is(.favorite,.cardEdit,.heroBtn,.heroLink){min-height:44px}}
 

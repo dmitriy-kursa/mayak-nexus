@@ -2,13 +2,14 @@ import { atLeast } from "@/access";
 import { notFound } from "next/navigation";
 import { RichText } from "@payloadcms/richtext-lexical/react";
 import type { Entity } from "@/payload-types";
-import { entityType, stageLabels, visibilityLabels } from "@/lib/entities"
+import { entityDefaultCover, entityType, stageLabels, visibilityLabels } from "@/lib/entities"
 import { mediaAlt, mediaUrl } from "@/lib/media";
 import { fragmentsSource, openedKeysFor, openedMaterials } from "@/lib/openings";
 import { agreedEntityIds, guestTypes } from "@/lib/approvals";
 import { canProposeChange } from "@/lib/proposals";
 import { isFavorite } from "@/lib/favorites";
 import { FavoriteButton } from "../FavoriteButton";
+import { CoverImage } from "../CoverImage";
 import { WorldDescription } from "../../WorldDescription";
 import { session } from "../../../session";
 import styles from "../../worlds.module.css";
@@ -152,6 +153,8 @@ export default async function EntityPage({
 
   const typeInfo = entityType(entity.type);
   const image = mediaUrl(entity.image);
+  // v0.6.29 — своей картинки нет: показываем нейтральную картинку типа записи.
+  const coverSrc = image ?? entityDefaultCover(entity.type);
   const author =
     typeof entity.author === "object" &&
     entity.author &&
@@ -249,7 +252,9 @@ export default async function EntityPage({
             {staff && <a className={styles.cardEdit} href={"/admin/collections/entities/" + entity.id}>Админ-панель ↗</a>}
           </div>}
         </div>
-        {image && <img src={image} alt={mediaAlt(entity.image)} />}
+        {coverSrc && (
+          <CoverImage src={coverSrc} alt={image ? mediaAlt(entity.image) : ""} />
+        )}
       </section>
 
       <div className={styles.sections}>

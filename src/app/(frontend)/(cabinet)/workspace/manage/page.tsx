@@ -206,8 +206,8 @@ export default async function Manage({
         title="Управление архивом"
         lead="Управляйте мирами и участниками. Решения по заявкам принимаются в очереди."
         actions={
-          <a className={c.btn} href={cms + "worlds/create"}>
-            ＋ Создать мир ↗
+          <a className={c.btn} href={CABINET.worldNew}>
+            ＋ Создать мир
           </a>
         }
       />

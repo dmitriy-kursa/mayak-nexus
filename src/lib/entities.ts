@@ -15,6 +15,28 @@ const typeIndex = new Map<string, (typeof entityTypes)[number]>(
 export const entityType = (value: string | null | undefined) =>
   typeIndex.get(value ?? "");
 
+/**
+ * v0.6.29 — картинки записей по умолчанию: одна нейтральная картинка на тип записи.
+ * Показывается, когда у записи нет своей картинки. Файлы — public/images/entities/<тип>.webp
+ * (2:1, 2048×1024); промпты и требования — docs/ENTITY-COVERS.md.
+ */
+export const entityDefaultCovers: Record<EntityType, string> = {
+  character: "/images/entities/character.webp",
+  location: "/images/entities/location.webp",
+  event: "/images/entities/event.webp",
+  artifact: "/images/entities/artifact.webp",
+  faction: "/images/entities/faction.webp",
+};
+
+/** Картинка по умолчанию для типа записи; для неизвестного типа — undefined. */
+export const entityDefaultCover = (
+  value: string | null | undefined,
+): string | undefined => {
+  const type = entityType(value);
+  return type ? entityDefaultCovers[type.value] : undefined;
+};
+
+
 export const stageLabels = {
   draft: "Заявка",
   approved: "Одобрено",

@@ -1,6 +1,12 @@
 import type { Entity } from '@/payload-types'
-import { entityType, stageLabels, visibilityLabels } from '@/lib/entities'
+import {
+  entityDefaultCover,
+  entityType,
+  stageLabels,
+  visibilityLabels,
+} from '@/lib/entities'
 import { mediaAlt, mediaUrl } from '@/lib/media'
+import { CoverImage } from './CoverImage'
 import { FavoriteButton } from './FavoriteButton'
 import styles from '../worlds.module.css'
 
@@ -57,6 +63,8 @@ export function EntityCard({
 }) {
   const typeInfo = entityType(entity.type)
   const image = mediaUrl(entity.image)
+  // v0.6.29 — своей картинки нет: подставляем нейтральную картинку типа записи.
+  const coverSrc = image ?? entityDefaultCover(entity.type)
   const home =
     typeof entity.world === 'object' && entity.world
       ? (entity.world as { id: number; name?: string | null; slug?: string | null })
@@ -76,12 +84,16 @@ export function EntityCard({
   const summary = entity.summary ? <p>{entity.summary}</p> : null
   // v0.6.26 — картинка карточки кликабельна так же, как название.
   // Ссылка дублирует заголовок, поэтому убрана из обхода табом и от экранных дикторов.
-  const coverInner = image ? (
-    <img src={image} alt={mediaAlt(entity.image)} loading="lazy" />
-  ) : (
-    <span className={styles.coverGlyph} aria-hidden="true">
-      {typeInfo?.glyph}
-    </span>
+  const coverInner = (
+    <CoverImage
+      src={coverSrc}
+      alt={image ? mediaAlt(entity.image) : ''}
+      fallback={
+        <span className={styles.coverGlyph} aria-hidden="true">
+          {typeInfo?.glyph}
+        </span>
+      }
+    />
   )
   const cover = href ? (
     <a
@@ -143,19 +155,17 @@ export function EntityCard({
             tabIndex={-1}
             aria-hidden="true"
           >
-            {image ? (
-              <img src={image} alt="" loading="lazy" />
-            ) : (
-              <span>{typeInfo?.glyph}</span>
-            )}
+            <CoverImage
+              src={coverSrc}
+              fallback={<span>{typeInfo?.glyph}</span>}
+            />
           </a>
         ) : (
           <div className={styles.rowGlyph} aria-hidden="true">
-            {image ? (
-              <img src={image} alt="" loading="lazy" />
-            ) : (
-              <span>{typeInfo?.glyph}</span>
-            )}
+            <CoverImage
+              src={coverSrc}
+              fallback={<span>{typeInfo?.glyph}</span>}
+            />
           </div>
         )}
         <div className={styles.rowMain}>

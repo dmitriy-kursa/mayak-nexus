@@ -1,5 +1,13 @@
 # Журнал изменений — Маяк Междумирья
 
+## v0.6.29 — ссылки создания мира в кабинет; картинки записей по умолчанию
+
+- `Archive.tsx`, `workspace/manage/page.tsx`: ссылки «Создать мир» ведут на `/workspace/worlds/new` (`CABINET.worldNew`) вместо `/admin/collections/worlds/create`.
+- `src/lib/entities.ts`: `entityDefaultCovers` / `entityDefaultCover` — нейтральная картинка на тип записи (`public/images/entities/<тип>.webp`).
+- `worlds/[slug]/EntityCard.tsx`, `worlds/[slug]/[entitySlug]/page.tsx`, `page.tsx`: картинка по умолчанию вместо пейзажей-заглушек; `CoverImage.tsx` — запасной значок типа.
+- `worlds/worlds.module.css`: фоны `[data-kind]` с 1.webp / 2.webp / sky.webp заменены на `var(--c-surface-3)`.
+- `docs/ENTITY-COVERS.md`: требования и 5 промптов для генерации картинок.
+
 ## v0.6.28 — ссылки в тексте: наложение ссылок
 
 - `materials/RichEditor.tsx` (`applyLink`): выделение, касающееся существующей ссылки, не создаёт вложенных ссылок и не переписывает адрес всего абзаца. `$wrapNodes` заменён на обёртку по `selection.extract()`.
