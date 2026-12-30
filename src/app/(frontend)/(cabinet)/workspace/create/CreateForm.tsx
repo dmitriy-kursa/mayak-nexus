@@ -4,11 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { entityTypes, visibilityLabels } from "@/lib/entities";
 import { richJson, richPlain } from "@/lib/richDoc";
 import { RichEditor } from "../materials/RichEditor";
-import {
-  uploadPicture,
-  type Picture,
-  type Values,
-} from "../materials/actions";
+import type { Picture, Values } from "../materials/actions";
+import { sendPicture } from "../materials/pictureClient";
 import { path as materialsPath } from "../materials/model";
 import {
   addToBundle,
@@ -449,7 +446,7 @@ export function CreateForm({
     form.set("visibility", change.values.visibility);
     form.set("alt", change.values.alt || change.values.name || "Изображение");
     try {
-      const result = await uploadPicture(form);
+      const result = await sendPicture(form);
       if (!result.picture) {
         setNotice(result.error ?? "Не удалось загрузить изображение.");
         return;

@@ -21,85 +21,17 @@ export type {
 } from "./save";
 import type { Save, Result, UpResult } from "./save";
 import { saveEntity } from "./save";
+import { savePicture } from "./picture";
 import { publishProposalDirect } from "@/lib/proposals";
 
-// Что можно загружать из редактора. SVG сознательно не входит: он исполняет скрипты.
-const PICTURE_TYPES = new Map([
-  ["image/jpeg", ".jpg"],
-  ["image/png", ".png"],
-  ["image/webp", ".webp"],
-  ["image/avif", ".avif"],
-  ["image/gif", ".gif"],
-]);
-const PICTURE_LIMIT = 8_000_000;
-
-const pictureUrl = (id: number, filename: string | null | undefined) =>
-  `/m/${id}${filename ? `/${encodeURIComponent(filename)}` : ""}`;
-
-/** Загрузка картинки из карточки материала: мир и видимость берутся у записи. */
+/**
+ * v0.6.30 — загрузка картинки перенесена в `picture.ts` и вызывается из браузера
+ * через маршрут `/workspace/picture` (`pictureClient.ts`). Серверное действие оставлено
+ * для совместимости: у действий тело ограничено 1 МБ, поэтому большой файл доходил
+ * только как 413.
+ */
 export async function uploadPicture(form: FormData): Promise<UpResult> {
-  const { user, payload } = await session();
-  if (!user || !atLeast(user, "gm"))
-    return { error: "Нужна учётная запись ведущего. Войдите заново." };
-
-  const file = form.get("file");
-  if (!(file instanceof File) || !file.size)
-    return { error: "Файл не выбран." };
-  if (file.size > PICTURE_LIMIT)
-    return { error: "Файл больше 8 МБ. Уменьшите изображение и повторите." };
-  if (!PICTURE_TYPES.has(file.type))
-    return { error: "Подойдут JPEG, PNG, WebP, AVIF или GIF." };
-
-  const world = (await worldsFor(payload, user)).find(
-    (item) => item.id === Number(form.get("world")),
-  );
-  if (!world) return { error: "Мир больше не входит в ваши назначения." };
-
-  const visibility = String(
-    form.get("visibility") ?? "gm",
-  ) as Entity["visibility"];
-  if (!Object.hasOwn(visibilityLabels, visibility))
-    return { error: "Выберите уровень видимости." };
-  if (visibility === "owner" && user.role !== "lorekeeper")
-    return { error: "Тайну ведёт только Хранитель." };
-  if (visibility === "secret" && world.job === "Мастер")
-    return { error: "Секретную информацию ведёт Куратор мира." };
-
-  const alt = String(form.get("alt") ?? "")
-    .trim()
-    .slice(0, 300);
-  const buffer = Buffer.from(await file.arrayBuffer());
-
-  try {
-    const doc = await payload.create({
-      collection: "media",
-      user,
-      overrideAccess: false,
-      depth: 0,
-      data: {
-        alt,
-        world: world.id,
-        visibility,
-        // До первой публикации материала файл закрыт даже при открытой видимости.
-        unpublished: true,
-      },
-      file: {
-        data: buffer,
-        mimetype: file.type,
-        name: file.name || `picture${PICTURE_TYPES.get(file.type) ?? ""}`,
-        size: buffer.length,
-      },
-    });
-    return {
-      picture: {
-        id: doc.id,
-        url: pictureUrl(doc.id, doc.filename),
-        alt: doc.alt ?? "",
-      },
-    };
-  } catch {
-    return { error: "Не удалось загрузить файл. Проверьте формат и размер." };
-  }
+  return savePicture(form);
 }
 
 /** Отправка сохранённого черновика из списка: содержимое не трогаем. */

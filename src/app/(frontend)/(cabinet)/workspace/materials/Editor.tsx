@@ -3,7 +3,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { entityType, entityTypes, visibilityLabels } from "@/lib/entities";
 import {
-  uploadPicture,
   write,
   type Conflict,
   type Picture,
@@ -11,6 +10,7 @@ import {
   type Save,
   type Values,
 } from "./actions";
+import { sendPicture } from "./pictureClient";
 import { DeleteButton } from "./DeleteButton";
 import { changesOnly, lineDiff, textDiffers } from "./diff";
 import { richJson, richPlain } from "@/lib/richDoc";
@@ -564,7 +564,7 @@ export function Editor({
     body.set("world", String(world));
     body.set("visibility", valuesRef.current.visibility);
     body.set("alt", valuesRef.current.alt || valuesRef.current.name);
-    const result = await uploadPicture(body);
+    const result = await sendPicture(body);
     setUploading(false);
     if (!result.picture) {
       setPictureError(
