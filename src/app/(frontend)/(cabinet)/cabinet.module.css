@@ -192,51 +192,52 @@
   cursor: not-allowed;
 }
 
-/* Вкладки и чипы: вкладка меняет состояние, чип — фильтр */
-.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
-  margin: 0 0 var(--sp-4);
-  padding-bottom: var(--sp-3);
-  border-bottom: 1px solid var(--c-border);
-}
-.tabs a {
-  padding: var(--sp-2) var(--sp-4);
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-pill);
-  color: var(--c-text-body);
-  font-size: var(--fs-ui);
-}
-.tabs a[aria-current="page"] {
-  background: var(--c-accent);
-  border-color: var(--c-accent);
-  color: var(--c-accent-ink);
-  font-weight: var(--fw-semibold);
-}
-
+/* Переключатели: вкладки и чипы. Один вид для всех экранов кабинета —
+   как вкладки «Управления архивом» (manage.module.css): прямоугольные, 6 px,
+   рамка --c-border-strong, активный — золотая рамка, мягкий фон и линия снизу. */
+.tabs,
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px var(--sp-3);
+  align-items: center;
+  gap: var(--sp-2);
   margin: 0 0 var(--sp-4);
-  color: var(--c-text-muted);
-  font-size: var(--fs-sm);
+  color: var(--c-text);
+  font-size: var(--fs-ui);
 }
+.tabs a,
 .chips a {
-  padding: 5px var(--sp-3);
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-pill);
-  color: var(--c-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 8px 14px;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-md);
+  color: var(--c-text);
+  font-size: var(--fs-ui);
+  font-weight: var(--fw-medium);
+  line-height: 1.35;
 }
+.tabs a:hover,
+.chips a:hover {
+  border-color: var(--c-accent);
+}
+.tabs a[aria-current="page"],
 .chips a[aria-current="page"] {
-  border-color: var(--c-accent-border);
+  color: var(--c-accent-strong);
+  border-color: var(--c-accent);
   background: var(--c-accent-soft);
-  color: var(--c-accent);
+  box-shadow: inset 0 -2px var(--c-accent);
 }
 .chips b {
-  margin-left: 6px;
   color: var(--c-accent);
+  font-weight: var(--fw-medium);
+  font-variant-numeric: tabular-nums;
+}
+.chips a[aria-current="page"] b {
+  color: inherit;
 }
 
 /* Карточка: одна поверхность для смыслового блока.
@@ -439,7 +440,7 @@
 .frame .head h1{font-size:clamp(30px,3vw,40px);text-wrap:balance}
 .frame .headActions a{min-height:44px;display:inline-flex;align-items:center}
 .frame :is(.chips,.tabs){gap:8px;flex-wrap:wrap}
-.frame :is(.chips,.tabs) a{min-height:40px;white-space:normal}
+.frame :is(.chips,.tabs) a{min-height:42px;white-space:normal}
 @media(min-width:861px){.frame .nav{max-height:calc(100dvh - 105px);overflow-y:auto;scrollbar-width:thin;padding:12px}}
 @media(max-width:860px){.frame .nav nav{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}.nav .group{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:6px}.nav .item{white-space:normal;min-height:44px;font-size:14px;padding:8px}.frame .headActions,.frame .headActions a{width:100%;justify-content:center}}
 
