@@ -1,5 +1,28 @@
 # Журнал изменений — Маяк Междумирья
 
+## UI-07 · v0.6.31 — рабочие экраны куратора
+
+Реализовано в рабочей копии `/home/user/ui01`; правки не закоммичены и в `origin` не отправлены. Пятая задача потока UI-03 … UI-07: Очередь заявок (`/review`), Согласования (`/workspace/approvals`), Сводка миров (`/workspace/curator`), Летопись миров (`/workspace/curator/chronicle`), Доступы (`/workspace/openings` и вкладка «Полученные»).
+
+- `_ui/parts.tsx`: добавлен `Fold` — общий раскрывающийся блок (`<details>/<summary>`, свёрнут по умолчанию, работает без JS и с клавиатуры); стили `.fold*` — в `cabinet.module.css`.
+- `workspace/curator/chronicle/page.tsx`: блок «Как устроена летопись» переведён на `Fold`; placeholder-примеры («61 год после прибытия „Зенита“», «Эпоха Зодчих», «61») заменены подсказкой о формате.
+- `workspace/openings/page.tsx`, `workspace/openings/received/page.tsx`: обе инструкции переведены на `Fold`.
+- `review/page.tsx`: из пустого состояния убрана ссылка «К первой странице» — только текст. `workspace/approvals/page.tsx`: пустые состояния уже без действий.
+- `workspace/curator/chronicle/chronicle.module.css`: 11 hex-значений и локальные `clamp(...)` заменены токенами; `var(--g)`/`var(--b)` → `--c-accent`/`--c-border`.
+- `review/review.module.css` (69 hex) и `workspace/materials/desk.module.css` (163 hex): по решению владельца приведены к `tokens.css` в этой же задаче — цвета, `clamp(...)`, `rgba(...)`, `var(--g)`/`var(--b)`. Новые токены в `tokens.css`: `--c-ok-border`, `--c-danger-border`, `--c-scope-cross`, `--c-scope-cross-border`, `--c-scrim`.
+- Документация: `UX.md`, `QA.md`, `CURRENT.md`, `DECISIONS.md`, `ROADMAP.md`.
+
+**Проверки.** `npx tsc --noEmit` — без ошибок; в трёх модулях нет hex-цветов и локальных `clamp(...)`, все `var(--…)` определены в `tokens.css`.
+
+**Не проверено в браузере.** Вид раскрытых блоков, раскрытие клавиатурой, отсутствие горизонтальной прокрутки на 320/390 px — за владельцем после применения.
+
+## v0.6.30 — загрузка картинки записи без 413
+
+- `materials/picture.ts`: код `uploadPicture` вынесен в `savePicture`; `uploadPicture` — обёртка.
+- `workspace/picture/route.ts`: `POST /workspace/picture` — загрузка картинки обычным запросом (серверные действия Next.js режут тело на 1 МБ → было 413).
+- `materials/pictureClient.ts`: `sendPicture` — ужатие больших картинок в браузере (≤2400 px, WebP) и понятные ошибки на 413.
+- `create/CreateForm.tsx`, `materials/Editor.tsx`: переведены на `sendPicture`.
+
 ## v0.6.29 — ссылки создания мира в кабинет; картинки записей по умолчанию
 
 - `Archive.tsx`, `workspace/manage/page.tsx`: ссылки «Создать мир» ведут на `/workspace/worlds/new` (`CABINET.worldNew`) вместо `/admin/collections/worlds/create`.

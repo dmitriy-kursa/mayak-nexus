@@ -4,7 +4,7 @@ import { entityType } from "@/lib/entities";
 import { CABINET } from "@/lib/cabinet";
 import { session } from "../../../../session";
 import s from "../../workspace.module.css";
-import { Crumbs, PageHead, Tabs } from "../../../_ui/parts";
+import { Crumbs, Fold, PageHead, Tabs } from "../../../_ui/parts";
 
 export const metadata = {
   title: "Доступы · Полученные · Маяк Междумирья",
@@ -141,8 +141,7 @@ export default async function ReceivedOpenings() {
         ]}
       />
 
-      <section className={s.panel} aria-labelledby="access-instruction">
-        <h2 id="access-instruction">Инструкция: как работают Доступы</h2>
+      <Fold title="Инструкция: как работают Доступы">
         <p>
           Доступ — это набор материалов мира, который команда мира открывает вам лично:
           записи канона и скрытые фрагменты их текста.
@@ -152,7 +151,8 @@ export default async function ReceivedOpenings() {
           <li>Доступы бессрочны: они действуют, пока команда мира не отзовёт выдачу.</li>
           <li>Выдать или отозвать доступ может Куратор или Мастер мира — напишите им, если доступ нужен или больше не актуален.</li>
         </ul>
-      </section>
+      
+      </Fold>
 
           {!openings.length && (
             <section className={s.panel}>

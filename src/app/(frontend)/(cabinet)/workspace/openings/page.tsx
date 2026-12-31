@@ -12,7 +12,7 @@ import {
   revokeGrant,
 } from "./actions";
 import s from "../workspace.module.css";
-import { Chips, Crumbs, PageHead, Tabs } from "../../_ui/parts";
+import { Chips, Crumbs, Fold, PageHead, Tabs } from "../../_ui/parts";
 
 export const metadata = {
   title: "Доступы · Выданные · Маяк Междумирья",
@@ -205,8 +205,7 @@ export default async function OpeningsPage({
         ]}
       />
 
-      <section className={s.panel} aria-labelledby="access-instruction">
-        <h2 id="access-instruction">Инструкция: как выдавать Доступы</h2>
+      <Fold title="Инструкция: как выдавать Доступы">
         <p>
           Доступ — группа материалов мира: записи канона и скрытые фрагменты. Выдайте его
           человеку — и эти материалы откроются ему в энциклопедии и в тексте записей.
@@ -216,7 +215,8 @@ export default async function OpeningsPage({
           <li>Выдайте доступ получателю: он появится у него в разделе «Доступы · Полученные».</li>
           <li>Отзыв закрывает доступ, но история выдач сохраняется — выдать доступ можно снова.</li>
         </ul>
-      </section>
+      
+      </Fold>
 
       {typeof query.done === "string" &&
         messages[query.done as keyof typeof messages] && (

@@ -442,3 +442,69 @@
 .frame :is(.chips,.tabs) a{min-height:40px;white-space:normal}
 @media(min-width:861px){.frame .nav{max-height:calc(100dvh - 105px);overflow-y:auto;scrollbar-width:thin;padding:12px}}
 @media(max-width:860px){.frame .nav nav{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}.nav .group{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:6px}.nav .item{white-space:normal;min-height:44px;font-size:14px;padding:8px}.frame .headActions,.frame .headActions a{width:100%;justify-content:center}}
+
+
+/* v0.6.31 (UI-07): общий раскрывающийся блок для обучающих пояснений.
+   Свёрнут по умолчанию, раскрывается <details>/<summary> — работает без JS и с клавиатуры. */
+.fold {
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+}
+.foldSummary {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+  min-height: 44px;
+  padding: var(--sp-4) var(--sp-5);
+  color: var(--c-text-strong);
+  cursor: pointer;
+}
+.foldSummary::marker {
+  color: var(--c-accent);
+}
+.foldHead {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.foldHead small {
+  color: var(--c-accent);
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.115em;
+  text-transform: uppercase;
+}
+.foldTitle {
+  color: var(--c-text-strong);
+  font-family: var(--f-display);
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
+}
+.foldBody {
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: 0 var(--sp-5) var(--sp-5);
+  color: var(--c-text-muted);
+  font-size: var(--fs-ui);
+  line-height: var(--lh-body);
+}
+.foldBody p,
+.foldBody ul {
+  margin: 0;
+}
+.foldBody ul {
+  display: grid;
+  gap: var(--sp-2);
+  padding-left: var(--sp-5);
+}
+@media (max-width: 860px) {
+  .foldSummary {
+    padding: var(--sp-3) var(--sp-4);
+  }
+  .foldBody {
+    padding: 0 var(--sp-4) var(--sp-4);
+  }
+}

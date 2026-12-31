@@ -34,6 +34,15 @@
   --c-ok-bg: #20322c;
   --c-danger: #ffb396;
   --c-danger-bg: #3a2019;
+  --c-ok-border: #2f4f4b;
+  --c-danger-border: #5c3a34;
+
+  /* Масштаб события: межмировое выделяется от мультивселенского (золотого). */
+  --c-scope-cross: #a9c4e4;
+  --c-scope-cross-border: #4a5f7a;
+
+  /* Затемнение под диалогом и модальным окном */
+  --c-scrim: rgba(4, 7, 10, 0.72);
 
   /* Шрифты */
   --f-display: Mayak, "Cormorant Garamond", Georgia, serif;

@@ -1,10 +1,9 @@
 import { notFound, redirect } from "next/navigation";
 import type { Where } from "payload";
 import { atLeast } from "@/access";
-import { CABINET } from "@/lib/cabinet";
 import { chronicleHint, formatGameDate, orderChronicle } from "@/lib/chronicle";
 import { session } from "../../../../session";
-import { Crumbs, PageHead } from "../../../_ui/parts";
+import { Crumbs, Fold, PageHead } from "../../../_ui/parts";
 import { saveChronicleEntry } from "./actions";
 import c from "./chronicle.module.css";
 
@@ -114,24 +113,22 @@ export default async function CuratorChronicle({
           <p role="alert">{errors[query.error as keyof typeof errors]}</p>
         )}
 
-      <details className={c.howto}>
-        <summary>Как устроена летопись</summary>
+      <Fold
+        kicker="Как устроена летопись"
+        title="События, а не отчёты о сессиях"
+      >
         <p className={c.lead}>{chronicleHint}</p>
         <p className={c.note}>
           Событие без числа идёт в конец летописи; при равных датах порядок решает
           дата игры. Эпоха показывается подписью к дате.
         </p>
-      </details>
+      </Fold>
 
       {!worlds.docs.length && (
         <section className={c.panel}>
-          <h2>Курируемых миров пока нет</h2>
           <p className={c.lead}>
             У вас пока нет миров, где вы Куратор. Летопись правят Куратор мира,
             Администратор и Хранитель.
-          </p>
-          <p className={c.act}>
-            <a href={CABINET.worlds}>Мои миры</a>
           </p>
         </section>
       )}
@@ -159,15 +156,10 @@ export default async function CuratorChronicle({
             </p>
 
             {!list.length && (
-              <div className={c.empty}>
-                <p className={c.note}>
-                  В этом мире пока нет событий в каноне. Летопись собирается из
-                  записей типа «Событие», прошедших канонизацию.
-                </p>
-                <a href={`/review?world=${encodeURIComponent(world.slug)}`}>
-                  Очередь заявок мира
-                </a>
-              </div>
+              <p className={c.note}>
+                В этом мире пока нет событий в каноне. Летопись собирается из
+                записей типа «Событие», прошедших канонизацию.
+              </p>
             )}
 
             {[...listed, ...rest].map((row) => (
@@ -198,6 +190,7 @@ export default async function CuratorChronicle({
                       name="inWorldDate"
                       maxLength={160}
                       defaultValue={row.inWorldDate ?? ""}
+                      placeholder="Дата словами, до 160 знаков"
                     />
                   </label>
 
@@ -208,6 +201,7 @@ export default async function CuratorChronicle({
                       name="era"
                       maxLength={80}
                       defaultValue={row.era ?? ""}
+                      placeholder="Название эпохи, до 80 знаков"
                     />
                   </label>
 
@@ -218,6 +212,7 @@ export default async function CuratorChronicle({
                       name="order"
                       step="any"
                       defaultValue={row.inWorldOrder ?? ""}
+                      placeholder="Число для порядка в летописи"
                     />
                   </label>
 

@@ -215,6 +215,37 @@ export function EmptyState({
   );
 }
 
+/** Раскрывающийся онлайн-блок: свёрнут по умолчанию, работает без JS и с клавиатуры.
+ * Заголовок — h2-размером --fs-h3; подпись — kicker, как у Card. */
+export function Fold({
+  kicker,
+  title,
+  id,
+  className,
+  children,
+}: {
+  kicker?: string;
+  title: ReactNode;
+  id?: string;
+  className?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <details
+      className={[c.fold, className].filter(Boolean).join(" ")}
+      id={id}
+    >
+      <summary className={c.foldSummary}>
+        <span className={c.foldHead}>
+          {kicker && <small>{kicker}</small>}
+          <span className={c.foldTitle}>{title}</span>
+        </span>
+      </summary>
+      <div className={c.foldBody}>{children}</div>
+    </details>
+  );
+}
+
 /** Метка состояния. Значение всегда передаётся словом. */
 export function Badge({
   tone = "muted",
